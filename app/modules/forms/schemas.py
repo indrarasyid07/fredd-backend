@@ -106,6 +106,8 @@ class FieldDefinition(_Strict):
     # Filled only by a person on the dashboard: the bot never asks it, AI never fills it, and the
     # report cannot be verified while it is empty (a diagnosis, a QA decision).
     human_only: bool = False
+    # role "subject": which kind of subject the answer names ("pasien", "batch", "lahan").
+    subject_kind: Key | None = None
 
     @property
     def asked(self) -> bool:
@@ -199,6 +201,9 @@ MESSAGES: dict[str, LiteralString] = {
     "invalid_formula": "Rumus tidak bisa dibaca. Pakai angka, kunci isian, + - * / dan kurung.",
     "formula_unknown_field": "Rumus hanya boleh memakai isian angka yang ada sebelum isian ini.",
     "formula_and_human_only": "Isian terhitung tidak bisa sekaligus diisi petugas.",
+    "subject_not_text": "Isian subjek harus berupa teks pendek.",
+    "subject_kind_required": "Isian subjek butuh jenis subjek (mis. pasien, batch).",
+    "subject_kind_not_allowed": "Jenis subjek hanya untuk isian berperan subjek.",
 }
 
 
@@ -297,6 +302,13 @@ def _check_fields(fields: list[FieldDefinition], p: _Problems) -> None:
                 p.add((*at, "type"), "area_not_number", f.type)
             if f.unit not in (None, "ha"):
                 p.add((*at, "unit"), "invalid_area_unit", f.unit)
+        if f.role == "subject":
+            if f.type != "short_text":
+                p.add((*at, "type"), "subject_not_text", f.type)
+            if not f.subject_kind:
+                p.add((*at, "subject_kind"), "subject_kind_required", None)
+        elif f.subject_kind:
+            p.add((*at, "subject_kind"), "subject_kind_not_allowed", f.subject_kind)
         _check_calc(fields, i, f, p)
 
 

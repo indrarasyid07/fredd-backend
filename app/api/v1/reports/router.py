@@ -57,6 +57,9 @@ async def list_reports(
     voice: Annotated[
         bool | None, Query(description="true: hanya laporan dari pesan suara (Voice Lab).")
     ] = None,
+    subject_id: Annotated[
+        uuid.UUID | None, Query(description="Hanya laporan tentang satu subjek (riwayat subjek).")
+    ] = None,
     since: Annotated[datetime | None, Query(description="Diterima sejak (inklusif).")] = None,
     until: Annotated[datetime | None, Query(description="Diterima sebelum (eksklusif).")] = None,
     q: Annotated[
@@ -82,6 +85,7 @@ async def list_reports(
         limit=limit,
         q=q,
         review_statuses=list(review_status) if review_status else None,
+        subject_id=subject_id,
     )
     next_cursor = encode_cursor(more) if more else None
     return ok(

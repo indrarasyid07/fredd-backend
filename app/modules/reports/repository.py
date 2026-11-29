@@ -35,6 +35,7 @@ from app.modules.reports.models import (
     ReportPhoto,
     ReportValue,
 )
+from app.modules.subjects.models import Subject
 from app.modules.workspaces.models import Workspace
 
 
@@ -75,9 +76,12 @@ class ReportRow:
     form_name: str
     region_name: str | None
     photo_count: int
+    subject_kind: str | None = None
+    subject_code: str | None = None
+    subject_name: str | None = None
 
 
-def _rows_query() -> Select[Report, str, str | None, str, str, int]:
+def _rows_query() -> Select[Report, str, str | None, str, str, int, str, str, str]:
     photos = (
         select(func.count(ReportPhoto.id))
         .where(ReportPhoto.report_id == Report.id)
@@ -93,10 +97,14 @@ def _rows_query() -> Select[Report, str, str | None, str, str, int]:
             Form.name,
             region.value,
             photos,
+            Subject.kind,
+            Subject.code,
+            Subject.name,
         )
         .join(ExtensionWorker, ExtensionWorker.id == Report.extension_worker_id)
         .join(Form, Form.id == Report.form_id)
         .outerjoin(region, region.id == Report.region_id)
+        .outerjoin(Subject, Subject.id == Report.subject_id)
     )
 
 
@@ -113,8 +121,7 @@ def _matches(q: str) -> ColumnElement[bool]:
 
 
 def _row(values: Any) -> ReportRow:
-    report, worker_name, telegram_user_id, form_name, region_name, photo_count = values
-    return ReportRow(report, worker_name, telegram_user_id, form_name, region_name, photo_count)
+    return ReportRow(*values)
 
 
 async def list_reports(
@@ -134,6 +141,7 @@ async def list_reports(
     limit: int,
     q: str | None = None,
     review_statuses: list[str] | None = None,
+    subject_id: uuid.UUID | None = None,
 ) -> list[ReportRow]:
     """Newest first. One extra row tells the caller there is a next page; `after` is the
     (received_at, id) of the previous page's last row."""
@@ -144,6 +152,8 @@ async def list_reports(
         stmt = stmt.where(Report.extension_worker_id == extension_worker_id)
     if region_id is not None:
         stmt = stmt.where(Report.region_id == region_id)
+    if subject_id is not None:
+        stmt = stmt.where(Report.subject_id == subject_id)
     if conditions:
         known = [c for c in conditions if c != "unknown"]
         clauses = [Report.condition.in_(known)] if known else []

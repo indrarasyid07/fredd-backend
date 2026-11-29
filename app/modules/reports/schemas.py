@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.subjects.schemas import SubjectRef
+
 Condition = Literal["healthy", "attention", "infected"]
 # "unknown" = reports without a condition (structure without a `condition` field, or skipped).
 ConditionFilter = Literal["healthy", "attention", "infected", "unknown"]
@@ -37,6 +39,8 @@ class ReportListItemOut(BaseModel):
     received_at: datetime
     # Voice Lab: what was said, for reports filled from a voice note; null otherwise.
     transcript: str | None = None
+    # What the report is about (structure's subject field); null when it has none.
+    subject: SubjectRef | None = None
     # A supervisor verified the values (roadmap 12.5).
     verified: bool = False
 
@@ -181,6 +185,7 @@ class ReportDetailOut(BaseModel):
     condition: Condition | None
     area_ha: float | None
     complete: bool
+    subject: SubjectRef | None = None
     fields: list[ReportFieldOut]
     photos: list[ReportPhotoOut]
     review: ReportReviewOut

@@ -126,3 +126,18 @@ def test_structure_checks() -> None:
     text = clinic()
     text["fields"][4]["spec_low"] = 1
     assert ("fields.4.spec_low", "spec_not_allowed") in _codes(text)
+
+
+def test_subject_role_checks() -> None:
+    base = {"key": "pasien", "label": "Pasien", "question": "Pasien mana?", "role": "subject"}
+    found = _codes({"fields": [{**base, "type": "number", "subject_kind": "pasien"}]})
+    assert ("fields.0.type", "subject_not_text") in found
+    found = _codes({"fields": [{**base, "type": "short_text"}]})
+    assert ("fields.0.subject_kind", "subject_kind_required") in found
+    plain = {"key": "nama", "label": "Nama", "question": "Nama?", "type": "short_text"}
+    found = _codes({"fields": [{**plain, "subject_kind": "pasien"}]})
+    assert ("fields.0.subject_kind", "subject_kind_not_allowed") in found
+    ok = FormDefinition.model_validate(
+        {"fields": [{**base, "type": "short_text", "subject_kind": "pasien"}]}
+    )
+    assert ok.field_with_role("subject") is not None

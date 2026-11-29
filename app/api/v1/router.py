@@ -20,6 +20,7 @@ from app.api.v1 import (
     members,
     reference_data,
     reports,
+    subjects,
     system,
     workspaces,
 )
@@ -46,3 +47,4 @@ router.include_router(
     extension_workers.router, prefix="/extension-workers", tags=["extension-workers"]
 )
 router.include_router(reports.router, prefix="/reports", tags=["reports"])
+router.include_router(subjects.router, prefix="/subjects", tags=["subjects"])
