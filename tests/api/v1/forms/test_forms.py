@@ -158,7 +158,7 @@ async def test_template_catalogue(editor: AsyncClient, db: AsyncSession) -> None
 
     sectors = (await editor.get("/api/v1/form-templates")).json()["data"]
     assert [s["code"] for s in sectors][:2] == ["agriculture", "livestock"]
-    assert sum(len(s["templates"]) for s in sectors) == 32
+    assert sum(len(s["templates"]) for s in sectors) == 34
     first = sectors[0]["templates"][0]
     assert (first["code"], first["name"], first["field_count"]) == (
         "00",
