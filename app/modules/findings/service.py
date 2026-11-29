@@ -24,6 +24,7 @@ from app.modules.findings.schemas import (
     RefOut,
     UpdateFindingRequest,
 )
+from app.modules.webhooks import delivery as webhooks
 from app.modules.workspaces import service as workspaces
 from app.modules.workspaces.service import ActiveMember
 
@@ -43,6 +44,22 @@ async def _new(db: AsyncSession, workspace_id: uuid.UUID, **values: object) -> F
     finding = Finding(workspace_id=workspace_id, code=f"TM-{period}-{number:04d}", **values)
     db.add(finding)
     await db.flush()
+    ids = ("report_id", "subject_id", "form_id", "extension_worker_id")
+    await webhooks.record(
+        db,
+        workspace_id,
+        "finding.opened",
+        {
+            "finding": {
+                "id": str(finding.id),
+                "code": finding.code,
+                "title": finding.title,
+                "severity": finding.severity,
+                "source": finding.source,
+                **{k: str(getattr(finding, k)) if getattr(finding, k) else None for k in ids},
+            }
+        },
+    )
     return finding
 
 
