@@ -406,6 +406,10 @@ class FormTemplateOut(BaseModel):
     description: str
     field_count: int
     minutes: int
+    # Starter fields of a form created from it.
+    fields: list[FieldDefinition]
+    # Key of the choice field whose options are the sector chips picked in the wizard.
+    chip_field: str | None = None
 
 
 class FormTemplateSectorOut(BaseModel):

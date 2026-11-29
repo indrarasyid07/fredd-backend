@@ -158,7 +158,7 @@ async def test_template_catalogue(editor: AsyncClient, db: AsyncSession) -> None
 
     sectors = (await editor.get("/api/v1/form-templates")).json()["data"]
     assert [s["code"] for s in sectors][:2] == ["agriculture", "livestock"]
-    assert sum(len(s["templates"]) for s in sectors) == 25
+    assert sum(len(s["templates"]) for s in sectors) == 32
     first = sectors[0]["templates"][0]
     assert (first["code"], first["name"], first["field_count"]) == (
         "00",
@@ -166,6 +166,21 @@ async def test_template_catalogue(editor: AsyncClient, db: AsyncSession) -> None
         8,
     )
     assert sectors[0]["chips"][0] == {"label": "Padi", "default_on": True}
+    # Every template carries real starter fields: a valid definition, counted honestly.
+    for template in (t for s in sectors for t in s["templates"]):
+        definition = FormDefinition.model_validate({"fields": template["fields"]})
+        assert template["field_count"] == len(definition.fields)
+    assert first["chip_field"] == "komoditas"
+    condition = next(f for f in first["fields"] if f.get("role") == "condition")
+    assert [o["value"] for o in condition["options"]] == ["healthy", "attention", "infected"]
+
+
+async def test_template_seed_rejects_a_chip_field_that_is_not_a_choice(db: AsyncSession) -> None:
+    data: dict[str, Any] = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    sector = data["sectors"][0]
+    sector["templates"] = [{**sector["templates"][0], "chip_field": "nama_petani"}]
+    with pytest.raises(ValueError, match="chip_field"):
+        await service.seed_template_catalogue(db, [sector])
 
 
 def _region(code: str, x0: float) -> dict[str, Any]:
