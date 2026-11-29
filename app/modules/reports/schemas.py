@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.findings.schemas import FindingBrief
 from app.modules.subjects.schemas import SubjectRef
 
 Condition = Literal["healthy", "attention", "infected"]
@@ -186,6 +187,8 @@ class ReportDetailOut(BaseModel):
     area_ha: float | None
     complete: bool
     subject: SubjectRef | None = None
+    findings: list[FindingBrief] = []
+    """Follow-ups opened from this report (values outside limits, raised by staff)."""
     fields: list[ReportFieldOut]
     photos: list[ReportPhotoOut]
     review: ReportReviewOut

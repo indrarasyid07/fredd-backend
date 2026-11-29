@@ -13,6 +13,7 @@ from app.api.v1 import (
     conversations,
     dashboard,
     extension_workers,
+    findings,
     form_templates,
     forms,
     invites,
@@ -39,6 +40,7 @@ router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
 router.include_router(activity.router, prefix="/activity", tags=["activity"])
 router.include_router(conversations.router, prefix="/conversations", tags=["conversations"])
 router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
+router.include_router(findings.router, prefix="/findings", tags=["findings"])
 router.include_router(reference_data.router, prefix="/reference-data", tags=["reference-data"])
 router.include_router(forms.router, prefix="/forms", tags=["forms"])
 router.include_router(form_templates.router, prefix="/form-templates", tags=["forms"])
