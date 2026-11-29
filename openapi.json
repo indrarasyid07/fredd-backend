@@ -9697,6 +9697,128 @@
         }
       }
     },
+    "/api/v1/reports/{report_id}/sign": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Sign Report",
+        "description": "Sign the next step of the structure's approval chain with your password (fitur umum\nFase 5). The last signature verifies the report. Not a signer of that step → 403.",
+        "operationId": "sign_report_api_v1_reports__report_id__sign_post",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ReportDetailOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/{report_id}/verify": {
       "post": {
         "tags": [
@@ -14343,6 +14465,112 @@
         ],
         "title": "ApiResponse[list[SubjectOut]]"
       },
+      "ApprovalSignerOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ApprovalSignerOut"
+      },
+      "ApprovalStep": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "User Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "user_ids"
+        ],
+        "title": "ApprovalStep",
+        "description": "One signature in a report's approval chain (fitur umum Fase 5): who may sign it."
+      },
+      "ApprovalStepOut": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "signers": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalSignerOut"
+            },
+            "type": "array",
+            "title": "Signers"
+          },
+          "signed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalSignerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed At"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "name",
+          "signers"
+        ],
+        "title": "ApprovalStepOut"
+      },
       "ApprovePassingOut": {
         "properties": {
           "approved": {
@@ -18503,6 +18731,14 @@
             "title": "Check Scope",
             "default": "worker"
           },
+          "approval_steps": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalStep"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Approval Steps"
+          },
           "blur_retry": {
             "type": "boolean",
             "title": "Blur Retry",
@@ -19951,6 +20187,35 @@
         ],
         "title": "RejectReportRequest"
       },
+      "ReportApprovalOut": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "steps",
+          "current"
+        ],
+        "title": "ReportApprovalOut",
+        "description": "The structure's approval chain for this report (fitur umum Fase 5)."
+      },
       "ReportCorrectionOut": {
         "properties": {
           "field_key": {
@@ -20113,6 +20378,16 @@
             "type": "array",
             "title": "Findings",
             "default": []
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportApprovalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fields": {
             "items": {
@@ -21127,6 +21402,34 @@
           "previous_percent"
         ],
         "title": "ShareKpiOut"
+      },
+      "SignReportRequest": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "SignReportRequest"
       },
       "SpecBy": {
         "properties": {

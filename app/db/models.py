@@ -14,6 +14,7 @@ from app.modules.members.models import MemberInvite
 from app.modules.reference_data.models import ReferenceData
 from app.modules.reports.models import (
     Report,
+    ReportApproval,
     ReportCodeCounter,
     ReportCorrection,
     ReportExport,
@@ -45,6 +46,7 @@ __all__ = [
     "Message",
     "ReferenceData",
     "Report",
+    "ReportApproval",
     "ReportCodeCounter",
     "ReportCorrection",
     "ReportExport",

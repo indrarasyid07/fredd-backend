@@ -27,6 +27,7 @@ from app.modules.reports.schemas import (
     ReportListItemOut,
     ReviewStatus,
     ReviewSummaryOut,
+    SignReportRequest,
     VoiceSummaryOut,
 )
 
@@ -280,6 +281,22 @@ async def correct_report_value(
         db, member.workspace_id, report_id, member.member.user_id, body
     )
     return ok(detail, message="Nilai dikoreksi dan dicatat di jejak audit.")
+
+
+@router.post(
+    "/{report_id}/sign",
+    response_model=ApiResponse[ReportDetailOut],
+    responses={**_GUARDS, 409: _ERR},
+)
+async def sign_report(
+    report_id: uuid.UUID, data: SignReportRequest, member: ReviewerMember, db: DB
+):
+    """Sign the next step of the structure's approval chain with your password (fitur umum
+    Fase 5). The last signature verifies the report. Not a signer of that step → 403."""
+    detail = await service.sign_report(
+        db, member.workspace_id, report_id, member.member.user_id, data
+    )
+    return ok(detail, message="Tanda tangan tersimpan.")
 
 
 @router.post(

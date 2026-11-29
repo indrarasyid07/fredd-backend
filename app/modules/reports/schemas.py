@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.findings.schemas import FindingBrief
 from app.modules.subjects.schemas import SubjectRef
@@ -146,6 +146,37 @@ class ReportVoiceOut(BaseModel):
     fields: list[VoiceFieldOut]
 
 
+class ApprovalSignerOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class ApprovalStepOut(BaseModel):
+    index: int
+    name: str
+    signers: list[ApprovalSignerOut]
+    """Members who may sign this step."""
+    signed_by: ApprovalSignerOut | None = None
+    signed_at: datetime | None = None
+    comment: str | None = None
+
+
+class ReportApprovalOut(BaseModel):
+    """The structure's approval chain for this report (fitur umum Fase 5)."""
+
+    steps: list[ApprovalStepOut]
+    current: int | None
+    """Index of the next step to sign; null when every step is signed."""
+
+
+class SignReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=128)
+    """The signer's own password, asked again for this signature."""
+    comment: str | None = Field(default=None, max_length=500)
+
+
 class ReportVerificationOut(BaseModel):
     verified: bool
     verified_at: datetime | None
@@ -188,6 +219,8 @@ class ReportDetailOut(BaseModel):
     complete: bool
     subject: SubjectRef | None = None
     findings: list[FindingBrief] = []
+    approval: ReportApprovalOut | None = None
+    """Null when the structure has no approval chain (single "Verifikasi")."""
     """Follow-ups opened from this report (values outside limits, raised by staff)."""
     fields: list[ReportFieldOut]
     photos: list[ReportPhotoOut]
