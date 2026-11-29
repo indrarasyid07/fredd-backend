@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.pagination import InvalidCursor
+from app.core.security import verify_password
 from app.core.storage import get_storage
 from app.core.time import now_utc
 from app.modules.ai import extraction
@@ -29,25 +30,40 @@ from app.modules.findings import service as findings
 from app.modules.forms import calc
 from app.modules.forms import service as forms
 from app.modules.forms.constants import CONDITION_VALUES
-from app.modules.forms.schemas import FieldDefinition, FormDefinition
+from app.modules.forms.schemas import ApprovalStep, FieldDefinition, FormDefinition
 from app.modules.reference_data import service as reference_data
 from app.modules.reports import exports, repository
 from app.modules.reports.errors import (
+    ApprovalNotSet,
+    ApprovalRequired,
     ExportTooLarge,
     FieldNotCorrectable,
     FindingsOpen,
     HumanFieldsMissing,
     InvalidCorrection,
+    NotYourStep,
+    PasswordNotSet,
     ReportAlreadyRejected,
     ReportAlreadyVerified,
     ReportNotFound,
+    ReportSigned,
+    WrongPassword,
 )
-from app.modules.reports.models import Report, ReportCorrection, ReportPhoto, ReportValue
+from app.modules.reports.models import (
+    Report,
+    ReportApproval,
+    ReportCorrection,
+    ReportPhoto,
+    ReportValue,
+)
 from app.modules.reports.schemas import (
+    ApprovalSignerOut,
+    ApprovalStepOut,
     ApprovePassingOut,
     ApprovePassingRequest,
     CorrectValueRequest,
     NamedRef,
+    ReportApprovalOut,
     ReportCorrectionOut,
     ReportDetailOut,
     ReportFieldOut,
@@ -59,6 +75,7 @@ from app.modules.reports.schemas import (
     ReportVerificationOut,
     ReportVoiceOut,
     ReviewSummaryOut,
+    SignReportRequest,
     VoiceFieldOut,
     VoiceSummaryOut,
 )
@@ -382,6 +399,7 @@ async def get_report_detail(
         area_ha=float(report.area_ha) if report.area_ha is not None else None,
         complete=report.complete,
         findings=await findings.briefs_for_report(db, workspace_id, report.id),
+        approval=await _approval(db, report),
         fields=_fields(definition, report.answers),
         photos=await _photos(db, report.id),
         review=await _review(db, report, definition),
@@ -631,6 +649,8 @@ async def correct_value(
     f = definition.field(request.field_key)
     if f is None or f.type not in _CORRECTABLE or f.formula:
         raise FieldNotCorrectable(field="field_key")
+    if await repository.list_approvals(db, report.id):
+        raise ReportSigned()
     read = extraction.read_value(f, request.value)
     if read is None or read.value is None:
         doubt = read.doubt if read is not None else None
@@ -692,6 +712,8 @@ async def verify_report(
         raise HumanFieldsMissing()
     if await findings.open_count_for_report(db, workspace_id, report.id):
         raise FindingsOpen()
+    if _steps(await repository.form_settings(db, report.form_id)):
+        raise ApprovalRequired()
     report.verified_at = now_utc()
     report.verified_by_user_id = user_id
     report.review_status = "approved"
@@ -703,6 +725,110 @@ async def verify_report(
         target=str(report.id),
         details={"code": report.code},
     )
+    await db.commit()
+    return await get_report_detail(db, workspace_id, report_id)
+
+
+def _steps(settings: dict[str, Any]) -> list[ApprovalStep]:
+    return [ApprovalStep.model_validate(x) for x in settings.get("approval_steps") or []]
+
+
+async def _approval(db: AsyncSession, report: Report) -> ReportApprovalOut | None:
+    steps = _steps(await repository.form_settings(db, report.form_id))
+    if not steps:
+        return None
+    signed = {a.step_index: a for a in await repository.list_approvals(db, report.id)}
+    ids = {u for st in steps for u in st.user_ids} | {
+        a.user_id for a in signed.values() if a.user_id
+    }
+    names = await repository.user_names(db, ids)
+    out: list[ApprovalStepOut] = []
+    for i, st in enumerate(steps):
+        a = signed.get(i)
+        by = a.user_id if a else None
+        out.append(
+            ApprovalStepOut(
+                index=i,
+                name=st.name,
+                signers=[ApprovalSignerOut(id=u, name=names.get(u, "–")) for u in st.user_ids],
+                signed_by=ApprovalSignerOut(id=by, name=names.get(by, "–")) if by else None,
+                signed_at=a.signed_at if a else None,
+                comment=a.comment if a else None,
+            )
+        )
+    current = next((i for i in range(len(steps)) if i not in signed), None)
+    return ReportApprovalOut(steps=out, current=current)
+
+
+async def sign_report(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    report_id: uuid.UUID,
+    user_id: uuid.UUID,
+    request: SignReportRequest,
+) -> ReportDetailOut:
+    """Sign the next step of the structure's approval chain with the signer's password
+    (fitur umum Fase 5, B-XXX). The last signature verifies the report; values are locked from
+    the first one."""
+    report = await repository.get_report_for_update(db, workspace_id, report_id)
+    if report is None:
+        raise ReportNotFound()
+    _ensure_open(report)
+    steps = _steps(await repository.form_settings(db, report.form_id))
+    if not steps:
+        raise ApprovalNotSet()
+    version = await forms.get_version_definition(
+        db, workspace_id, report.form_version_id, published_only=False
+    )
+    if calc.missing_human(version.definition, report.answers):
+        raise HumanFieldsMissing()
+    if await findings.open_count_for_report(db, workspace_id, report.id):
+        raise FindingsOpen()
+    done = await repository.list_approvals(db, report.id)
+    index = len(done)
+    step = steps[index] if index < len(steps) else None
+    if step is None:
+        raise ReportAlreadyVerified()
+    if user_id not in step.user_ids:
+        raise NotYourStep()
+    user = await repository.get_user(db, user_id)
+    if user is None or user.password_hash is None:
+        raise PasswordNotSet()
+    if not await asyncio.to_thread(verify_password, request.password, user.password_hash):
+        raise WrongPassword(field="password")
+    now = now_utc()
+    comment = request.comment.strip() if request.comment else None
+    db.add(
+        ReportApproval(
+            workspace_id=workspace_id,
+            report_id=report.id,
+            step_index=index,
+            step_name=step.name,
+            user_id=user_id,
+            comment=comment or None,
+            signed_at=now,
+        )
+    )
+    await audit.record(
+        db,
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        action="report.signed",
+        target=str(report.id),
+        details={"code": report.code, "step": index, "name": step.name},
+    )
+    if index == len(steps) - 1:
+        report.verified_at = now
+        report.verified_by_user_id = user_id
+        report.review_status = "approved"
+        await audit.record(
+            db,
+            workspace_id=workspace_id,
+            actor_user_id=user_id,
+            action="report.verified",
+            target=str(report.id),
+            details={"code": report.code, "chain": len(steps)},
+        )
     await db.commit()
     return await get_report_detail(db, workspace_id, report_id)
 

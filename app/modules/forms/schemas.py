@@ -416,6 +416,13 @@ def find_problems(draft: DraftFormDefinition) -> list[tuple[str, str, str]]:
     return p.found()
 
 
+class ApprovalStep(_Strict):
+    """One signature in a report's approval chain (fitur umum Fase 5): who may sign it."""
+
+    name: str = Field(min_length=1, max_length=40)
+    user_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+
+
 class FormSettings(_Strict):
     """Wizard choices kept with the form that are not fields."""
 
@@ -442,6 +449,9 @@ class FormSettings(_Strict):
     # a report; a missed one opens a finding. None = no schedule.
     check_every_hours: int | None = Field(default=None, ge=1, le=720)
     check_scope: Literal["worker", "subject"] = "worker"
+    # Signatures in order before a report counts as verified (fitur umum Fase 5): each step names
+    # the members who may sign it; empty = the single "Verifikasi" step.
+    approval_steps: list[ApprovalStep] = Field(default_factory=list, max_length=5)
     blur_retry: bool = True  # unused, see agent_style
 
 

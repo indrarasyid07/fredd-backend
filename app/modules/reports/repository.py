@@ -29,6 +29,7 @@ from app.modules.forms.models import Form
 from app.modules.reference_data.models import ReferenceData
 from app.modules.reports.models import (
     Report,
+    ReportApproval,
     ReportCodeCounter,
     ReportCorrection,
     ReportExport,
@@ -518,3 +519,20 @@ async def approve_passing(
         .returning(Report.code)
     )
     return list(result.scalars())
+
+
+async def form_settings(db: AsyncSession, form_id: uuid.UUID) -> dict[str, Any]:
+    return (await db.scalar(select(Form.settings).where(Form.id == form_id))) or {}
+
+
+async def list_approvals(db: AsyncSession, report_id: uuid.UUID) -> list[ReportApproval]:
+    rows = await db.scalars(
+        select(ReportApproval)
+        .where(ReportApproval.report_id == report_id)
+        .order_by(ReportApproval.step_index)
+    )
+    return list(rows)
+
+
+async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User | None:
+    return await db.get(User, user_id)

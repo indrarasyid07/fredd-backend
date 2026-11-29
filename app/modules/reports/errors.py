@@ -40,6 +40,45 @@ class FindingsOpen(AppError):
     message = "Laporan ini masih punya temuan terbuka. Selesaikan temuannya sebelum memverifikasi."
 
 
+class ApprovalRequired(AppError):
+    status_code = 409
+    code = "approval_required"
+    message = "Laporan struktur ini disahkan berjenjang. Tanda tangani langkah pengesahannya."
+
+
+class ApprovalNotSet(AppError):
+    status_code = 409
+    code = "approval_not_set"
+    message = "Struktur ini tidak memakai pengesahan berjenjang. Gunakan Verifikasi."
+
+
+class NotYourStep(AppError):
+    status_code = 403
+    code = "not_your_step"
+    message = "Anda bukan penanda tangan langkah pengesahan ini."
+
+
+class WrongPassword(AppError):
+    status_code = 422
+    code = "wrong_password"
+    message = "Kata sandi salah."
+
+
+class PasswordNotSet(AppError):
+    status_code = 409
+    code = "password_not_set"
+    message = (
+        "Akun ini belum punya kata sandi. Buat kata sandi lewat Lupa kata sandi untuk bisa "
+        "menandatangani."
+    )
+
+
+class ReportSigned(AppError):
+    status_code = 409
+    code = "report_signed"
+    message = "Laporan ini sudah ditandatangani, nilainya tidak bisa dikoreksi lagi."
+
+
 class ExportTooLarge(AppError):
     status_code = 422
     code = "export_too_large"
