@@ -6,6 +6,8 @@ and apply rules, reports read the `condition` and `area` fields to fill their fi
 The rest serves the /forms and /form-templates endpoints (the wizard).
 """
 
+import base64
+import binascii
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -17,7 +19,7 @@ from app.core.pagination import InvalidCursor
 from app.core.time import now_utc
 from app.modules.ai import extraction
 from app.modules.audit import service as audit
-from app.modules.forms import errors, repository
+from app.modules.forms import errors, importing, repository
 from app.modules.forms.constants import CHOICE_TYPES
 from app.modules.forms.models import Form, FormTemplate, FormTemplateSector, FormVersion
 from app.modules.forms.schemas import (
@@ -29,6 +31,7 @@ from app.modules.forms.schemas import (
     FormDefinition,
     FormDetailOut,
     FormDraftOut,
+    FormImportOut,
     FormOut,
     FormProblem,
     FormSettings,
@@ -214,6 +217,24 @@ async def check_form(db: AsyncSession, workspace_id: uuid.UUID, form_id: uuid.UU
         except ValidationError as exc:
             problems = [_problem(e) for e in exc.errors()]
     return FormCheckOut(valid=not problems, errors=problems, warnings=_warnings(draft.definition))
+
+
+def import_spreadsheet(filename: str, content_base64: str) -> FormImportOut:
+    """Starter fields read from an .xlsx/.csv (wizard "Impor dari Excel / CSV"). Stores nothing."""
+    try:
+        content = base64.b64decode(content_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise errors.ImportFileInvalid("Isi berkas tidak terbaca. Coba unggah ulang.") from exc
+    result = importing.import_fields(filename, content)
+    definition = FormDefinition.model_validate({"fields": result.fields})
+    return FormImportOut(
+        layout=result.layout,
+        sheet=result.sheet,
+        rows_read=result.rows_read,
+        fields=definition.fields,
+        skipped=result.skipped,
+        warnings=result.warnings,
+    )
 
 
 async def voice_test(

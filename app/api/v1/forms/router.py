@@ -1,5 +1,6 @@
 """Forms (Struktur data) of the active workspace: list and read (any member), create, reopen,
-autosave and discard the draft (form_editor), publish and archive (admin)."""
+autosave and discard the draft, import starter fields from a spreadsheet (form_editor), publish
+and archive (admin)."""
 
 import uuid
 from typing import Any
@@ -14,6 +15,8 @@ from app.modules.forms.schemas import (
     CreateFormRequest,
     FormCheckOut,
     FormDetailOut,
+    FormImportOut,
+    FormImportRequest,
     FormOut,
     UpdateFormRequest,
     VoiceTestOut,
@@ -42,6 +45,15 @@ async def list_forms(member: ReviewerMember, db: DB, limit: Limit = 20, cursor: 
 async def create_form(body: CreateFormRequest, member: EditorMember, db: DB):
     form = await service.create_wizard_form(db, member.workspace.id, member.member.user_id, body)
     return ok(form, message="Draf struktur data dibuat.")
+
+
+@router.post("/import", response_model=ApiResponse[FormImportOut], responses={**_GUARDS, 422: _ERR})
+async def import_form_fields(body: FormImportRequest, _: EditorMember):
+    """Read starter fields from an .xlsx or .csv (≤ 2 MB, first sheet): the Fluctuz template
+    (Label, Tipe, Pertanyaan, Wajib, Satuan, Pilihan) or a sheet with one column per answer.
+    Nothing is stored; the wizard puts the fields in its draft."""
+    result = service.import_spreadsheet(body.filename, body.content_base64)
+    return ok(result, message=f"{len(result.fields)} isian terbaca dari berkas.")
 
 
 @router.get("/{form_id}", response_model=ApiResponse[FormDetailOut], responses=_GUARDS)

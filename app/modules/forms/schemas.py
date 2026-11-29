@@ -440,6 +440,25 @@ class FormCheckOut(BaseModel):
 # --- Voice test (roadmap 12.2) ------------------------------------------------------------------
 
 
+class FormImportRequest(_Strict):
+    """A spreadsheet for the wizard import, sent as base64 in JSON (no multipart, B-XXX)."""
+
+    filename: str = Field(min_length=1, max_length=255)
+    # 2 MB of file is at most ~2.8 M base64 characters.
+    content_base64: str = Field(min_length=1, max_length=2_800_000)
+
+
+class FormImportOut(BaseModel):
+    # "template": rows of the downloadable Fluctuz template; "columns": one column per answer.
+    layout: Literal["columns", "template"]
+    sheet: str | None
+    rows_read: int
+    fields: list[FieldDefinition]
+    # Columns not turned into fields (row numbers, untitled columns), and notes for the admin.
+    skipped: list[str]
+    warnings: list[str]
+
+
 class VoiceTestRequest(_Strict):
     # What an analyst would say, typed or pasted (the spoken words, not audio).
     text: str = Field(min_length=1, max_length=1000)
