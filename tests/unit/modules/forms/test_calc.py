@@ -141,3 +141,33 @@ def test_subject_role_checks() -> None:
         {"fields": [{**base, "type": "short_text", "subject_kind": "pasien"}]}
     )
     assert ok.field_with_role("subject") is not None
+
+
+def _template(code: str) -> FormDefinition:
+    import json
+    from pathlib import Path
+
+    data = json.loads(
+        (Path(__file__).parents[4] / "fixtures/templates/form_templates.json").read_text()
+    )
+    found = [t for s in data["sectors"] for t in s["templates"] if t["code"] == code]
+    return FormDefinition.model_validate({"fields": found[0]["fields"]})
+
+
+def test_sector_packages_use_the_general_features() -> None:
+    gmp = _template("74")
+    answers = calc.apply_formulas(
+        gmp,
+        {"suhu_ruang": "27", "berat_tablet": "500", "jumlah_baik": "9850", "jumlah_reject": "150"},
+    )
+    assert answers["rendemen"] == "98.5"
+    assert calc.out_of_spec(gmp, answers) == ["suhu_ruang"]
+    assert calc.missing_human(gmp, answers) == ["keputusan_qa"]
+    assert gmp.field_with_role("subject").subject_kind == "batch"  # type: ignore[union-attr]
+
+    vet = _template("14")
+    cat = calc.apply_formulas(vet, {"spesies": "kucing", "berat": "4", "suhu": "39.4"})
+    assert cat["dosis"] == "40" and calc.out_of_spec(vet, cat) == ["suhu"]
+    assert [f.key for f in vet.fields if f.asked] == [
+        "pasien", "spesies", "berat", "suhu", "keluhan", "foto",
+    ]  # fmt: skip

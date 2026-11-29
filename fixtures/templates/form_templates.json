@@ -1113,6 +1113,123 @@
             }
           ],
           "chip_field": "jenis_ternak"
+        },
+        {
+          "code": "14",
+          "title": "Catatan Pasien Klinik Hewan",
+          "name": "Catatan Pasien Klinik Hewan",
+          "description": "Pasien, spesies, berat, suhu dengan batas per spesies, keluhan, dosis terhitung, foto; asesmen diisi dokter.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "pasien",
+              "type": "short_text",
+              "label": "Pasien",
+              "question": "Pasien mana? Ketik nomor rekam medis atau nama hewannya.",
+              "required": true,
+              "role": "subject",
+              "subject_kind": "pasien",
+              "voice_cues": [
+                "pasien",
+                "nama hewan"
+              ]
+            },
+            {
+              "key": "spesies",
+              "type": "single_choice",
+              "label": "Spesies",
+              "question": "Spesiesnya apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "kucing",
+                  "label": "Kucing"
+                },
+                {
+                  "value": "anjing",
+                  "label": "Anjing"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya"
+                }
+              ]
+            },
+            {
+              "key": "berat",
+              "type": "number",
+              "label": "Berat",
+              "question": "Berapa berat badannya (kg)?",
+              "required": true,
+              "unit": "kg",
+              "min": 0.1,
+              "max": 200
+            },
+            {
+              "key": "suhu",
+              "type": "number",
+              "label": "Suhu tubuh",
+              "question": "Berapa suhu tubuhnya (°C)?",
+              "required": true,
+              "unit": "°C",
+              "min": 30,
+              "max": 45,
+              "spec_low": 37.5,
+              "spec_high": 39.5,
+              "spec_by": {
+                "field": "spesies",
+                "ranges": [
+                  {
+                    "option": "kucing",
+                    "low": 38.1,
+                    "high": 39.2
+                  },
+                  {
+                    "option": "anjing",
+                    "low": 38.3,
+                    "high": 39.2
+                  }
+                ]
+              },
+              "unit_aliases": [
+                "derajat"
+              ],
+              "role": "measure"
+            },
+            {
+              "key": "keluhan",
+              "type": "long_text",
+              "label": "Keluhan",
+              "question": "Apa keluhan atau temuan pemeriksaannya?",
+              "required": true
+            },
+            {
+              "key": "dosis",
+              "type": "number",
+              "label": "Dosis obat (10 mg/kg)",
+              "question": "Dosis obat",
+              "required": false,
+              "unit": "mg",
+              "formula": "berat * 10"
+            },
+            {
+              "key": "foto",
+              "type": "photo",
+              "label": "Foto",
+              "question": "Kirim foto pasien atau luka bila ada (boleh dilewati).",
+              "required": false,
+              "min": 0,
+              "max": 3
+            },
+            {
+              "key": "asesmen",
+              "type": "long_text",
+              "label": "Asesmen dokter",
+              "question": "Asesmen dokter",
+              "required": true,
+              "human_only": true
+            }
+          ]
         }
       ]
     },
@@ -4192,6 +4309,144 @@
               "label": "Catatan",
               "question": "Ada catatan tambahan?",
               "required": false
+            }
+          ]
+        },
+        {
+          "code": "74",
+          "title": "Catatan Batch Produksi (GMP)",
+          "name": "Catatan Batch Produksi",
+          "description": "Batch, lini, suhu ruang dan kelembapan dengan batas, berat tablet, rendemen terhitung; keputusan QA diisi petugas.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "batch",
+              "type": "short_text",
+              "label": "Nomor batch",
+              "question": "Nomor batch berapa?",
+              "required": true,
+              "role": "subject",
+              "subject_kind": "batch",
+              "voice_cues": [
+                "batch",
+                "nomor batch"
+              ]
+            },
+            {
+              "key": "lini",
+              "type": "single_choice",
+              "label": "Lini produksi",
+              "question": "Di lini mana?",
+              "required": true,
+              "options": [
+                {
+                  "value": "lini_1",
+                  "label": "Lini 1"
+                },
+                {
+                  "value": "lini_2",
+                  "label": "Lini 2"
+                },
+                {
+                  "value": "lini_3",
+                  "label": "Lini 3"
+                }
+              ]
+            },
+            {
+              "key": "suhu_ruang",
+              "type": "number",
+              "label": "Suhu ruang",
+              "question": "Berapa suhu ruang (°C)?",
+              "required": true,
+              "unit": "°C",
+              "spec_low": 15,
+              "spec_high": 25,
+              "unit_aliases": [
+                "derajat"
+              ],
+              "role": "measure"
+            },
+            {
+              "key": "kelembapan",
+              "type": "number",
+              "label": "Kelembapan",
+              "question": "Berapa kelembapan ruang (%)?",
+              "required": true,
+              "unit": "%",
+              "min": 0,
+              "max": 100,
+              "spec_low": 30,
+              "spec_high": 60,
+              "unit_aliases": [
+                "persen"
+              ],
+              "role": "measure"
+            },
+            {
+              "key": "berat_tablet",
+              "type": "number",
+              "label": "Berat tablet rata-rata",
+              "question": "Berapa berat tablet rata-rata (mg)?",
+              "required": true,
+              "unit": "mg",
+              "spec_low": 495,
+              "spec_high": 505,
+              "role": "measure"
+            },
+            {
+              "key": "jumlah_baik",
+              "type": "number",
+              "label": "Jumlah baik",
+              "question": "Berapa tablet yang baik?",
+              "required": true,
+              "min": 0
+            },
+            {
+              "key": "jumlah_reject",
+              "type": "number",
+              "label": "Jumlah reject",
+              "question": "Berapa tablet yang ditolak (reject)?",
+              "required": true,
+              "min": 0
+            },
+            {
+              "key": "rendemen",
+              "type": "number",
+              "label": "Rendemen",
+              "question": "Rendemen",
+              "required": false,
+              "unit": "%",
+              "formula": "jumlah_baik / (jumlah_baik + jumlah_reject) * 100",
+              "spec_low": 98
+            },
+            {
+              "key": "foto",
+              "type": "photo",
+              "label": "Foto layar alat",
+              "question": "Kirim foto layar alat atau label batch (boleh dilewati).",
+              "required": false,
+              "min": 0,
+              "max": 3,
+              "read_values": true
+            },
+            {
+              "key": "keputusan_qa",
+              "type": "single_choice",
+              "label": "Keputusan QA",
+              "question": "Keputusan QA",
+              "required": true,
+              "human_only": true,
+              "options": [
+                {
+                  "value": "rilis",
+                  "label": "Rilis"
+                },
+                {
+                  "value": "tahan",
+                  "label": "Tahan"
+                }
+              ]
             }
           ]
         }
