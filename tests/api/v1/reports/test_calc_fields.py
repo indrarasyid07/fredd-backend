@@ -76,5 +76,14 @@ async def test_flags_recompute_and_verification_waits_for_the_vet(
     assert {f["key"]: f["display"] for f in fixed["fields"]}["dosis"] == "0,5 mg"
 
     assert (await _fix(admin, report, "asesmen", "Demam ringan, observasi")).status_code == 200
+    # The temperature outside its limits opened a finding: verification waits for it too.
+    still = await admin.post(f"{URL}/{report.id}/verify")
+    assert still.json()["errors"][0]["code"] == "findings_open"
+    (finding,) = (await admin.get(f"{URL}/{report.id}")).json()["data"]["findings"]
+    closed = await admin.patch(
+        f"/api/v1/findings/{finding['id']}",
+        json={"status": "resolved", "resolution": "Diperiksa ulang, demam ringan"},
+    )
+    assert closed.status_code == 200, closed.text
     verified = await admin.post(f"{URL}/{report.id}/verify")
     assert verified.status_code == 200, verified.text
