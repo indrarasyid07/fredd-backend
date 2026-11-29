@@ -159,9 +159,11 @@ Satu pengaturan per organisasi, dipakai bot untuk semua struktur data. Lihat [co
 
 | Method | Path | Peran |
 |---|---|---|
-| GET | `/analytics/summary` | reviewer |
-| GET | `/analytics/trends` | reviewer |
-| GET | `/analytics/extension-workers` | reviewer |
+| GET | `/analytics/summary` | reviewer. **Ada (11.3)**: KPI periode (`period` = `7d`/`30d`/`90d`, bawaan `30d`) dibanding periode sebelumnya, komposisi kondisi, kanal, opsi filter wilayah |
+| GET | `/analytics/trends` | reviewer. **Ada (11.3)**: laporan & kejadian per hari, peta panas wilayah per minggu (8 minggu) |
+| GET | `/analytics/extension-workers` | reviewer. **Ada (11.3)**: peringkat kepatuhan penyuluh aktif (`limit` 1–20, bawaan 5; peringkat, bukan daftar ber-cursor) |
+
+Ketiganya menerima filter yang sama: `period`, `form_id`, `region_id` (kabupaten/kota atau kecamatan; laporan di wilayah itu dan kecamatannya), `channel` (`whatsapp`/`telegram`). Definisi angka: [analytics.md](../06-domain-guides/analytics.md).
 
 ## Webhook (tanpa `/api/v1`)
 

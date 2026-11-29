@@ -2761,6 +2761,441 @@
         }
       }
     },
+    "/api/v1/analytics/summary": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Analytics Summary",
+        "description": "KPIs against the previous period, condition mix, channel split and region options.",
+        "operationId": "analytics_summary_api_v1_analytics_summary_get",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "type": "string",
+              "default": "30d",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Id"
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region Id"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "whatsapp",
+                    "telegram"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AnalyticsSummaryOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/trends": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Analytics Trends",
+        "description": "Reports and incidents per day of the period, and reports per area per week (8 weeks).",
+        "operationId": "analytics_trends_api_v1_analytics_trends_get",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "type": "string",
+              "default": "30d",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Id"
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region Id"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "whatsapp",
+                    "telegram"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AnalyticsTrendsOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/extension-workers": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Analytics Extension Workers",
+        "description": "Active workers with the best reporting compliance in the period (a ranking, not a list).",
+        "operationId": "analytics_extension_workers_api_v1_analytics_extension_workers_get",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "type": "string",
+              "default": "30d",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Id"
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region Id"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "whatsapp",
+                    "telegram"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 5,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AnalyticsWorkersOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/activity": {
       "get": {
         "tags": [
@@ -9327,6 +9762,214 @@
         ],
         "title": "AgentTestOut"
       },
+      "AnalyticsChannelsOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeyCountOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "AnalyticsChannelsOut"
+      },
+      "AnalyticsConditionsOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeyCountOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "unknown",
+          "items"
+        ],
+        "title": "AnalyticsConditionsOut"
+      },
+      "AnalyticsKpisOut": {
+        "properties": {
+          "reports": {
+            "$ref": "#/components/schemas/ReportsKpiOut"
+          },
+          "incidents": {
+            "$ref": "#/components/schemas/IncidentsKpiOut"
+          },
+          "compliance": {
+            "$ref": "#/components/schemas/ShareKpiOut"
+          },
+          "automation": {
+            "$ref": "#/components/schemas/AutomationKpiOut"
+          },
+          "response": {
+            "$ref": "#/components/schemas/ResponseKpiOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reports",
+          "incidents",
+          "compliance",
+          "automation",
+          "response"
+        ],
+        "title": "AnalyticsKpisOut"
+      },
+      "AnalyticsSummaryOut": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d"
+            ],
+            "title": "Period"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/AnalyticsKpisOut"
+          },
+          "conditions": {
+            "$ref": "#/components/schemas/AnalyticsConditionsOut"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/AnalyticsChannelsOut"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOptionOut"
+            },
+            "type": "array",
+            "title": "Regions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "timezone",
+          "period",
+          "start_date",
+          "end_date",
+          "kpis",
+          "conditions",
+          "channels",
+          "regions"
+        ],
+        "title": "AnalyticsSummaryOut"
+      },
+      "AnalyticsTrendsOut": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d"
+            ],
+            "title": "Period"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/TrendDayOut"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "heatmap": {
+            "$ref": "#/components/schemas/HeatmapOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "timezone",
+          "period",
+          "daily",
+          "heatmap"
+        ],
+        "title": "AnalyticsTrendsOut"
+      },
+      "AnalyticsWorkersOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d"
+            ],
+            "title": "Period"
+          },
+          "active_total": {
+            "type": "integer",
+            "title": "Active Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkerRankOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "active_total",
+          "items"
+        ],
+        "title": "AnalyticsWorkersOut"
+      },
       "ApiErrorResponse": {
         "properties": {
           "success": {
@@ -9609,6 +10252,150 @@
           "meta"
         ],
         "title": "ApiResponse[AgentTestOut]"
+      },
+      "ApiResponse_AnalyticsSummaryOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[AnalyticsSummaryOut]"
+      },
+      "ApiResponse_AnalyticsTrendsOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsTrendsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[AnalyticsTrendsOut]"
+      },
+      "ApiResponse_AnalyticsWorkersOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsWorkersOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[AnalyticsWorkersOut]"
       },
       "ApiResponse_ApprovePassingOut_": {
         "properties": {
@@ -11790,6 +12577,43 @@
           "created_at"
         ],
         "title": "AuditLogOut"
+      },
+      "AutomationKpiOut": {
+        "properties": {
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "previous_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Percent"
+          },
+          "conversations": {
+            "type": "integer",
+            "title": "Conversations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent",
+          "previous_percent",
+          "conversations"
+        ],
+        "title": "AutomationKpiOut"
       },
       "BlurryPhotoTrigger": {
         "properties": {
@@ -15288,6 +16112,91 @@
         ],
         "title": "HealthOut"
       },
+      "HeatRowOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "values": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Values"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "values",
+          "total"
+        ],
+        "title": "HeatRowOut"
+      },
+      "HeatWeekOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "HeatWeekOut"
+      },
+      "HeatmapOut": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "regency",
+              "district"
+            ],
+            "title": "Level"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/HeatWeekOut"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HeatRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "weeks",
+          "rows"
+        ],
+        "title": "HeatmapOut"
+      },
       "HourlyOut": {
         "properties": {
           "yesterday": {
@@ -15312,6 +16221,43 @@
         ],
         "title": "HourlyOut",
         "description": "Reports per local hour (24 entries, 0 = midnight) for yesterday and today so far."
+      },
+      "IncidentsKpiOut": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "previous_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "percent",
+          "previous_percent"
+        ],
+        "title": "IncidentsKpiOut"
       },
       "InviteOut": {
         "properties": {
@@ -15527,6 +16473,29 @@
           "telegram_url"
         ],
         "title": "JoinCodeOut"
+      },
+      "KeyCountOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "count",
+          "percent"
+        ],
+        "title": "KeyCountOut"
       },
       "KeywordTrigger": {
         "properties": {
@@ -16270,6 +17239,25 @@
           "count"
         ],
         "title": "RegionCountOut"
+      },
+      "RegionOptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RegionOptionOut"
       },
       "RegionPathOut": {
         "properties": {
@@ -17239,6 +18227,36 @@
         "title": "ReportVoiceOut",
         "description": "The voice note that filled the report (Voice Lab, roadmap 12.3/12.4)."
       },
+      "ReportsKpiOut": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "previous": {
+            "type": "integer",
+            "title": "Previous"
+          },
+          "delta_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "previous",
+          "delta_pct"
+        ],
+        "title": "ReportsKpiOut"
+      },
       "ReportsTodayOut": {
         "properties": {
           "value": {
@@ -17297,6 +18315,26 @@
           "password"
         ],
         "title": "ResetPasswordRequest"
+      },
+      "ResponseKpiOut": {
+        "properties": {
+          "median_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "median_seconds"
+        ],
+        "title": "ResponseKpiOut"
       },
       "ReviewSummaryOut": {
         "properties": {
@@ -17451,6 +18489,38 @@
         ],
         "title": "SetupOut"
       },
+      "ShareKpiOut": {
+        "properties": {
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "previous_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent",
+          "previous_percent"
+        ],
+        "title": "ShareKpiOut"
+      },
       "TemplateChipOut": {
         "properties": {
           "label": {
@@ -17483,6 +18553,30 @@
           "token"
         ],
         "title": "TokenRequest"
+      },
+      "TrendDayOut": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "incidents": {
+            "type": "integer",
+            "title": "Incidents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "count",
+          "incidents"
+        ],
+        "title": "TrendDayOut"
       },
       "UpdateExtensionWorkerRequest": {
         "properties": {
@@ -18066,6 +19160,76 @@
           "doubt"
         ],
         "title": "VoiceValueOut"
+      },
+      "WorkerRankOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "region_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Name"
+          },
+          "reports": {
+            "type": "integer",
+            "title": "Reports"
+          },
+          "report_days": {
+            "type": "integer",
+            "title": "Report Days"
+          },
+          "eligible_days": {
+            "type": "integer",
+            "title": "Eligible Days"
+          },
+          "compliance_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compliance Percent"
+          },
+          "completeness_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completeness Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "region_name",
+          "reports",
+          "report_days",
+          "eligible_days",
+          "compliance_percent",
+          "completeness_percent"
+        ],
+        "title": "WorkerRankOut"
       },
       "WorkerRegionOut": {
         "properties": {
