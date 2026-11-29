@@ -153,6 +153,25 @@ Satu pengaturan per organisasi di `workspaces.settings["agent"]` (modul `app/mod
 - **Percakapan uji** (`POST /agent/test`): tanpa status di server. Dasbor mengirim seluruh percakapan setiap kali; server memutarnya ulang dengan mesin murni dan efek tiruan (`SubmitReport` → kode `UJI-0001`, tidak ada yang disimpan; `NeedsHelp` dan `ClaimCode` hanya dicatat sebagai kejadian). Bacaan AI dikembalikan (`ai_text`) dan dikirim balik di putaran berikutnya agar model tidak dipanggil ulang.
 - Wizard struktur data (langkah 4, 5, 7) menampilkan pengaturan ini dan memakai `POST /agent/preview?topic=` untuk kalimat pembuka dan penutup yang sebenarnya.
 
+## Angka Aktivitas Agent (Langkah 6.2)
+
+`GET /agent/stats` (`app/modules/agent/stats.py`) menghitung angka layar Aktivitas Agent untuk **hari ini** di zona waktu workspace, dibanding **kemarin dari tengah malam sampai jam yang sama** (B-XXX). Semua query difilter `workspace_id`.
+
+| Angka | Definisi |
+|---|---|
+| Percakapan hari ini | Percakapan yang menerima pesan penyuluh hari ini; "penyuluh aktif" = penyuluh dari percakapan itu |
+| Laporan dikumpulkan agent | Laporan dari chat (`conversation_id` terisi) hari ini, kecuali yang ditolak |
+| Tingkat otomatisasi | Dari percakapan hari ini, bagian yang tidak diambil alih admin hari ini (`taken_over`) |
+| Perlu diambil alih | Percakapan berstatus `needs_help` sekarang; mendesak = alasan terakhir `failed_attempts` atau aturan berprioritas `urgent` (sama dengan kartu antrean) |
+| Waktu respons | Median detik dari pesan penyuluh ke pesan bot berikutnya, hanya jeda < 5 menit; pesan admin tidak dihitung |
+| Per jam | Percakapan yang menerima pesan penyuluh pada jam itu; "diambil alih" = percakapan yang dibalas admin pada jam itu |
+| Pembagian tugas | Pesan bot hari ini menurut `messages.payload.purpose`; pengingat draf = `remind`; pesan admin tidak dihitung |
+| Status kanal | Baris `channels` (bot bersama atau milik workspace) + snapshot cek kesehatan terakhir (`bot-health`, tiap 5 menit). Masalah webhook Telegram hanya menandai Telegram; worker mati atau antrean kirim macet menandai semua kanal. `pending`/`failed_today` hanya pesan workspace ini |
+
+**Tujuan pesan bot** (`Outbound.purpose`, disimpan di `messages.payload.purpose`): `collect` (pertanyaan isian, sapaan, ringkasan, laporan tersimpan, konfirmasi media/suara/foto terbaca), `clarify` (jawaban tidak bisa dipakai, "wajib diisi", "konfirmasi dulu", tebakan yang perlu dikonfirmasi, topik tidak dikenal), `escalate` ("gagal 3 kali", "diteruskan ke admin"), `other` (bawaan: bergabung, pemberitahuan, kembali dari admin). Pesan lama tanpa `purpose` dihitung `other`.
+
+**Klarifikasi di log:** setiap jawaban yang gagal (`_failed`) memberi efek `AskedAgain(field, attempt)` → kejadian `clarification_asked` (`status = done`, `details` = `field`, `field_label`, `attempt`, `form_name`). Bila AI membaca ulang jawaban dan berhasil, langkah pertama dibuang sehingga tidak ada kejadian.
+
 ## Takeover
 
 - Admin mengambil alih (`taken_over_by` diisi lewat UPDATE bersyarat). Selama itu pesan penyuluh tetap disimpan dan ditampilkan ke admin, tetapi Fluctuz tidak membalas.

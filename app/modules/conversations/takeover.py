@@ -191,6 +191,7 @@ async def _hand_back(db: AsyncSession, conversation: Conversation) -> list[uuid.
             payload={
                 "buttons": [{"label": b.label, "value": b.value} for b in reply.buttons],
                 "ask_location": reply.ask_location,
+                "purpose": reply.purpose,
             },
             delivery_status="pending",
         )

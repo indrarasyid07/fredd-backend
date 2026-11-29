@@ -42,8 +42,9 @@ async def _post(client: AsyncClient, url: str, json: Any = None) -> Any:
 
 
 async def _events(client: AsyncClient) -> list[str]:
+    """The log without the answers asked again on the way (their own tests are elsewhere)."""
     body = (await client.get("/api/v1/activity")).json()
-    return [e["type"] for e in body["data"]]
+    return [e["type"] for e in body["data"] if e["type"] != "clarification_asked"]
 
 
 async def test_take_over_reply_and_hand_back(

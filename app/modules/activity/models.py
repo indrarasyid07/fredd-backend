@@ -17,6 +17,7 @@ ACTIVITY_TYPES = (
     "reminder_sent",
     "draft_archived",
     "rule_alert",
+    "clarification_asked",
 )
 ACTIVITY_STATUSES = ("done", "needs_review", "needs_help")
 
@@ -54,5 +55,6 @@ class ActivityEvent(UUIDPrimaryKey, WorkspaceOwned, Base):
     # taken_over / released / auto_released {admin_name, form_name} (roadmap 6.4);
     # reminder_sent {reminder, form_name}; draft_archived {answered, form_name} (roadmap 7.1);
     # rule_alert {rule_id, rule_name, priority, form_name, …} (roadmap 6.7; needs_help may also
-    # carry reason "rule" with the rule's id, name and priority).
+    # carry reason "rule" with the rule's id, name and priority); clarification_asked {field,
+    # field_label, attempt, form_name}.
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
