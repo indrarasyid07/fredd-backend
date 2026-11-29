@@ -48,3 +48,11 @@ class FormArchived(AppError):
     status_code = 409
     code = "form_archived"
     message = "Struktur data ini sudah diarsipkan."
+
+
+class ImportFileInvalid(AppError):
+    """A spreadsheet the wizard import cannot read (format, size, no header, no columns)."""
+
+    status_code = 422
+    code = "import_file_invalid"
+    message = "Berkas tidak bisa dibaca."

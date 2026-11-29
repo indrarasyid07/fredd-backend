@@ -44,6 +44,7 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 | Method | Path | Peran |
 |---|---|---|
 | GET, POST | `/forms` | reviewer / form_editor. **Ada**: daftar terbaru dulu (cursor); POST membuat form `draft` + versi 1 sebagai draf |
+| POST | `/forms/import` | form_editor. **Ada**: `{filename, content_base64}` (≤ 2 MB `.xlsx`/`.csv`) → isian awal (`layout` `template`/`columns`, `sheet`, `rows_read`, `fields`, `skipped[]`, `warnings[]`); tidak menyimpan apa pun; tak terbaca → 422 `import_file_invalid`. Lihat [forms.md](../06-domain-guides/forms.md#impor-dari-excel--csv) |
 | GET, PATCH | `/forms/{id}` | reviewer / form_editor (hanya draf). **Ada**: PATCH = autosave wizard (`name`, `description`, `definition`, `settings`); tanpa draf → 409 `form_not_editable` |
 | POST, DELETE | `/forms/{id}/draft` | form_editor. **Ada**: POST membuka struktur aktif untuk diubah: draf versi berikutnya, salinan versi aktif; idempoten (draf yang terbuka dikembalikan); audit `form.draft_opened`; diarsipkan → 409 `form_archived`. DELETE membuang draf itu, versi aktif tetap; audit `form.draft_discarded`; form yang belum pernah terbit → 409 `draft_is_only_version`. Lihat [forms.md](../06-domain-guides/forms.md#mengubah-struktur-yang-sudah-aktif) |
 | GET | `/form-templates` | reviewer. **Ada**: katalog template wizard per sektor |
