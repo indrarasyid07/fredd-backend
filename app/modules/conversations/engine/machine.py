@@ -30,6 +30,7 @@ from app.modules.conversations.engine.parsers import (
     parse_yes_no,
 )
 from app.modules.conversations.engine.types import (
+    AskedAgain,
     Button,
     ClaimCode,
     ConversationState,
@@ -109,7 +110,7 @@ def handle(state: ConversationState, message: Inbound, ctx: EngineContext) -> St
     unheard = message.media is not None and message.media.kind == "voice" and not message.text
     if ctx.voice_mode and unheard and s.status not in ("choosing_form", *_DRAFT):
         # A voice note the speech provider could not read: say so rather than start over.
-        return Step(s, replies=(Outbound(copy.VOICE_UNREAD),))
+        return Step(s, replies=(Outbound(copy.VOICE_UNREAD, purpose="clarify"),))
     if (
         ctx.voice_mode
         and ctx.definition is not None
@@ -183,7 +184,7 @@ def _first_step(
         s.step = VOICE_STEP
         prompt = copy.voice_prompt(_voice_example(definition))
         greeting = copy.greet(ctx.salutation, ctx.topic_label, prompt, ctx.agent.style)
-        return Step(s, replies=(*notes, Outbound(greeting)))
+        return Step(s, replies=(*notes, Outbound(greeting, purpose="collect")))
     first = _next_field(s, definition)
     if first is None:
         summary = _show_summary(s, definition, ctx)
@@ -210,7 +211,7 @@ def _use_held_media(
     files = state.held_media[:high] if high else list(state.held_media)
     s.answers[target.key] = files
     _evaluate_rules(s, definition)
-    notes = [Outbound(copy.photo_first_saved(len(files)))]
+    notes = [Outbound(copy.photo_first_saved(len(files)), purpose="collect")]
     if high is not None and len(state.held_media) > high:
         notes.append(Outbound(copy.media_extra_ignored(high)))
     return tuple(notes)
@@ -281,8 +282,11 @@ def _voice(
     said = message.text or ""
     if not said.strip():
         if message.media is not None and message.media.kind == "voice":
-            return Step(s, replies=(Outbound(copy.VOICE_UNREAD),))
-        return Step(s, replies=(Outbound(copy.voice_nothing(_voice_example(definition))),))
+            return Step(s, replies=(Outbound(copy.VOICE_UNREAD, purpose="clarify"),))
+        return Step(
+            s,
+            replies=(Outbound(copy.voice_nothing(_voice_example(definition)), purpose="clarify"),),
+        )
     result = extract(said, definition, today=ctx.today)
     sure_values = [v for v in result.values if v.confidence >= CONFIDENT and v.value is not None]
     read = {v.field_key for v in sure_values}
@@ -299,7 +303,10 @@ def _voice(
         if not opening:
             return None
         s.failed_attempts += 1
-        nothing = Step(s, replies=(Outbound(copy.voice_nothing(_voice_example(definition))),))
+        nothing = Step(
+            s,
+            replies=(Outbound(copy.voice_nothing(_voice_example(definition)), purpose="clarify"),),
+        )
         return replace(nothing, unread_voice=unread) if ask_model else nothing
     sure: list[tuple[str, str]] = []
     unsure: list[tuple[str, str]] = []
@@ -326,7 +333,7 @@ def _voice(
     following = _advance(s, ctx, definition)
     labels = {f.key: f.label for f in definition.fields}
     shown = [(labels[k], v["display"]) for k, v in suggested.items()]
-    heard = Outbound(copy.voice_heard(sure, unsure, shown))
+    heard = Outbound(copy.voice_heard(sure, unsure, shown), purpose="collect")
     voiced = Step(following.state, replies=(heard, *following.replies))
     return replace(voiced, unread_voice=unread) if ask_model else voiced
 
@@ -359,11 +366,11 @@ def _photo_values(
         return (), keys
     suggested = _ai_suggestions(message, definition, keys, ctx)
     if not suggested:
-        return (Outbound(copy.PHOTO_VALUES_UNREAD),), ()
+        return (Outbound(copy.PHOTO_VALUES_UNREAD, purpose="clarify"),), ()
     s.ai_suggested.update(suggested)
     labels = {x.key: x.label for x in definition.fields}
     shown = [(labels[k], v["display"]) for k, v in suggested.items()]
-    return (Outbound(copy.photo_read(shown)),), ()
+    return (Outbound(copy.photo_read(shown), purpose="collect"),), ()
 
 
 def _spoken(definition: FormDefinition) -> tuple[str, ...]:
@@ -392,7 +399,7 @@ def _first_photo_field(definition: FormDefinition) -> FieldDefinition | None:
 
 def report_saved(code: str, ctx: EngineContext) -> Outbound:
     """Sent by the service once the SubmitReport effect created the report."""
-    return Outbound(copy.report_saved(code, ctx.salutation, ctx.agent.style))
+    return Outbound(copy.report_saved(code, ctx.salutation, ctx.agent.style), purpose="collect")
 
 
 # --- Topics -------------------------------------------------------------------------------------
@@ -405,7 +412,7 @@ def _begin(s: ConversationState, ctx: EngineContext, message: Inbound | None = N
         s.status = "choosing_form"
         s.topic_id = None
         buttons = tuple(Button(t.label, f"topic:{t.id}") for t in ctx.topics)
-        return Step(s, replies=(Outbound(copy.CHOOSE_TOPIC, buttons),))
+        return Step(s, replies=(Outbound(copy.CHOOSE_TOPIC, buttons, purpose="collect"),))
     if ctx.definition is None:
         s.status = "identifying"
         return Step(s, effects=(SelectTopic(s.topic_id),))
@@ -421,7 +428,7 @@ def _choose_topic(s: ConversationState, message: Inbound, ctx: EngineContext) ->
         topic_id = match.value if match and not match.needs_confirmation else None
     if topic_id is None or all(t.id != topic_id for t in ctx.topics):
         buttons = tuple(Button(t.label, f"topic:{t.id}") for t in ctx.topics)
-        return Step(s, replies=(Outbound(copy.TOPIC_UNKNOWN, buttons),))
+        return Step(s, replies=(Outbound(copy.TOPIC_UNKNOWN, buttons, purpose="clarify"),))
     s.status = "identifying"
     s.topic_id = topic_id
     return Step(s, effects=(SelectTopic(topic_id),))
@@ -448,7 +455,13 @@ def _asking(
         return Step(s, replies=(_question(s, definition, current),))
     if text in _SKIP or message.button == "skip":
         if _is_required(s, current):
-            return Step(s, replies=(Outbound(copy.REQUIRED), _question(s, definition, current)))
+            return Step(
+                s,
+                replies=(
+                    Outbound(copy.REQUIRED, purpose="clarify"),
+                    _question(s, definition, current),
+                ),
+            )
         s.answers[current.key] = None
         return _committed(s, ctx, definition)
 
@@ -502,7 +515,10 @@ def _resolve_pending(
             return _asking(s, message, ctx, definition)
         return Step(
             s,
-            replies=(Outbound(copy.CONFIRM_FIRST), _confirm_question(current, pending["display"])),
+            replies=(
+                Outbound(copy.CONFIRM_FIRST, purpose="clarify"),
+                _confirm_question(current, pending["display"]),
+            ),
         )
     s.pending = None
     if not answer:
@@ -536,7 +552,7 @@ def _media(
             more = high is None or len(files) < high
             reply = copy.media_received(current.type, len(files), more)
             done = (Button(copy.DONE, "done"),) if len(files) >= max(low, 1) else ()
-            step = Step(s, replies=(Outbound(reply, done, progress=True),))
+            step = Step(s, replies=(Outbound(reply, done, progress=True, purpose="collect"),))
         step = replace(step, replies=(*notes, *step.replies))
         return replace(step, read_photo=message.media.ref, read_keys=keys) if keys else step
     if text in _DONE or message.button == "done":
@@ -648,8 +664,13 @@ def _failed(
         buttons = [Button(copy.HELP, "help")]
         if not _is_required(s, current):
             buttons.insert(0, Button(copy.SKIP, "skip"))
-        return Step(s, replies=(Outbound(reason), Outbound(copy.THREE_FAILS, tuple(buttons))))
-    return Step(s, replies=(Outbound(reason), _question(s, definition, current)))
+        replies = (
+            Outbound(reason, purpose="clarify"),
+            Outbound(copy.THREE_FAILS, tuple(buttons), purpose="escalate"),
+        )
+    else:
+        replies = (Outbound(reason, purpose="clarify"), _question(s, definition, current))
+    return Step(s, replies=replies, effects=(AskedAgain(current.key, s.failed_attempts),))
 
 
 def _committed(s: ConversationState, ctx: EngineContext, definition: FormDefinition) -> Step:
@@ -743,7 +764,7 @@ def _question(s: ConversationState, definition: FormDefinition, f: FieldDefiniti
     if not _is_required(s, f):
         text = f"{text} {copy.OPTIONAL_HINT}"
         buttons.append(Button(copy.SKIP, "skip"))
-    return Outbound(text, tuple(buttons), ask_location=f.type == "location")
+    return Outbound(text, tuple(buttons), ask_location=f.type == "location", purpose="collect")
 
 
 def _confirm_question(f: FieldDefinition, display: str) -> Outbound:
@@ -751,9 +772,12 @@ def _confirm_question(f: FieldDefinition, display: str) -> Outbound:
         return Outbound(
             copy.did_you_mean(display),
             (Button(f"{copy.YES}, {display}", "yes"), Button(copy.NOT_THIS, "no")),
+            purpose="clarify",
         )
     return Outbound(
-        copy.confirm_value(display), (Button(copy.YES, "yes"), Button(copy.CHANGE, "no"))
+        copy.confirm_value(display),
+        (Button(copy.YES, "yes"), Button(copy.CHANGE, "no")),
+        purpose="clarify",
     )
 
 
@@ -762,7 +786,7 @@ def _show_summary(s: ConversationState, definition: FormDefinition, ctx: EngineC
     s.step = None
     lines = [(f.label, _display(f, s.answers.get(f.key))) for f in definition.fields]
     buttons = (Button(copy.SUBMIT, "submit"), Button(copy.EDIT, "edit"))
-    return Step(s, replies=(Outbound(copy.summary(lines), buttons),))
+    return Step(s, replies=(Outbound(copy.summary(lines), buttons, purpose="collect"),))
 
 
 def _summary_step(
@@ -778,7 +802,7 @@ def _summary_step(
         return Step(s, effects=(effect,))
     if button == "edit" or text in ("ubah", "ubah jawaban") or parse_yes_no(text) is False:
         buttons = tuple(Button(f.label, f"edit:{f.key}") for f in definition.fields)
-        return Step(s, replies=(Outbound(copy.EDIT_WHICH, buttons),))
+        return Step(s, replies=(Outbound(copy.EDIT_WHICH, buttons, purpose="collect"),))
     if button.startswith("edit:") and definition.field(button.removeprefix("edit:")):
         key = button.removeprefix("edit:")
         s.status = "asking"
@@ -793,7 +817,11 @@ def _summary_step(
     return Step(
         s,
         replies=(
-            Outbound(copy.SUBMIT_FIRST, (Button(copy.SUBMIT, "submit"), Button(copy.EDIT, "edit"))),
+            Outbound(
+                copy.SUBMIT_FIRST,
+                (Button(copy.SUBMIT, "submit"), Button(copy.EDIT, "edit")),
+                purpose="clarify",
+            ),
         ),
     )
 
@@ -827,7 +855,13 @@ def resume(state: ConversationState, definition: FormDefinition | None) -> Step:
         assert definition is not None
         return Step(s, replies=(Outbound(copy.BACK_FROM_ADMIN), _question(s, definition, current)))
     if s.status == "confirming_summary":
-        return Step(s, replies=(Outbound(copy.BACK_FROM_ADMIN), Outbound(copy.BACK_TO_SUMMARY)))
+        return Step(
+            s,
+            replies=(
+                Outbound(copy.BACK_FROM_ADMIN),
+                Outbound(copy.BACK_TO_SUMMARY, purpose="collect"),
+            ),
+        )
     if s.status in ("needs_help", "taken_over", "asking"):
         s.status = "idle"
     return Step(s, replies=(Outbound(copy.BACK_FROM_ADMIN_IDLE),))
@@ -835,7 +869,11 @@ def resume(state: ConversationState, definition: FormDefinition | None) -> Step:
 
 def _needs_help(s: ConversationState, reason: Any) -> Step:
     s.status = "needs_help"
-    return Step(s, replies=(Outbound(copy.HELP_SENT),), effects=(NeedsHelp(reason, s.step),))
+    return Step(
+        s,
+        replies=(Outbound(copy.HELP_SENT, purpose="escalate"),),
+        effects=(NeedsHelp(reason, s.step),),
+    )
 
 
 def _unit_code(unit: str | None) -> str | None:

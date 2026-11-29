@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 
 from app.api.deps import DB, AdminMember, ReviewerMember
 from app.api.responses import ApiErrorResponse, ApiResponse, ok
-from app.modules.agent import pause, rules, service
+from app.modules.agent import pause, rules, service, stats
 from app.modules.agent.rules_schemas import EscalationRules, EscalationRulesOut
 from app.modules.agent.schemas import (
     AgentPreviewOut,
@@ -15,6 +15,7 @@ from app.modules.agent.schemas import (
     AgentTestIn,
     AgentTestOut,
 )
+from app.modules.agent.stats_schemas import AgentStatsOut
 
 router = APIRouter()
 
@@ -110,3 +111,10 @@ async def pause_agent(member: AdminMember, db: DB):
 async def resume_agent(member: AdminMember, db: DB):
     """Fluctuz answers again from the worker's next message. Admin."""
     return ok(await pause.set_paused(db, member, False), message="Agent aktif kembali.")
+
+
+@router.get("/stats", response_model=ApiResponse[AgentStatsOut], responses={401: _ERR, 403: _ERR})
+async def get_stats(member: ReviewerMember, db: DB):
+    """Aktivitas Agent's numbers for today in the workspace's time zone: summary cards, chats per
+    hour, what the bot's messages did, and the channels' state."""
+    return ok(await stats.stats(db, member.workspace_id))

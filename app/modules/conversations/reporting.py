@@ -32,6 +32,7 @@ from app.modules.conversations import escalation, joining, reminders, repository
 from app.modules.conversations.engine import copy, machine
 from app.modules.conversations.engine.parsers import normalize
 from app.modules.conversations.engine.types import (
+    AskedAgain,
     Button,
     ClaimCode,
     ConversationState,
@@ -506,6 +507,16 @@ async def _apply(run: _Run, step: Step, ctx: EngineContext) -> list[Outbound]:
                 field=effect.field,
                 field_label=field.label if field else None,
             )
+        elif isinstance(effect, AskedAgain):
+            field = run.definition.field(effect.field) if run.definition else None
+            await _event(
+                run,
+                "clarification_asked",
+                "done",
+                field=effect.field,
+                field_label=field.label if field else None,
+                attempt=effect.attempt,
+            )
         elif isinstance(effect, ClaimCode):
             # A bare code outside a question: joining decides (join, switch or add a topic).
             current = await workers.active_assignment(run.db, run.chat.channel_id, run.chat.chat_id)
@@ -552,7 +563,7 @@ async def _submit(run: _Run, effect: SubmitReport, ctx: EngineContext) -> Outbou
     return machine.report_saved(report.code, ctx)
 
 
-async def _event(run: _Run, type: str, status: str, **details: str | None) -> None:
+async def _event(run: _Run, type: str, status: str, **details: str | int | None) -> None:
     """One line in the organization's Aktivitas Agent log (roadmap 6.2)."""
     channel = await run.db.get(Channel, run.chat.channel_id)
     await activity.record(

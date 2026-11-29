@@ -51,8 +51,9 @@ async def test_needs_help_shows_in_the_queue_and_the_log(
     assert item["help"]["field"] == "land_area" and item["help"]["field_label"]
     assert item["help"]["reason"] in ("failed_attempts", "asked_for_help")
 
-    (event,) = (await _get(chat.client, "/api/v1/activity"))["data"]
+    event, *asked = (await _get(chat.client, "/api/v1/activity"))["data"]
     assert (event["type"], event["status"]) == ("needs_help", "needs_help")
+    assert [e["type"] for e in asked] == ["clarification_asked"] * 3
     assert event["conversation_id"] == item["id"]
     assert event["extension_worker"]["id"] == item["extension_worker"]["id"]
     assert event["details"]["form_name"] == "Survei Tanaman"
@@ -100,9 +101,9 @@ async def test_reviewer_reads_pages_of_the_log(
     assert first["data"][0]["type"] == "needs_help"  # newest first
     page = first["meta"]["pagination"]
     assert page["has_more"] is True
-    second = await _get(chat.client, "/api/v1/activity", limit=1, cursor=page["next_cursor"])
-    assert second["data"][0]["type"] == "report_received"
-    assert second["meta"]["pagination"] == {"next_cursor": None, "limit": 1, "has_more": False}
+    second = await _get(chat.client, "/api/v1/activity", limit=4, cursor=page["next_cursor"])
+    assert [e["type"] for e in second["data"]] == ["clarification_asked"] * 3 + ["report_received"]
+    assert second["meta"]["pagination"] == {"next_cursor": None, "limit": 4, "has_more": False}
 
 
 async def test_other_workspaces_see_nothing(

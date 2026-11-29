@@ -292,6 +292,7 @@ def _payload(reply: Outbound) -> dict[str, object]:
     return {
         "buttons": [{"label": b.label, "value": b.value} for b in reply.buttons],
         "ask_location": reply.ask_location,
+        "purpose": reply.purpose,
     }
 
 

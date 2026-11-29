@@ -109,3 +109,14 @@ async def check_and_alert(db: AsyncSession) -> dict[str, Any]:
     if not snapshot["problems"]:
         logger.info("bot health: ok (%s)", json.dumps(snapshot["outgoing"]))
     return snapshot
+
+
+async def latest_snapshot() -> dict[str, Any] | None:
+    """The cron's last snapshot (kept 15 minutes); None when missing or Redis is down."""
+    try:
+        value = await redis.get(SNAPSHOT_KEY)
+    except RedisError:
+        return None
+    if value is None:
+        return None
+    return json.loads(value)

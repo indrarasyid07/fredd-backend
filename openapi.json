@@ -2761,6 +2761,78 @@
         }
       }
     },
+    "/api/v1/agent/stats": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Get Stats",
+        "description": "Aktivitas Agent's numbers for today in the workspace's time zone: summary cards, chats per\nhour, what the bot's messages did, and the channels' state.",
+        "operationId": "get_stats_api_v1_agent_stats_get",
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AgentStatsOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/analytics/summary": {
       "get": {
         "tags": [
@@ -3219,7 +3291,8 @@
                     "auto_released",
                     "reminder_sent",
                     "draft_archived",
-                    "rule_alert"
+                    "rule_alert",
+                    "clarification_asked"
                   ],
                   "type": "string"
                 },
@@ -9433,7 +9506,8 @@
               "auto_released",
               "reminder_sent",
               "draft_archived",
-              "rule_alert"
+              "rule_alert",
+              "clarification_asked"
             ],
             "title": "Type"
           },
@@ -9521,6 +9595,148 @@
         ],
         "title": "ActivityWorkerOut"
       },
+      "AgentChannelOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "telegram"
+            ],
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "problem",
+              "disabled",
+              "not_connected"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "status"
+        ],
+        "title": "AgentChannelOut"
+      },
+      "AgentChannelsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentChannelOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "failed_today": {
+            "type": "integer",
+            "title": "Failed Today"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pending",
+          "failed_today",
+          "checked_at"
+        ],
+        "title": "AgentChannelsOut"
+      },
+      "AgentHourOut": {
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "conversations": {
+            "type": "integer",
+            "title": "Conversations"
+          },
+          "taken_over": {
+            "type": "integer",
+            "title": "Taken Over"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "conversations",
+          "taken_over"
+        ],
+        "title": "AgentHourOut"
+      },
+      "AgentKpisOut": {
+        "properties": {
+          "conversations": {
+            "$ref": "#/components/schemas/CountDeltaOut"
+          },
+          "active_workers": {
+            "type": "integer",
+            "title": "Active Workers"
+          },
+          "reports": {
+            "type": "integer",
+            "title": "Reports"
+          },
+          "automation": {
+            "$ref": "#/components/schemas/AgentShareOut"
+          },
+          "needs_help": {
+            "$ref": "#/components/schemas/AgentNeedsHelpOut"
+          },
+          "response": {
+            "$ref": "#/components/schemas/AgentResponseOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversations",
+          "active_workers",
+          "reports",
+          "automation",
+          "needs_help",
+          "response"
+        ],
+        "title": "AgentKpisOut"
+      },
+      "AgentNeedsHelpOut": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "urgent": {
+            "type": "integer",
+            "title": "Urgent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "urgent"
+        ],
+        "title": "AgentNeedsHelpOut"
+      },
       "AgentPreviewOut": {
         "properties": {
           "after_join": {
@@ -9549,6 +9765,38 @@
         ],
         "title": "AgentPreviewOut",
         "description": "The lines the settings change, for the preview next to the form."
+      },
+      "AgentResponseOut": {
+        "properties": {
+          "median_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds"
+          },
+          "previous_median_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Median Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "median_seconds",
+          "previous_median_seconds"
+        ],
+        "title": "AgentResponseOut"
       },
       "AgentSettings": {
         "properties": {
@@ -9665,6 +9913,83 @@
         "type": "object",
         "title": "AgentSettingsOut"
       },
+      "AgentShareOut": {
+        "properties": {
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "previous_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent",
+          "previous_percent"
+        ],
+        "title": "AgentShareOut"
+      },
+      "AgentStatsOut": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/AgentKpisOut"
+          },
+          "hourly": {
+            "items": {
+              "$ref": "#/components/schemas/AgentHourOut"
+            },
+            "type": "array",
+            "title": "Hourly"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/AgentTasksOut"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/AgentChannelsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "timezone",
+          "date",
+          "kpis",
+          "hourly",
+          "tasks",
+          "channels"
+        ],
+        "title": "AgentStatsOut"
+      },
       "AgentStatusOut": {
         "properties": {
           "paused": {
@@ -9700,6 +10025,57 @@
           "paused"
         ],
         "title": "AgentStatusOut"
+      },
+      "AgentTaskOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "collect",
+              "remind",
+              "clarify",
+              "escalate",
+              "other"
+            ],
+            "title": "Key"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "count",
+          "percent"
+        ],
+        "title": "AgentTaskOut"
+      },
+      "AgentTasksOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentTaskOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "AgentTasksOut"
       },
       "AgentTestIn": {
         "properties": {
@@ -10156,6 +10532,54 @@
           "meta"
         ],
         "title": "ApiResponse[AgentSettingsOut]"
+      },
+      "ApiResponse_AgentStatsOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentStatsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[AgentStatsOut]"
       },
       "ApiResponse_AgentStatusOut_": {
         "properties": {
@@ -13655,6 +14079,36 @@
           "reason"
         ],
         "title": "CorrectValueRequest"
+      },
+      "CountDeltaOut": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "previous": {
+            "type": "integer",
+            "title": "Previous"
+          },
+          "delta_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "previous",
+          "delta_pct"
+        ],
+        "title": "CountDeltaOut"
       },
       "CreateExportRequest": {
         "properties": {

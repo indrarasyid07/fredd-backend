@@ -21,6 +21,9 @@ Status = Literal[
     "taken_over",
 ]
 MediaKind = Literal["photo", "video", "voice", "document"]
+# collect: asks for or confirms data; clarify: an answer could not be used and is asked again;
+# escalate: hands the chat to an admin; other: joining, topics, notices.
+Purpose = Literal["collect", "clarify", "escalate", "other"]
 
 
 # --- In -----------------------------------------------------------------------------------------
@@ -84,6 +87,8 @@ class Outbound:
     # A running count ("2 foto diterima") that the next photo of the same album replaces, so an
     # album gets one answer (roadmap 3.5b).
     progress: bool = False
+    # What the message does, for "Apa yang dikerjakan agent" (`messages.payload["purpose"]`).
+    purpose: Purpose = "other"
 
 
 @dataclass(frozen=True)
@@ -120,7 +125,16 @@ class NeedsHelp:
     field: str | None
 
 
-Effect = ClaimCode | SelectTopic | SubmitReport | NeedsHelp
+@dataclass(frozen=True)
+class AskedAgain:
+    """An answer to `field` could not be used and the worker is asked again (the "Klarifikasi"
+    filter of Aktivitas Agent). `attempt` counts the failures on this field so far."""
+
+    field: str
+    attempt: int
+
+
+Effect = ClaimCode | SelectTopic | SubmitReport | NeedsHelp | AskedAgain
 
 
 # --- Context and state --------------------------------------------------------------------------

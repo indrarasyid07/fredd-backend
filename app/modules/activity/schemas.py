@@ -13,6 +13,7 @@ ActivityType = Literal[
     "reminder_sent",
     "draft_archived",
     "rule_alert",
+    "clarification_asked",
 ]
 ActivityStatus = Literal["done", "needs_review", "needs_help"]
 
