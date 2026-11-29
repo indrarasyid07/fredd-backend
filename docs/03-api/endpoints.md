@@ -122,6 +122,10 @@ Peta, jumlah, ekspor, dan SSE untuk dashboard ada di bagian Laporan dan Aktivita
 
 Batch, pasien, lahan, kolam, aset (fitur umum Fase 2). **Ada**: `GET/POST /subjects`, `GET /subjects/kinds`, `GET/PATCH /subjects/{id}`; riwayat lewat `GET /reports?subject_id=`. Rincian di [subjects.md](../06-domain-guides/subjects.md).
 
+## Temuan
+
+Tindak lanjut dengan penanggung jawab, tenggat, dan tindakan (fitur umum Fase 3). **Ada**: `GET/POST /findings`, `GET /findings/summary`, `GET/PATCH /findings/{id}`; verifikasi laporan dengan temuan terbuka → `409 findings_open`. Rincian di [findings.md](../06-domain-guides/findings.md).
+
 ## Aktivitas & percakapan
 
 | Method | Path | Peran |

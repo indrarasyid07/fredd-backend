@@ -34,6 +34,12 @@ class HumanFieldsMissing(AppError):
     message = "Isi dulu isian yang harus diisi petugas sebelum memverifikasi."
 
 
+class FindingsOpen(AppError):
+    status_code = 409
+    code = "findings_open"
+    message = "Laporan ini masih punya temuan terbuka. Selesaikan temuannya sebelum memverifikasi."
+
+
 class ExportTooLarge(AppError):
     status_code = 422
     code = "export_too_large"

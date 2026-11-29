@@ -25,6 +25,7 @@ from app.core.time import now_utc
 from app.modules.ai import extraction
 from app.modules.ai.extraction import CONFIDENT
 from app.modules.audit import service as audit
+from app.modules.findings import service as findings
 from app.modules.forms import calc
 from app.modules.forms import service as forms
 from app.modules.forms.constants import CONDITION_VALUES
@@ -34,6 +35,7 @@ from app.modules.reports import exports, repository
 from app.modules.reports.errors import (
     ExportTooLarge,
     FieldNotCorrectable,
+    FindingsOpen,
     HumanFieldsMissing,
     InvalidCorrection,
     ReportAlreadyRejected,
@@ -127,6 +129,15 @@ async def create_report(
     )
     db.add(report)
     await db.flush()
+    flagged = calc.out_of_spec(definition, answers)
+    if flagged:
+        await findings.open_out_of_spec(
+            db,
+            workspace_id,
+            report_id=report.id,
+            subject_id=subject_id,
+            items=[(key, _spec_title(definition, key, answers)) for key in flagged],
+        )
     for f in definition.fields:
         if f.type in _PHOTO_TYPES:
             for position, ref in enumerate(answers.get(f.key) or []):
@@ -370,6 +381,7 @@ async def get_report_detail(
         condition=report.condition,  # type: ignore[arg-type]  # checked by the table
         area_ha=float(report.area_ha) if report.area_ha is not None else None,
         complete=report.complete,
+        findings=await findings.briefs_for_report(db, workspace_id, report.id),
         fields=_fields(definition, report.answers),
         photos=await _photos(db, report.id),
         review=await _review(db, report, definition),
@@ -491,6 +503,15 @@ def _fields(definition: FormDefinition, answers: dict[str, Any]) -> list[ReportF
         )
         for f in definition.fields
     ]
+
+
+def _spec_title(definition: FormDefinition, key: str, answers: dict[str, Any]) -> str:
+    """ "Suhu 39,4 °C di luar batas 38,1–39,2 °C": the title of the finding it opens."""
+    f = definition.field(key)
+    if f is None:
+        return key
+    limits = _spec_text(f, answers) or ""
+    return f"{f.label} {display(f, answers.get(key))} di luar batas {limits}".strip()
 
 
 def _spec_text(f: FieldDefinition, answers: dict[str, Any]) -> str | None:
@@ -669,6 +690,8 @@ async def verify_report(
     )
     if calc.missing_human(version.definition, report.answers):
         raise HumanFieldsMissing()
+    if await findings.open_count_for_report(db, workspace_id, report.id):
+        raise FindingsOpen()
     report.verified_at = now_utc()
     report.verified_by_user_id = user_id
     report.review_status = "approved"
