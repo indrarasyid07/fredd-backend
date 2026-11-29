@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal, LiteralString, Self
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from app.modules.forms import calc
 from app.modules.forms.constants import (
     ANSWER_MODES_BY_TYPE,
     BOUNDED_TYPES,
@@ -50,6 +51,21 @@ class ChoiceOption(_Strict):
     color: Color | None = None
 
 
+class SpecRange(_Strict):
+    """Limits for one option of the `spec_by` field (e.g. species "kucing": 37.5 to 39.2)."""
+
+    option: Key
+    low: float | None = None
+    high: float | None = None
+
+
+class SpecBy(_Strict):
+    """Limits that depend on the answer to a single choice field placed earlier."""
+
+    field: Key
+    ranges: list[SpecRange] = Field(min_length=1, max_length=MAX_OPTIONS)
+
+
 class FieldDefinition(_Strict):
     key: Key
     type: FieldType
@@ -79,6 +95,22 @@ class FieldDefinition(_Strict):
     # photo/document only ("Baca struk dan foto"): the photo sent here is read by AI for the
     # answers not given yet (a receipt's price and weight, say); each is confirmed in chat.
     read_values: bool = False
+    # number: specification limits (calc.py). A value outside is kept, flagged and sent to the
+    # review queue (`out_of_spec:<key>`); `min`/`max` stay the hard limits the bot refuses.
+    spec_low: float | None = None
+    spec_high: float | None = None
+    # number: limits per option of an earlier single choice field; other options use spec_low/high.
+    spec_by: SpecBy | None = None
+    # number: computed from number fields placed before it (`berat * 0.1`); never asked.
+    formula: str | None = Field(default=None, max_length=200)
+    # Filled only by a person on the dashboard: the bot never asks it, AI never fills it, and the
+    # report cannot be verified while it is empty (a diagnosis, a QA decision).
+    human_only: bool = False
+
+    @property
+    def asked(self) -> bool:
+        """The bot asks it and AI may fill it: not computed, not left to a person."""
+        return not self.formula and not self.human_only
 
 
 class RuleCondition(_Strict):
@@ -160,6 +192,13 @@ MESSAGES: dict[str, LiteralString] = {
     "unknown_option": "Nilai ini tidak ada di pilihan isian.",
     "empty_rule_action": "Aturan butuh tindakan MAKA.",
     "self_reference": "Aturan tidak boleh mewajibkan isian pemicunya sendiri.",
+    "spec_not_allowed": "Batas spesifikasi hanya untuk isian angka.",
+    "invalid_spec_range": "Batas atas spesifikasi harus lebih besar dari batas bawah.",
+    "spec_by_not_choice": "Batas per pilihan harus merujuk isian pilihan tunggal sebelumnya.",
+    "formula_not_allowed": "Rumus hanya untuk isian angka.",
+    "invalid_formula": "Rumus tidak bisa dibaca. Pakai angka, kunci isian, + - * / dan kurung.",
+    "formula_unknown_field": "Rumus hanya boleh memakai isian angka yang ada sebelum isian ini.",
+    "formula_and_human_only": "Isian terhitung tidak bisa sekaligus diisi petugas.",
 }
 
 
@@ -258,6 +297,46 @@ def _check_fields(fields: list[FieldDefinition], p: _Problems) -> None:
                 p.add((*at, "type"), "area_not_number", f.type)
             if f.unit not in (None, "ha"):
                 p.add((*at, "unit"), "invalid_area_unit", f.unit)
+        _check_calc(fields, i, f, p)
+
+
+def _check_calc(fields: list[FieldDefinition], i: int, f: FieldDefinition, p: _Problems) -> None:
+    """Specification limits, `spec_by` and `formula` (calc.py)."""
+    at = ("fields", i)
+    before = {x.key: x for x in fields[:i]}
+    if f.type != "number":
+        for name in ("spec_low", "spec_high", "spec_by"):
+            if getattr(f, name) is not None:
+                p.add((*at, name), "spec_not_allowed", getattr(f, name))
+        if f.formula:
+            p.add((*at, "formula"), "formula_not_allowed", f.formula)
+        return
+    if f.spec_low is not None and f.spec_high is not None and f.spec_low > f.spec_high:
+        p.add((*at, "spec_high"), "invalid_spec_range", f.spec_high)
+    if f.spec_by is not None:
+        source = before.get(f.spec_by.field)
+        if source is None or source.type != "single_choice":
+            p.add((*at, "spec_by", "field"), "spec_by_not_choice", f.spec_by.field)
+        else:
+            values = [o.value for o in source.options]
+            for j, r in enumerate(f.spec_by.ranges):
+                if r.option not in values:
+                    p.add((*at, "spec_by", "ranges", j, "option"), "unknown_option", r.option)
+                if r.low is not None and r.high is not None and r.low > r.high:
+                    p.add((*at, "spec_by", "ranges", j, "high"), "invalid_spec_range", r.high)
+    if f.formula:
+        if f.human_only:
+            p.add((*at, "human_only"), "formula_and_human_only", True)
+        try:
+            keys = calc.formula_keys(f.formula)
+        except calc.FormulaError:
+            p.add((*at, "formula"), "invalid_formula", f.formula)
+            return
+        for key in keys:
+            source = before.get(key)
+            if source is None or source.type != "number":
+                p.add((*at, "formula"), "formula_unknown_field", key)
+                break
 
 
 def _check_rules(d: FormDefinition | DraftFormDefinition, p: _Problems) -> None:

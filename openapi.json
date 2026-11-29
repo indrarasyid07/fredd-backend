@@ -14523,6 +14523,55 @@
             "type": "boolean",
             "title": "Read Values",
             "default": false
+          },
+          "spec_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Low"
+          },
+          "spec_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec High"
+          },
+          "spec_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpecBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "human_only": {
+            "type": "boolean",
+            "title": "Human Only",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -15317,6 +15366,55 @@
           "read_values": {
             "type": "boolean",
             "title": "Read Values",
+            "default": false
+          },
+          "spec_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Low"
+          },
+          "spec_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec High"
+          },
+          "spec_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpecBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "human_only": {
+            "type": "boolean",
+            "title": "Human Only",
             "default": false
           }
         },
@@ -18191,6 +18289,32 @@
               }
             ],
             "title": "Unit"
+          },
+          "out_of_spec": {
+            "type": "boolean",
+            "title": "Out Of Spec",
+            "default": false
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec"
+          },
+          "computed": {
+            "type": "boolean",
+            "title": "Computed",
+            "default": false
+          },
+          "human_only": {
+            "type": "boolean",
+            "title": "Human Only",
+            "default": false
           }
         },
         "type": "object",
@@ -18974,6 +19098,74 @@
           "previous_percent"
         ],
         "title": "ShareKpiOut"
+      },
+      "SpecBy": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Field"
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/SpecRange"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Ranges"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "ranges"
+        ],
+        "title": "SpecBy",
+        "description": "Limits that depend on the answer to a single choice field placed earlier."
+      },
+      "SpecRange": {
+        "properties": {
+          "option": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Option"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "option"
+        ],
+        "title": "SpecRange",
+        "description": "Limits for one option of the `spec_by` field (e.g. species \"kucing\": 37.5 to 39.2)."
       },
       "TemplateChipOut": {
         "properties": {

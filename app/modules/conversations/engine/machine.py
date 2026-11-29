@@ -42,6 +42,7 @@ from app.modules.conversations.engine.types import (
     Step,
     SubmitReport,
 )
+from app.modules.forms import calc
 from app.modules.forms.constants import SPOKEN_TYPES
 from app.modules.forms.schemas import FieldDefinition, FormDefinition
 
@@ -356,6 +357,7 @@ def _photo_values(
         x.key
         for x in definition.fields
         if x.type in SPOKEN_TYPES
+        and x.asked
         and x.type != "long_text"
         and x.key not in s.answers
         and x.key not in s.ai_suggested
@@ -374,7 +376,7 @@ def _photo_values(
 
 
 def _spoken(definition: FormDefinition) -> tuple[str, ...]:
-    return tuple(f.key for f in definition.fields if f.type in SPOKEN_TYPES)
+    return tuple(f.key for f in definition.fields if f.type in SPOKEN_TYPES and f.asked)
 
 
 def _ai_suggestions(
@@ -675,11 +677,27 @@ def _failed(
 
 def _committed(s: ConversationState, ctx: EngineContext, definition: FormDefinition) -> Step:
     s.failed_attempts = 0
+    answered = s.step
     _evaluate_rules(s, definition)
     if s.editing:
         s.editing = False
-        return _show_summary(s, definition, ctx)
-    return _advance(s, ctx, definition)
+        step = _show_summary(s, definition, ctx)
+    else:
+        step = _advance(s, ctx, definition)
+    note = _spec_note(definition, s, answered)
+    return replace(step, replies=(note, *step.replies)) if note else step
+
+
+def _spec_note(
+    definition: FormDefinition, s: ConversationState, key: str | None
+) -> Outbound | None:
+    """Tell the worker an answer is outside its specification; it is kept and reviewed."""
+    f = definition.field(key) if key else None
+    if f is None or f.key not in calc.out_of_spec(definition, s.answers):
+        return None
+    low, high = calc.spec_range(f, s.answers)
+    shown = _display(f, s.answers.get(f.key))
+    return Outbound(copy.out_of_spec(f.label, shown, low, high, f.unit), purpose="clarify")
 
 
 def _advance(s: ConversationState, ctx: EngineContext, definition: FormDefinition) -> Step:
@@ -701,7 +719,7 @@ def _ask(s: ConversationState, definition: FormDefinition, f: FieldDefinition) -
 
 
 def _next_field(s: ConversationState, definition: FormDefinition) -> FieldDefinition | None:
-    return next((f for f in definition.fields if f.key not in s.answers), None)
+    return next((f for f in definition.fields if f.asked and f.key not in s.answers), None)
 
 
 def _is_required(s: ConversationState, f: FieldDefinition) -> bool:
@@ -709,7 +727,10 @@ def _is_required(s: ConversationState, f: FieldDefinition) -> bool:
 
 
 def _evaluate_rules(s: ConversationState, definition: FormDefinition) -> None:
-    """Recompute rule effects from all answers, so changing an answer also undoes them."""
+    """Recompute computed fields and rule effects from all answers, so changing an answer
+    also undoes them. Values outside their specification and fields left to a person send the
+    report to review."""
+    s.answers = calc.apply_formulas(definition, s.answers)
     required: list[str] = []
     reasons: list[str] = []
     for i, rule in enumerate(definition.rules):
@@ -728,6 +749,8 @@ def _evaluate_rules(s: ConversationState, definition: FormDefinition) -> None:
         if f.type == "number" and f.review_above is not None and value is not None:
             if Decimal(str(value)) > Decimal(str(f.review_above)):
                 reasons.append(f"review_above:{f.key}")
+    reasons.extend(f"out_of_spec:{key}" for key in calc.out_of_spec(definition, s.answers))
+    reasons.extend(f"human_only:{key}" for key in calc.missing_human(definition, s.answers))
     s.required_by_rules = required
     s.review_reasons = reasons
 
@@ -751,9 +774,9 @@ def _equals(answer: Any, expected: Any) -> bool:
 
 
 def _question(s: ConversationState, definition: FormDefinition, f: FieldDefinition) -> Outbound:
-    asked = [x for x in definition.fields if x.key in s.answers or x.key == f.key]
+    asked = [x for x in definition.fields if x.asked and (x.key in s.answers or x.key == f.key)]
     position = len(asked)
-    total = len(definition.fields)
+    total = sum(1 for x in definition.fields if x.asked)
     text = f"{position}/{total} {f.question}"
     buttons: list[Button] = []
     if f.type == "single_choice" and len(f.options) <= MAX_BUTTONS:
@@ -784,7 +807,8 @@ def _confirm_question(f: FieldDefinition, display: str) -> Outbound:
 def _show_summary(s: ConversationState, definition: FormDefinition, ctx: EngineContext) -> Step:
     s.status = "confirming_summary"
     s.step = None
-    lines = [(f.label, _display(f, s.answers.get(f.key))) for f in definition.fields]
+    flagged = calc.out_of_spec(definition, s.answers)
+    lines = [(f.label, _summary_value(f, s.answers.get(f.key), flagged)) for f in definition.fields]
     buttons = (Button(copy.SUBMIT, "submit"), Button(copy.EDIT, "edit"))
     return Step(s, replies=(Outbound(copy.summary(lines), buttons, purpose="collect"),))
 
@@ -801,9 +825,12 @@ def _summary_step(
         )
         return Step(s, effects=(effect,))
     if button == "edit" or text in ("ubah", "ubah jawaban") or parse_yes_no(text) is False:
-        buttons = tuple(Button(f.label, f"edit:{f.key}") for f in definition.fields)
+        buttons = tuple(Button(f.label, f"edit:{f.key}") for f in definition.fields if f.asked)
         return Step(s, replies=(Outbound(copy.EDIT_WHICH, buttons, purpose="collect"),))
-    if button.startswith("edit:") and definition.field(button.removeprefix("edit:")):
+    editable = (
+        definition.field(button.removeprefix("edit:")) if button.startswith("edit:") else None
+    )
+    if editable is not None and editable.asked:
         key = button.removeprefix("edit:")
         s.status = "asking"
         s.editing = True
@@ -824,6 +851,13 @@ def _summary_step(
             ),
         ),
     )
+
+
+def _summary_value(f: FieldDefinition, value: Any, flagged: list[str]) -> str:
+    if f.human_only and value in (None, "", []):
+        return copy.HUMAN_ONLY_PENDING
+    shown = _display(f, value)
+    return f"{shown} {copy.OUT_OF_SPEC_MARK}" if f.key in flagged else shown
 
 
 def _display(f: FieldDefinition, value: Any) -> str:

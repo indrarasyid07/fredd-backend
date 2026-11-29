@@ -86,6 +86,10 @@ Keduanya: maksimal 50 isian, label kembar diberi akhiran (`Nama 2`), pilihan Seh
 | `voice_cues` | jenis yang bisa diucapkan (teks, angka, pilihan, tanggal) | Voice Lab (12.2): sebutan lain isian saat diucapkan ("sampel", "kode sampel"); maks. 10 × 60 karakter; jenis lain → `voice_cues_not_allowed` |
 | `unit_aliases` | `number` | Voice Lab (12.2): kata yang diucapkan untuk satuannya ("derajat" untuk °C); jenis lain → `unit_aliases_not_allowed` |
 | `read_values` | `photo`, `document` | "Baca struk dan foto": foto yang dikirim ke isian ini dibaca AI untuk isian berikutnya yang belum terjawab (lihat [conversation-engine.md](conversation-engine.md#jawaban-yang-dibaca-ai-langkah-127)); jenis lain → `read_values_not_allowed`. Di wizard: "Baca isi foto otomatis" |
+| `spec_low` / `spec_high` | `number` | Batas spesifikasi (B-XXX). Nilai di luar batas **tetap diterima**, bot memberi catatan, ringkasan menandai "(di luar batas)", dan laporan masuk antrean tinjauan (`out_of_spec:<key>`). Beda dengan `min`/`max` yang ditolak bot |
+| `spec_by` | `number` | Batas per pilihan isian pilihan tunggal sebelumnya: `{field, ranges: [{option, low, high}]}` (mis. suhu normal per spesies); pilihan lain memakai `spec_low`/`spec_high` |
+| `formula` | `number` | Isian terhitung, tidak ditanyakan: angka, kunci isian angka **sebelumnya**, `+ - * /`, kurung, koma desimal (`berat * 0.1`). Dihitung ulang setiap jawaban berubah dan setiap koreksi; tidak bisa dikoreksi langsung; kosong bila masukan kosong atau dibagi nol |
+| `human_only` | semua | Diisi petugas di dashboard (diagnosis, keputusan QA): bot tidak menanyakannya, AI tidak mengisinya, laporan masuk antrean tinjauan (`human_only:<key>`), dan verifikasi ditolak `409 human_fields_missing` selama kosong. Diisi lewat `POST /reports/{id}/corrections` |
 | `role` | lihat bawah | Arti isian bagi dashboard |
 
 ### Peran isian (`role`)
@@ -121,6 +125,11 @@ Definisi yang tidak valid menghasilkan `422 validation_error` dengan **satu item
 | `options_too_few` / `options_not_allowed` / `duplicate_option` / `duplicate_option_label` | Pilihan kurang dari 2 / ada di isian bukan pilihan / `value` ganda / nama pilihan ganda |
 | `bounds_not_allowed` / `invalid_range` / `negative_count` | `min`/`max` di tipe yang tidak memakainya / `min > max` / jumlah negatif |
 | `review_above_not_allowed` / `unit_not_allowed` / `accuracy_not_allowed` | Properti di tipe yang salah |
+| `spec_not_allowed` / `formula_not_allowed` | Batas spesifikasi atau rumus di isian selain angka |
+| `invalid_spec_range` | Batas atas spesifikasi lebih kecil dari batas bawah (juga per pilihan) |
+| `spec_by_not_choice` | `spec_by.field` bukan isian pilihan tunggal sebelumnya |
+| `invalid_formula` / `formula_unknown_field` | Rumus tidak terbaca / memakai isian yang bukan angka sebelumnya |
+| `formula_and_human_only` | Isian terhitung sekaligus diisi petugas |
 | `invalid_answer_mode` | Cara menjawab tidak berlaku untuk tipenya, atau ganda |
 | `duplicate_role` / `condition_not_single_choice` / `area_not_number` / `invalid_condition_value` / `invalid_area_unit` | Pelanggaran syarat peran |
 | `unknown_field` / `unknown_option` / `empty_rule_action` / `self_reference` | Aturan merujuk isian/pilihan yang tidak ada, tanpa tindakan, atau mewajibkan pemicunya sendiri |
