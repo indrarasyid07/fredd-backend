@@ -37,24 +37,517 @@
           "title": "Survei Kondisi Tanaman",
           "name": "Survei Kondisi Tanaman",
           "description": "Lokasi, komoditas, fase tumbuh, luas lahan, kesehatan tanaman, foto bukti.",
-          "field_count": 8,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "lokasi_lahan",
+              "type": "location",
+              "label": "Lokasi lahan",
+              "question": "Halo Kak! Di mana lahan yang dikunjungi hari ini?",
+              "required": true
+            },
+            {
+              "key": "nama_petani",
+              "type": "short_text",
+              "label": "Nama petani",
+              "question": "Siapa nama petani pemilik lahan?",
+              "required": true
+            },
+            {
+              "key": "komoditas",
+              "type": "single_choice",
+              "label": "Komoditas",
+              "question": "Komoditas apa yang ditanam?",
+              "required": true,
+              "options": [
+                {
+                  "value": "padi",
+                  "label": "Padi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jagung",
+                  "label": "Jagung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cabai",
+                  "label": "Cabai",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "fase_tumbuh",
+              "type": "single_choice",
+              "label": "Fase tumbuh",
+              "question": "Tanamannya sedang di fase apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "persemaian",
+                  "label": "Persemaian",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "vegetatif",
+                  "label": "Vegetatif",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "generatif",
+                  "label": "Generatif",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "siap_panen",
+                  "label": "Siap panen",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "luas_lahan",
+              "type": "number",
+              "label": "Luas lahan",
+              "question": "Berapa luas lahannya?",
+              "required": true,
+              "unit": "ha",
+              "role": "area",
+              "min": 0,
+              "review_above": 50
+            },
+            {
+              "key": "kondisi_tanaman",
+              "type": "single_choice",
+              "label": "Kondisi tanaman",
+              "question": "Bagaimana kondisi tanamannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "healthy",
+                  "label": "Sehat",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "attention",
+                  "label": "Perlu perhatian",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "infected",
+                  "label": "Terserang",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "condition"
+            },
+            {
+              "key": "foto_lahan",
+              "type": "photo",
+              "label": "Foto lahan",
+              "question": "Boleh kirim 1 sampai 3 foto lahannya?",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "komoditas"
         },
         {
           "code": "01",
           "title": "Pantau Hama & Penyakit",
           "name": "Pantau Hama & Penyakit",
           "description": "Jenis OPT, tingkat serangan (ringan/sedang/berat), sebaran wilayah, foto kerusakan.",
-          "field_count": 9,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "lokasi_lahan",
+              "type": "location",
+              "label": "Lokasi lahan",
+              "question": "Di mana lahan yang diserang hama atau penyakit?",
+              "required": true
+            },
+            {
+              "key": "komoditas",
+              "type": "single_choice",
+              "label": "Komoditas",
+              "question": "Tanaman apa yang diserang?",
+              "required": true,
+              "options": [
+                {
+                  "value": "padi",
+                  "label": "Padi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jagung",
+                  "label": "Jagung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cabai",
+                  "label": "Cabai",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "jenis_opt",
+              "type": "short_text",
+              "label": "Jenis OPT",
+              "question": "Hama atau penyakit apa yang ditemukan? (mis. wereng, tikus, blas)",
+              "required": true
+            },
+            {
+              "key": "tingkat_serangan",
+              "type": "single_choice",
+              "label": "Tingkat serangan",
+              "question": "Seberapa parah serangannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "ringan",
+                  "label": "Ringan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sedang",
+                  "label": "Sedang",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "berat",
+                  "label": "Berat",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "luas_terserang",
+              "type": "number",
+              "label": "Luas terserang",
+              "question": "Berapa luas lahan yang terserang?",
+              "required": true,
+              "unit": "ha",
+              "role": "area",
+              "min": 0
+            },
+            {
+              "key": "sebaran",
+              "type": "single_choice",
+              "label": "Sebaran",
+              "question": "Seberapa luas sebarannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "satu_petak",
+                  "label": "Satu petak",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "beberapa_petak",
+                  "label": "Beberapa petak",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "satu_hamparan",
+                  "label": "Satu hamparan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "lintas_desa",
+                  "label": "Lintas desa",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "tindakan_pengendalian",
+              "type": "multi_choice",
+              "label": "Tindakan pengendalian",
+              "question": "Tindakan apa yang sudah dilakukan? Boleh pilih lebih dari satu.",
+              "required": true,
+              "options": [
+                {
+                  "value": "belum_ada",
+                  "label": "Belum ada",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "pestisida",
+                  "label": "Pestisida",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "agens_hayati",
+                  "label": "Agens hayati",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "mekanis",
+                  "label": "Mekanis",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "gerakan_massal",
+                  "label": "Gerakan massal",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "foto_kerusakan",
+              "type": "photo",
+              "label": "Foto kerusakan",
+              "question": "Kirim 1 sampai 3 foto tanaman yang rusak, ya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "komoditas"
         },
         {
           "code": "02",
           "title": "Catatan Panen & Harga",
           "name": "Catatan Panen & Harga",
           "description": "Hasil panen, harga jual, tujuan jual, kualitas hasil.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "nama_petani",
+              "type": "short_text",
+              "label": "Nama petani",
+              "question": "Siapa nama petani yang panen?",
+              "required": true
+            },
+            {
+              "key": "komoditas",
+              "type": "single_choice",
+              "label": "Komoditas",
+              "question": "Komoditas apa yang dipanen?",
+              "required": true,
+              "options": [
+                {
+                  "value": "padi",
+                  "label": "Padi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jagung",
+                  "label": "Jagung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cabai",
+                  "label": "Cabai",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "luas_panen",
+              "type": "number",
+              "label": "Luas panen",
+              "question": "Berapa luas lahan yang dipanen?",
+              "required": true,
+              "unit": "ha",
+              "role": "area",
+              "min": 0
+            },
+            {
+              "key": "hasil_panen",
+              "type": "number",
+              "label": "Hasil panen",
+              "question": "Berapa total hasil panennya?",
+              "required": true,
+              "unit": "kg",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "harga_jual",
+              "type": "number",
+              "label": "Harga jual",
+              "question": "Berapa harga jual per kilogram?",
+              "required": true,
+              "unit": "Rp",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "tujuan_jual",
+              "type": "single_choice",
+              "label": "Tujuan jual",
+              "question": "Hasil panen dijual ke mana?",
+              "required": true,
+              "options": [
+                {
+                  "value": "tengkulak",
+                  "label": "Tengkulak",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "pasar",
+                  "label": "Pasar",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "koperasi_bulog",
+                  "label": "Koperasi/Bulog",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "konsumsi_sendiri",
+                  "label": "Konsumsi sendiri",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "kualitas_hasil",
+              "type": "single_choice",
+              "label": "Kualitas hasil",
+              "question": "Bagaimana kualitas hasilnya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "baik",
+                  "label": "Baik",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sedang",
+                  "label": "Sedang",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "kurang",
+                  "label": "Kurang",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "komoditas"
+        },
+        {
+          "code": "03",
+          "title": "Kunjungan & Pertemuan Kelompok Tani",
+          "name": "Kunjungan Kelompok Tani",
+          "description": "Tanggal, kelompok tani, jenis kegiatan, materi, jumlah peserta, foto, kendala.",
+          "minutes": 3,
+          "fields": [
+            {
+              "key": "tanggal_kegiatan",
+              "type": "datetime",
+              "label": "Tanggal kegiatan",
+              "question": "Kapan pertemuannya dilaksanakan?",
+              "required": true
+            },
+            {
+              "key": "nama_kelompok_tani",
+              "type": "short_text",
+              "label": "Nama kelompok tani",
+              "question": "Apa nama kelompok taninya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_kegiatan",
+              "type": "location",
+              "label": "Lokasi kegiatan",
+              "question": "Di mana pertemuannya diadakan?",
+              "required": true
+            },
+            {
+              "key": "jenis_kegiatan",
+              "type": "single_choice",
+              "label": "Jenis kegiatan",
+              "question": "Kegiatan apa yang dilakukan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "penyuluhan",
+                  "label": "Penyuluhan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "demplot",
+                  "label": "Demplot",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "sekolah_lapang",
+                  "label": "Sekolah lapang",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "rapat_kelompok",
+                  "label": "Rapat kelompok",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "materi",
+              "type": "short_text",
+              "label": "Materi",
+              "question": "Materi apa yang disampaikan?",
+              "required": true
+            },
+            {
+              "key": "jumlah_peserta",
+              "type": "number",
+              "label": "Jumlah peserta",
+              "question": "Berapa orang yang hadir?",
+              "required": true,
+              "unit": "orang",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "foto_kegiatan",
+              "type": "photo",
+              "label": "Foto kegiatan",
+              "question": "Kirim 1 sampai 3 foto kegiatannya, ya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "kendala_masukan",
+              "type": "long_text",
+              "label": "Kendala & masukan",
+              "question": "Ada kendala atau masukan dari petani?",
+              "required": false
+            }
+          ]
         }
       ]
     },
@@ -95,24 +588,531 @@
           "title": "Survei Kesehatan & Vaksinasi Ternak",
           "name": "Survei Kesehatan & Vaksinasi Ternak",
           "description": "Jenis ternak, jumlah populasi, status vaksinasi, gejala klinis, foto/video kandang.",
-          "field_count": 10,
-          "minutes": 6
+          "minutes": 6,
+          "fields": [
+            {
+              "key": "lokasi_kandang",
+              "type": "location",
+              "label": "Lokasi kandang",
+              "question": "Di mana kandang yang dikunjungi?",
+              "required": true
+            },
+            {
+              "key": "nama_peternak",
+              "type": "short_text",
+              "label": "Nama peternak",
+              "question": "Siapa nama peternaknya?",
+              "required": true
+            },
+            {
+              "key": "jenis_ternak",
+              "type": "single_choice",
+              "label": "Jenis ternak",
+              "question": "Ternak apa yang diperiksa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sapi",
+                  "label": "Sapi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kambing",
+                  "label": "Kambing",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "unggas",
+                  "label": "Unggas",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "jumlah_populasi",
+              "type": "number",
+              "label": "Jumlah populasi",
+              "question": "Berapa ekor ternak di kandang ini?",
+              "required": true,
+              "unit": "ekor",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "status_vaksinasi",
+              "type": "single_choice",
+              "label": "Status vaksinasi",
+              "question": "Bagaimana status vaksinasinya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "lengkap",
+                  "label": "Lengkap",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sebagian",
+                  "label": "Sebagian",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "belum",
+                  "label": "Belum",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "jenis_vaksin",
+              "type": "short_text",
+              "label": "Jenis vaksin",
+              "question": "Vaksin apa yang diberikan? (mis. PMK, LSD, ND)",
+              "required": false
+            },
+            {
+              "key": "jumlah_divaksin",
+              "type": "number",
+              "label": "Jumlah divaksin",
+              "question": "Berapa ekor yang divaksin hari ini?",
+              "required": true,
+              "unit": "ekor",
+              "min": 0
+            },
+            {
+              "key": "gejala_klinis",
+              "type": "long_text",
+              "label": "Gejala klinis",
+              "question": "Ada gejala sakit yang terlihat? Ceritakan singkat.",
+              "required": false
+            },
+            {
+              "key": "foto_kandang",
+              "type": "photo",
+              "label": "Foto kandang",
+              "question": "Kirim 1 sampai 3 foto kandang dan ternaknya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_ternak"
         },
         {
           "code": "11",
           "title": "Laporan Kelahiran & Kematian Ternak",
           "name": "Laporan Kelahiran & Kematian Ternak",
           "description": "Penambahan populasi akibat kelahiran, kematian mendadak, penyebab di peternak rakyat.",
-          "field_count": 9,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "tanggal_kejadian",
+              "type": "datetime",
+              "label": "Tanggal kejadian",
+              "question": "Kapan kelahiran atau kematiannya terjadi?",
+              "required": true
+            },
+            {
+              "key": "nama_peternak",
+              "type": "short_text",
+              "label": "Nama peternak",
+              "question": "Siapa nama peternaknya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_kandang",
+              "type": "location",
+              "label": "Lokasi kandang",
+              "question": "Di mana lokasi kandangnya?",
+              "required": true
+            },
+            {
+              "key": "jenis_ternak",
+              "type": "single_choice",
+              "label": "Jenis ternak",
+              "question": "Ternak apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sapi",
+                  "label": "Sapi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kambing",
+                  "label": "Kambing",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "unggas",
+                  "label": "Unggas",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "jenis_kejadian",
+              "type": "single_choice",
+              "label": "Jenis kejadian",
+              "question": "Kejadiannya kelahiran atau kematian?",
+              "required": true,
+              "options": [
+                {
+                  "value": "kelahiran",
+                  "label": "Kelahiran",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kematian",
+                  "label": "Kematian",
+                  "color": "#E0A100"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "jumlah_ekor",
+              "type": "number",
+              "label": "Jumlah ekor",
+              "question": "Berapa ekor?",
+              "required": true,
+              "unit": "ekor",
+              "role": "measure",
+              "min": 1,
+              "review_above": 20
+            },
+            {
+              "key": "penyebab_kematian",
+              "type": "single_choice",
+              "label": "Penyebab kematian",
+              "question": "Kalau kematian, apa penyebabnya?",
+              "required": false,
+              "options": [
+                {
+                  "value": "penyakit",
+                  "label": "Penyakit",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kecelakaan",
+                  "label": "Kecelakaan",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "melahirkan",
+                  "label": "Melahirkan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "tidak_diketahui",
+                  "label": "Tidak diketahui",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "foto_ternak",
+              "type": "photo",
+              "label": "Foto ternak",
+              "question": "Boleh kirim foto ternaknya?",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_ternak"
         },
         {
           "code": "12",
           "title": "Pantau Penyakit Hewan Menular",
           "name": "Pantau Penyakit Hewan Menular",
           "description": "Gejala, jumlah ternak sakit, lokasi kandang, tindakan darurat.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "lokasi_kandang",
+              "type": "location",
+              "label": "Lokasi kandang",
+              "question": "Di mana kandang ternak yang sakit?",
+              "required": true
+            },
+            {
+              "key": "jenis_ternak",
+              "type": "single_choice",
+              "label": "Jenis ternak",
+              "question": "Ternak apa yang sakit?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sapi",
+                  "label": "Sapi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kambing",
+                  "label": "Kambing",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "unggas",
+                  "label": "Unggas",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "dugaan_penyakit",
+              "type": "single_choice",
+              "label": "Dugaan penyakit",
+              "question": "Penyakit apa yang diduga?",
+              "required": true,
+              "options": [
+                {
+                  "value": "pmk",
+                  "label": "PMK",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "lsd",
+                  "label": "LSD",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "antraks",
+                  "label": "Antraks",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "flu_burung",
+                  "label": "Flu burung",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya",
+                  "color": "#2A8FD0"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "gejala",
+              "type": "multi_choice",
+              "label": "Gejala",
+              "question": "Gejala apa yang terlihat? Boleh pilih lebih dari satu.",
+              "required": true,
+              "options": [
+                {
+                  "value": "demam",
+                  "label": "Demam",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "lepuh_mulut_kuku",
+                  "label": "Lepuh mulut/kuku",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "benjolan_kulit",
+                  "label": "Benjolan kulit",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "lemas_tidak_makan",
+                  "label": "Lemas/tidak makan",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "mati_mendadak",
+                  "label": "Mati mendadak",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "jumlah_ternak_sakit",
+              "type": "number",
+              "label": "Jumlah ternak sakit",
+              "question": "Berapa ekor yang sakit?",
+              "required": true,
+              "unit": "ekor",
+              "role": "measure",
+              "min": 0,
+              "review_above": 10
+            },
+            {
+              "key": "jumlah_ternak_mati",
+              "type": "number",
+              "label": "Jumlah ternak mati",
+              "question": "Berapa ekor yang mati?",
+              "required": true,
+              "unit": "ekor",
+              "min": 0
+            },
+            {
+              "key": "tindakan_darurat",
+              "type": "multi_choice",
+              "label": "Tindakan darurat",
+              "question": "Tindakan apa yang sudah dilakukan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "isolasi",
+                  "label": "Isolasi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "pengobatan",
+                  "label": "Pengobatan",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "desinfeksi",
+                  "label": "Desinfeksi",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "lapor_dinas",
+                  "label": "Lapor dinas",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "belum_ada",
+                  "label": "Belum ada",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "foto_gejala",
+              "type": "photo",
+              "label": "Foto gejala",
+              "question": "Kirim 1 sampai 3 foto gejala atau ternaknya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            }
+          ],
+          "chip_field": "jenis_ternak"
+        },
+        {
+          "code": "13",
+          "title": "Pencatatan Inseminasi Buatan (IB)",
+          "name": "Pencatatan Inseminasi Buatan",
+          "description": "Peternak, eartag, kode straw, IB ke berapa, tanda birahi.",
+          "minutes": 3,
+          "fields": [
+            {
+              "key": "tanggal_ib",
+              "type": "datetime",
+              "label": "Tanggal IB",
+              "question": "Kapan inseminasi dilakukan?",
+              "required": true
+            },
+            {
+              "key": "nama_peternak",
+              "type": "short_text",
+              "label": "Nama peternak",
+              "question": "Siapa nama peternaknya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_kandang",
+              "type": "location",
+              "label": "Lokasi kandang",
+              "question": "Di mana lokasi kandangnya?",
+              "required": true
+            },
+            {
+              "key": "nomor_eartag",
+              "type": "short_text",
+              "label": "Nomor eartag",
+              "question": "Berapa nomor eartag ternaknya?",
+              "required": true
+            },
+            {
+              "key": "jenis_ternak",
+              "type": "single_choice",
+              "label": "Jenis ternak",
+              "question": "Ternak apa yang di-IB?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sapi",
+                  "label": "Sapi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kambing",
+                  "label": "Kambing",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "domba",
+                  "label": "Domba",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "kode_straw",
+              "type": "short_text",
+              "label": "Kode straw",
+              "question": "Straw/semen yang dipakai kode apa? (mis. Limousin 123)",
+              "required": true
+            },
+            {
+              "key": "ib_ke",
+              "type": "number",
+              "label": "IB ke",
+              "question": "Ini IB yang keberapa untuk ternak ini?",
+              "required": true,
+              "min": 1,
+              "max": 10
+            },
+            {
+              "key": "kondisi_birahi",
+              "type": "single_choice",
+              "label": "Kondisi birahi",
+              "question": "Bagaimana tanda birahinya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "jelas",
+                  "label": "Jelas",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kurang_jelas",
+                  "label": "Kurang jelas",
+                  "color": "#E0A100"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_ternak"
         }
       ]
     },
@@ -153,24 +1153,424 @@
           "title": "Survei Budidaya Ikan & Tambak",
           "name": "Survei Budidaya Ikan & Tambak",
           "description": "Jenis ikan, luas kolam, padat tebar, kualitas air, foto kolam.",
-          "field_count": 9,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "lokasi_kolam",
+              "type": "location",
+              "label": "Lokasi kolam",
+              "question": "Di mana kolam atau tambak yang dikunjungi?",
+              "required": true
+            },
+            {
+              "key": "nama_pembudidaya",
+              "type": "short_text",
+              "label": "Nama pembudidaya",
+              "question": "Siapa nama pembudidayanya?",
+              "required": true
+            },
+            {
+              "key": "jenis_ikan",
+              "type": "single_choice",
+              "label": "Jenis ikan",
+              "question": "Ikan apa yang dibudidayakan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "lele",
+                  "label": "Lele",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "nila",
+                  "label": "Nila",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "udang",
+                  "label": "Udang",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "luas_kolam",
+              "type": "number",
+              "label": "Luas kolam",
+              "question": "Berapa luas kolamnya?",
+              "required": true,
+              "unit": "m²",
+              "min": 0
+            },
+            {
+              "key": "padat_tebar",
+              "type": "number",
+              "label": "Padat tebar",
+              "question": "Berapa ekor benih yang ditebar?",
+              "required": true,
+              "unit": "ekor",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "umur_budidaya",
+              "type": "number",
+              "label": "Umur budidaya",
+              "question": "Sudah berapa hari sejak tebar?",
+              "required": true,
+              "unit": "hari",
+              "min": 0
+            },
+            {
+              "key": "kualitas_air",
+              "type": "single_choice",
+              "label": "Kualitas air",
+              "question": "Bagaimana kondisi airnya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "baik",
+                  "label": "Baik",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "keruh",
+                  "label": "Keruh",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "berbau",
+                  "label": "Berbau",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "foto_kolam",
+              "type": "photo",
+              "label": "Foto kolam",
+              "question": "Kirim 1 sampai 3 foto kolamnya, ya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_ikan"
         },
         {
           "code": "21",
           "title": "Catatan Tangkapan Nelayan",
           "name": "Catatan Tangkapan Nelayan",
           "description": "Alat tangkap, jenis dan berat hasil, lokasi, harga jual.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "tanggal_melaut",
+              "type": "datetime",
+              "label": "Tanggal melaut",
+              "question": "Kapan melautnya?",
+              "required": true
+            },
+            {
+              "key": "nama_nelayan",
+              "type": "short_text",
+              "label": "Nama nelayan",
+              "question": "Siapa nama nelayannya?",
+              "required": true
+            },
+            {
+              "key": "alat_tangkap",
+              "type": "single_choice",
+              "label": "Alat tangkap",
+              "question": "Alat tangkap apa yang dipakai?",
+              "required": true,
+              "options": [
+                {
+                  "value": "jaring",
+                  "label": "Jaring",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "pancing",
+                  "label": "Pancing",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "bubu",
+                  "label": "Bubu",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "purse_seine",
+                  "label": "Purse seine",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "lokasi_tangkap",
+              "type": "location",
+              "label": "Lokasi tangkap",
+              "question": "Di mana lokasi penangkapannya?",
+              "required": true
+            },
+            {
+              "key": "jenis_hasil",
+              "type": "multi_choice",
+              "label": "Jenis hasil",
+              "question": "Ikan apa saja yang didapat?",
+              "required": true,
+              "options": [
+                {
+                  "value": "tongkol",
+                  "label": "Tongkol",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kembung",
+                  "label": "Kembung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cumi",
+                  "label": "Cumi",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "udang",
+                  "label": "Udang",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "berat_hasil",
+              "type": "number",
+              "label": "Berat hasil",
+              "question": "Berapa total berat tangkapannya?",
+              "required": true,
+              "unit": "kg",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "harga_jual",
+              "type": "number",
+              "label": "Harga jual",
+              "question": "Berapa harga jual per kilogram?",
+              "required": true,
+              "unit": "Rp",
+              "min": 0
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
         },
         {
           "code": "22",
           "title": "Pantau Kualitas Air & Kematian Ikan",
           "name": "Pantau Kualitas Air & Kematian Ikan",
           "description": "Suhu, pH, gejala, jumlah ikan mati, foto kondisi air.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "lokasi_kolam",
+              "type": "location",
+              "label": "Lokasi kolam",
+              "question": "Di mana kolam atau perairannya?",
+              "required": true
+            },
+            {
+              "key": "waktu_pengukuran",
+              "type": "datetime",
+              "label": "Waktu pengukuran",
+              "question": "Kapan airnya diukur?",
+              "required": true
+            },
+            {
+              "key": "suhu_air",
+              "type": "number",
+              "label": "Suhu air",
+              "question": "Berapa suhu airnya?",
+              "required": true,
+              "unit": "°C",
+              "role": "measure",
+              "min": 0,
+              "max": 50
+            },
+            {
+              "key": "ph_air",
+              "type": "number",
+              "label": "pH air",
+              "question": "Berapa pH airnya?",
+              "required": true,
+              "role": "measure",
+              "min": 0,
+              "max": 14
+            },
+            {
+              "key": "oksigen_terlarut",
+              "type": "number",
+              "label": "Oksigen terlarut",
+              "question": "Berapa kadar oksigen terlarut (DO)? Lewati kalau tidak diukur.",
+              "required": false,
+              "unit": "mg/L",
+              "min": 0
+            },
+            {
+              "key": "gejala_ikan",
+              "type": "multi_choice",
+              "label": "Gejala ikan",
+              "question": "Gejala apa yang terlihat pada ikan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "megap_megap",
+                  "label": "Megap-megap",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "luka_bercak",
+                  "label": "Luka/bercak",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "tidak_mau_makan",
+                  "label": "Tidak mau makan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "tidak_ada",
+                  "label": "Tidak ada",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "jumlah_ikan_mati",
+              "type": "number",
+              "label": "Jumlah ikan mati",
+              "question": "Berapa ekor ikan yang mati?",
+              "required": true,
+              "unit": "ekor",
+              "min": 0,
+              "review_above": 500
+            },
+            {
+              "key": "foto_kondisi_air",
+              "type": "photo",
+              "label": "Foto kondisi air",
+              "question": "Kirim 1 sampai 3 foto kondisi air dan ikannya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            }
+          ]
+        },
+        {
+          "code": "23",
+          "title": "Distribusi Benih Ikan",
+          "name": "Distribusi Benih Ikan",
+          "description": "Penerima, jenis dan jumlah benih, bukti serah terima, tanda tangan.",
+          "minutes": 3,
+          "fields": [
+            {
+              "key": "tanggal_penyaluran",
+              "type": "datetime",
+              "label": "Tanggal penyaluran",
+              "question": "Kapan benih disalurkan?",
+              "required": true
+            },
+            {
+              "key": "penerima",
+              "type": "short_text",
+              "label": "Penerima",
+              "question": "Siapa nama penerima atau kelompoknya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_penerima",
+              "type": "location",
+              "label": "Lokasi penerima",
+              "question": "Di mana lokasi penerimanya?",
+              "required": true
+            },
+            {
+              "key": "jenis_benih",
+              "type": "single_choice",
+              "label": "Jenis benih",
+              "question": "Benih ikan apa yang disalurkan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "lele",
+                  "label": "Lele",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "nila",
+                  "label": "Nila",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "udang",
+                  "label": "Udang",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "jumlah_benih",
+              "type": "number",
+              "label": "Jumlah benih",
+              "question": "Berapa ekor benih yang disalurkan?",
+              "required": true,
+              "unit": "ekor",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "ukuran_benih",
+              "type": "short_text",
+              "label": "Ukuran benih",
+              "question": "Berapa ukuran benihnya? (mis. 5–7 cm)",
+              "required": true
+            },
+            {
+              "key": "bukti_serah_terima",
+              "type": "document",
+              "label": "Bukti serah terima",
+              "question": "Kirim foto berita acara serah terimanya, ya.",
+              "required": true,
+              "read_values": true
+            },
+            {
+              "key": "tanda_tangan_penerima",
+              "type": "signature",
+              "label": "Tanda tangan penerima",
+              "question": "Mohon penerima tanda tangan di sini.",
+              "required": true
+            }
+          ],
+          "chip_field": "jenis_benih"
         }
       ]
     },
@@ -211,24 +1611,456 @@
           "title": "Pantau Kebakaran Hutan & Lahan",
           "name": "Pantau Kebakaran Hutan & Lahan",
           "description": "Titik api, luas terbakar, dugaan penyebab, kondisi cuaca, foto.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "titik_api",
+              "type": "location",
+              "label": "Titik api",
+              "question": "Di mana titik apinya? Bagikan lokasi, ya.",
+              "required": true
+            },
+            {
+              "key": "waktu_ditemukan",
+              "type": "datetime",
+              "label": "Waktu ditemukan",
+              "question": "Kapan api ditemukan?",
+              "required": true
+            },
+            {
+              "key": "luas_terbakar",
+              "type": "number",
+              "label": "Luas terbakar",
+              "question": "Kira-kira berapa luas yang terbakar?",
+              "required": true,
+              "unit": "ha",
+              "role": "measure",
+              "min": 0,
+              "review_above": 10
+            },
+            {
+              "key": "jenis_lahan",
+              "type": "single_choice",
+              "label": "Jenis lahan",
+              "question": "Lahan apa yang terbakar?",
+              "required": true,
+              "options": [
+                {
+                  "value": "hutan_produksi",
+                  "label": "Hutan produksi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "hutan_lindung",
+                  "label": "Hutan lindung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "lahan_gambut",
+                  "label": "Lahan gambut",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "kebun_ladang",
+                  "label": "Kebun/ladang",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "status_api",
+              "type": "single_choice",
+              "label": "Status api",
+              "question": "Bagaimana status apinya sekarang?",
+              "required": true,
+              "options": [
+                {
+                  "value": "masih_menyala",
+                  "label": "Masih menyala",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "terkendali",
+                  "label": "Terkendali",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "padam",
+                  "label": "Padam",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "dugaan_penyebab",
+              "type": "single_choice",
+              "label": "Dugaan penyebab",
+              "question": "Apa dugaan penyebabnya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "pembukaan_lahan",
+                  "label": "Pembukaan lahan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "kemarau",
+                  "label": "Kemarau",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "puntung_rokok",
+                  "label": "Puntung rokok",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "tidak_diketahui",
+                  "label": "Tidak diketahui",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "foto_kejadian",
+              "type": "photo",
+              "label": "Foto kejadian",
+              "question": "Kirim 1 sampai 3 foto kejadiannya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan soal cuaca atau bantuan yang dibutuhkan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_lahan"
         },
         {
           "code": "31",
           "title": "Survei Penanaman & Tutupan Pohon",
           "name": "Survei Penanaman & Tutupan Pohon",
           "description": "Jenis pohon, jumlah bibit, tingkat tumbuh, koordinat, foto.",
-          "field_count": 8,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "koordinat_lokasi",
+              "type": "location",
+              "label": "Koordinat lokasi",
+              "question": "Di mana lokasi penanamannya? Bagikan lokasi, ya.",
+              "required": true
+            },
+            {
+              "key": "tanggal_tanam",
+              "type": "datetime",
+              "label": "Tanggal tanam",
+              "question": "Kapan penanamannya?",
+              "required": true
+            },
+            {
+              "key": "jenis_pohon",
+              "type": "short_text",
+              "label": "Jenis pohon",
+              "question": "Pohon apa yang ditanam? (mis. mahoni, sengon, bakau)",
+              "required": true
+            },
+            {
+              "key": "jumlah_bibit",
+              "type": "number",
+              "label": "Jumlah bibit",
+              "question": "Berapa bibit yang ditanam?",
+              "required": true,
+              "unit": "batang",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "luas_tanam",
+              "type": "number",
+              "label": "Luas tanam",
+              "question": "Berapa luas area tanamnya?",
+              "required": true,
+              "unit": "ha",
+              "min": 0
+            },
+            {
+              "key": "persentase_tumbuh",
+              "type": "number",
+              "label": "Persentase tumbuh",
+              "question": "Berapa persen bibit yang tumbuh?",
+              "required": true,
+              "unit": "%",
+              "min": 0,
+              "max": 100
+            },
+            {
+              "key": "kondisi_bibit",
+              "type": "single_choice",
+              "label": "Kondisi bibit",
+              "question": "Bagaimana kondisi bibitnya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "baik",
+                  "label": "Baik",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sebagian_layu",
+                  "label": "Sebagian layu",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "banyak_mati",
+                  "label": "Banyak mati",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "foto_penanaman",
+              "type": "photo",
+              "label": "Foto penanaman",
+              "question": "Kirim 1 sampai 3 foto lokasi tanamnya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            }
+          ]
         },
         {
           "code": "32",
           "title": "Laporan Pencemaran & Sampah",
           "name": "Laporan Pencemaran & Sampah",
           "description": "Jenis pencemaran, sumber, volume, lokasi, foto bukti.",
-          "field_count": 7,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "lokasi_pencemaran",
+              "type": "location",
+              "label": "Lokasi pencemaran",
+              "question": "Di mana lokasi pencemarannya?",
+              "required": true
+            },
+            {
+              "key": "jenis_pencemaran",
+              "type": "single_choice",
+              "label": "Jenis pencemaran",
+              "question": "Pencemaran apa yang ditemukan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sampah",
+                  "label": "Sampah",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "limbah_cair",
+                  "label": "Limbah cair",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "minyak",
+                  "label": "Minyak",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "asap_udara",
+                  "label": "Asap/udara",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "dugaan_sumber",
+              "type": "short_text",
+              "label": "Dugaan sumber",
+              "question": "Dari mana dugaan sumbernya?",
+              "required": true
+            },
+            {
+              "key": "perkiraan_volume",
+              "type": "number",
+              "label": "Perkiraan volume",
+              "question": "Kira-kira berapa banyak? (dalam m³)",
+              "required": true,
+              "unit": "m³",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "dampak",
+              "type": "multi_choice",
+              "label": "Dampak",
+              "question": "Dampak apa yang terlihat?",
+              "required": true,
+              "options": [
+                {
+                  "value": "bau",
+                  "label": "Bau",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "ikan_mati",
+                  "label": "Ikan mati",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "air_berubah_warna",
+                  "label": "Air berubah warna",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "banjir_tersumbat",
+                  "label": "Banjir/tersumbat",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "belum_terlihat",
+                  "label": "Belum terlihat",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "foto_bukti",
+              "type": "photo",
+              "label": "Foto bukti",
+              "question": "Kirim 1 sampai 3 foto buktinya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
+        },
+        {
+          "code": "33",
+          "title": "Patroli Pengamanan Hutan",
+          "name": "Patroli Pengamanan Hutan",
+          "description": "Regu, kawasan, titik temuan, jenis pelanggaran, panjang rute, foto.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "tanggal_patroli",
+              "type": "datetime",
+              "label": "Tanggal patroli",
+              "question": "Kapan patrolinya?",
+              "required": true
+            },
+            {
+              "key": "nama_regu",
+              "type": "short_text",
+              "label": "Nama regu",
+              "question": "Apa nama regu patrolinya?",
+              "required": true
+            },
+            {
+              "key": "kawasan",
+              "type": "single_choice",
+              "label": "Kawasan",
+              "question": "Patroli di kawasan apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "hutan_produksi",
+                  "label": "Hutan produksi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "hutan_lindung",
+                  "label": "Hutan lindung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "mangrove",
+                  "label": "Mangrove",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "titik_temuan",
+              "type": "location",
+              "label": "Titik temuan",
+              "question": "Bagikan lokasi temuannya, ya.",
+              "required": true
+            },
+            {
+              "key": "jenis_temuan",
+              "type": "multi_choice",
+              "label": "Jenis temuan",
+              "question": "Apa saja yang ditemukan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "tidak_ada",
+                  "label": "Tidak ada",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "penebangan_liar",
+                  "label": "Penebangan liar",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "perambahan",
+                  "label": "Perambahan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "perburuan_satwa",
+                  "label": "Perburuan satwa",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "kebakaran",
+                  "label": "Kebakaran",
+                  "color": "#2A8FD0"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "panjang_rute",
+              "type": "number",
+              "label": "Panjang rute",
+              "question": "Berapa kilometer rute yang dilalui?",
+              "required": true,
+              "unit": "km",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "foto_temuan",
+              "type": "photo",
+              "label": "Foto temuan",
+              "question": "Kirim 1 sampai 3 foto temuannya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada tindak lanjut yang perlu dicatat?",
+              "required": false
+            }
+          ],
+          "chip_field": "kawasan"
         }
       ]
     },
@@ -273,24 +2105,514 @@
           "title": "Survei Kondisi Jalan & Jembatan",
           "name": "Survei Kondisi Jalan & Jembatan",
           "description": "Jenis kerusakan, panjang, tingkat keparahan, koordinat, foto.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "koordinat_kerusakan",
+              "type": "location",
+              "label": "Koordinat kerusakan",
+              "question": "Di mana titik kerusakannya? Bagikan lokasi, ya.",
+              "required": true
+            },
+            {
+              "key": "jenis_fasilitas",
+              "type": "single_choice",
+              "label": "Jenis fasilitas",
+              "question": "Fasilitas apa yang rusak?",
+              "required": true,
+              "options": [
+                {
+                  "value": "jalan",
+                  "label": "Jalan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jembatan",
+                  "label": "Jembatan",
+                  "color": "#E0A100"
+                }
+              ]
+            },
+            {
+              "key": "jenis_kerusakan",
+              "type": "multi_choice",
+              "label": "Jenis kerusakan",
+              "question": "Kerusakan seperti apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "berlubang",
+                  "label": "Berlubang",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "retak",
+                  "label": "Retak",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "amblas",
+                  "label": "Amblas",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "longsor",
+                  "label": "Longsor",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "putus",
+                  "label": "Putus",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "tingkat_keparahan",
+              "type": "single_choice",
+              "label": "Tingkat keparahan",
+              "question": "Seberapa parah kerusakannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "ringan",
+                  "label": "Ringan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sedang",
+                  "label": "Sedang",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "berat",
+                  "label": "Berat",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "panjang_kerusakan",
+              "type": "number",
+              "label": "Panjang kerusakan",
+              "question": "Berapa meter panjang kerusakannya?",
+              "required": true,
+              "unit": "m",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "bisa_dilalui",
+              "type": "single_choice",
+              "label": "Bisa dilalui",
+              "question": "Apakah masih bisa dilalui kendaraan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "bisa",
+                  "label": "Bisa",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "hanya_motor",
+                  "label": "Hanya motor",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "tidak_bisa",
+                  "label": "Tidak bisa",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "foto_kerusakan",
+              "type": "photo",
+              "label": "Foto kerusakan",
+              "question": "Kirim 1 sampai 3 foto kerusakannya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_fasilitas"
         },
         {
           "code": "41",
           "title": "Pantau Air Bersih & Sanitasi",
           "name": "Pantau Air Bersih & Sanitasi",
           "description": "Sumber air, debit, kualitas, jumlah rumah terlayani, foto.",
-          "field_count": 9,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "lokasi_sumber_air",
+              "type": "location",
+              "label": "Lokasi sumber air",
+              "question": "Di mana sumber airnya?",
+              "required": true
+            },
+            {
+              "key": "jenis_sumber_air",
+              "type": "single_choice",
+              "label": "Jenis sumber air",
+              "question": "Sumber airnya dari mana?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sumur",
+                  "label": "Sumur",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "mata_air",
+                  "label": "Mata air",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "pdam",
+                  "label": "PDAM",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "sungai",
+                  "label": "Sungai",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "air_hujan",
+                  "label": "Air hujan",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "debit_air",
+              "type": "number",
+              "label": "Debit air",
+              "question": "Berapa debit airnya?",
+              "required": true,
+              "unit": "L/detik",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "kualitas_air",
+              "type": "single_choice",
+              "label": "Kualitas air",
+              "question": "Bagaimana kualitas airnya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "jernih",
+                  "label": "Jernih",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "keruh",
+                  "label": "Keruh",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "berbau",
+                  "label": "Berbau",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "berasa",
+                  "label": "Berasa",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "rumah_terlayani",
+              "type": "number",
+              "label": "Rumah terlayani",
+              "question": "Berapa rumah yang terlayani?",
+              "required": true,
+              "unit": "rumah",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "kondisi_sarana",
+              "type": "single_choice",
+              "label": "Kondisi sarana",
+              "question": "Bagaimana kondisi sarana (pipa, bak, pompa)?",
+              "required": true,
+              "options": [
+                {
+                  "value": "baik",
+                  "label": "Baik",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "rusak_ringan",
+                  "label": "Rusak ringan",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "rusak_berat",
+                  "label": "Rusak berat",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "foto_sarana",
+              "type": "photo",
+              "label": "Foto sarana",
+              "question": "Kirim 1 sampai 3 foto sarana airnya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
         },
         {
           "code": "42",
           "title": "Laporan Kerusakan Fasilitas Umum",
           "name": "Laporan Kerusakan Fasilitas Umum",
           "description": "Balai desa, sekolah, irigasi: kerusakan, prioritas, perkiraan biaya.",
-          "field_count": 8,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "jenis_fasilitas",
+              "type": "single_choice",
+              "label": "Jenis fasilitas",
+              "question": "Fasilitas umum apa yang rusak?",
+              "required": true,
+              "options": [
+                {
+                  "value": "balai_desa",
+                  "label": "Balai desa",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sekolah",
+                  "label": "Sekolah",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "irigasi",
+                  "label": "Irigasi",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "air_bersih",
+                  "label": "Air bersih",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "nama_fasilitas",
+              "type": "short_text",
+              "label": "Nama fasilitas",
+              "question": "Apa nama fasilitasnya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_fasilitas",
+              "type": "location",
+              "label": "Lokasi fasilitas",
+              "question": "Di mana lokasinya?",
+              "required": true
+            },
+            {
+              "key": "uraian_kerusakan",
+              "type": "long_text",
+              "label": "Uraian kerusakan",
+              "question": "Ceritakan kerusakannya secara singkat.",
+              "required": true
+            },
+            {
+              "key": "prioritas",
+              "type": "single_choice",
+              "label": "Prioritas",
+              "question": "Seberapa mendesak perbaikannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "rendah",
+                  "label": "Rendah",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sedang",
+                  "label": "Sedang",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "tinggi",
+                  "label": "Tinggi",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "darurat",
+                  "label": "Darurat",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "perkiraan_biaya",
+              "type": "number",
+              "label": "Perkiraan biaya",
+              "question": "Kira-kira berapa biaya perbaikannya?",
+              "required": true,
+              "unit": "Rp",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "foto_kerusakan",
+              "type": "photo",
+              "label": "Foto kerusakan",
+              "question": "Kirim 1 sampai 3 foto kerusakannya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            }
+          ]
+        },
+        {
+          "code": "43",
+          "title": "Progres Pembangunan Proyek Desa",
+          "name": "Progres Proyek Desa",
+          "description": "Proyek, lokasi, persen progres fisik, status jadwal, pekerja, foto, kendala.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "nama_proyek",
+              "type": "short_text",
+              "label": "Nama proyek",
+              "question": "Apa nama proyek pembangunannya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_proyek",
+              "type": "location",
+              "label": "Lokasi proyek",
+              "question": "Di mana lokasi proyeknya?",
+              "required": true
+            },
+            {
+              "key": "jenis_fasilitas",
+              "type": "single_choice",
+              "label": "Jenis fasilitas",
+              "question": "Fasilitas apa yang dibangun?",
+              "required": true,
+              "options": [
+                {
+                  "value": "jalan",
+                  "label": "Jalan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jembatan",
+                  "label": "Jembatan",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "irigasi",
+                  "label": "Irigasi",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "tanggal_kunjungan",
+              "type": "datetime",
+              "label": "Tanggal kunjungan",
+              "question": "Kapan kunjungan ke lokasi?",
+              "required": true
+            },
+            {
+              "key": "progres_fisik",
+              "type": "number",
+              "label": "Progres fisik",
+              "question": "Berapa persen progres fisiknya?",
+              "required": true,
+              "unit": "%",
+              "role": "measure",
+              "min": 0,
+              "max": 100
+            },
+            {
+              "key": "status_pekerjaan",
+              "type": "single_choice",
+              "label": "Status pekerjaan",
+              "question": "Bagaimana status pekerjaannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sesuai_jadwal",
+                  "label": "Sesuai jadwal",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "terlambat",
+                  "label": "Terlambat",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "berhenti",
+                  "label": "Berhenti",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "selesai",
+                  "label": "Selesai",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "jumlah_pekerja",
+              "type": "number",
+              "label": "Jumlah pekerja",
+              "question": "Berapa pekerja di lokasi hari ini?",
+              "required": true,
+              "unit": "orang",
+              "min": 0
+            },
+            {
+              "key": "foto_progres",
+              "type": "photo",
+              "label": "Foto progres",
+              "question": "Kirim 1 sampai 3 foto progresnya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "kendala",
+              "type": "long_text",
+              "label": "Kendala",
+              "question": "Ada kendala di lapangan?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_fasilitas"
         }
       ]
     },
@@ -331,24 +2653,596 @@
           "title": "Pencatatan Posyandu",
           "name": "Pencatatan Posyandu",
           "description": "Berat dan tinggi balita, ibu hamil, imunisasi, catatan petugas.",
-          "field_count": 11,
-          "minutes": 6
+          "minutes": 6,
+          "fields": [
+            {
+              "key": "tanggal_posyandu",
+              "type": "datetime",
+              "label": "Tanggal posyandu",
+              "question": "Kapan posyandunya dilaksanakan?",
+              "required": true
+            },
+            {
+              "key": "nama_posyandu",
+              "type": "short_text",
+              "label": "Nama posyandu",
+              "question": "Apa nama posyandunya?",
+              "required": true
+            },
+            {
+              "key": "nama_balita",
+              "type": "short_text",
+              "label": "Nama balita",
+              "question": "Siapa nama balitanya?",
+              "required": true
+            },
+            {
+              "key": "jenis_kelamin",
+              "type": "single_choice",
+              "label": "Jenis kelamin",
+              "question": "Laki-laki atau perempuan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "laki_laki",
+                  "label": "Laki-laki",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "perempuan",
+                  "label": "Perempuan",
+                  "color": "#E0A100"
+                }
+              ]
+            },
+            {
+              "key": "usia",
+              "type": "number",
+              "label": "Usia",
+              "question": "Berapa usianya dalam bulan?",
+              "required": true,
+              "unit": "bulan",
+              "min": 0,
+              "max": 60
+            },
+            {
+              "key": "berat_badan",
+              "type": "number",
+              "label": "Berat badan",
+              "question": "Berapa berat badannya?",
+              "required": true,
+              "unit": "kg",
+              "role": "measure",
+              "min": 0,
+              "max": 40
+            },
+            {
+              "key": "tinggi_badan",
+              "type": "number",
+              "label": "Tinggi badan",
+              "question": "Berapa tinggi atau panjang badannya?",
+              "required": true,
+              "unit": "cm",
+              "role": "measure",
+              "min": 0,
+              "max": 130
+            },
+            {
+              "key": "lingkar_kepala",
+              "type": "number",
+              "label": "Lingkar kepala",
+              "question": "Berapa lingkar kepalanya? Lewati kalau tidak diukur.",
+              "required": false,
+              "unit": "cm",
+              "min": 0
+            },
+            {
+              "key": "imunisasi",
+              "type": "multi_choice",
+              "label": "Imunisasi",
+              "question": "Imunisasi apa yang diberikan hari ini?",
+              "required": true,
+              "options": [
+                {
+                  "value": "tidak_ada",
+                  "label": "Tidak ada",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "bcg",
+                  "label": "BCG",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "polio",
+                  "label": "Polio",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "dpt_hb_hib",
+                  "label": "DPT-HB-Hib",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "campak_mr",
+                  "label": "Campak/MR",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "vitamin_a",
+              "type": "single_choice",
+              "label": "Vitamin A",
+              "question": "Apakah diberi vitamin A?",
+              "required": true,
+              "options": [
+                {
+                  "value": "ya",
+                  "label": "Ya",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "tidak",
+                  "label": "Tidak",
+                  "color": "#E0A100"
+                }
+              ]
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan dari petugas?",
+              "required": false
+            }
+          ]
         },
         {
           "code": "51",
           "title": "Surveilans Penyakit Menular",
           "name": "Surveilans Penyakit Menular",
           "description": "Jenis penyakit, jumlah kasus, gejala, wilayah, tindak lanjut.",
-          "field_count": 10,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "jenis_penyakit",
+              "type": "single_choice",
+              "label": "Jenis penyakit",
+              "question": "Penyakit apa yang dilaporkan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "dbd",
+                  "label": "DBD",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "diare",
+                  "label": "Diare",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "tbc",
+                  "label": "TBC",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "ispa",
+                  "label": "ISPA",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "campak",
+                  "label": "Campak",
+                  "color": "#2A8FD0"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya",
+                  "color": "#8A5CF5"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "lokasi_kasus",
+              "type": "location",
+              "label": "Lokasi kasus",
+              "question": "Di mana lokasi kasusnya?",
+              "required": true
+            },
+            {
+              "key": "tanggal_mulai_gejala",
+              "type": "datetime",
+              "label": "Tanggal mulai gejala",
+              "question": "Kapan gejalanya mulai?",
+              "required": true
+            },
+            {
+              "key": "jumlah_kasus",
+              "type": "number",
+              "label": "Jumlah kasus",
+              "question": "Berapa jumlah kasusnya?",
+              "required": true,
+              "unit": "orang",
+              "role": "measure",
+              "min": 1,
+              "review_above": 10
+            },
+            {
+              "key": "kelompok_usia",
+              "type": "single_choice",
+              "label": "Kelompok usia",
+              "question": "Kelompok usia penderita?",
+              "required": true,
+              "options": [
+                {
+                  "value": "balita",
+                  "label": "Balita",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "anak",
+                  "label": "Anak",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "dewasa",
+                  "label": "Dewasa",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "lansia",
+                  "label": "Lansia",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "gejala",
+              "type": "multi_choice",
+              "label": "Gejala",
+              "question": "Gejala apa yang dialami?",
+              "required": true,
+              "options": [
+                {
+                  "value": "demam",
+                  "label": "Demam",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "batuk",
+                  "label": "Batuk",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "diare",
+                  "label": "Diare",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "ruam",
+                  "label": "Ruam",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "sesak_napas",
+                  "label": "Sesak napas",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "tindak_lanjut",
+              "type": "single_choice",
+              "label": "Tindak lanjut",
+              "question": "Apa tindak lanjutnya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "rawat_jalan",
+                  "label": "Rawat jalan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "dirujuk",
+                  "label": "Dirujuk",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "fogging_psn",
+                  "label": "Fogging/PSN",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "penyelidikan_epidemiologi",
+                  "label": "Penyelidikan epidemiologi",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
         },
         {
           "code": "52",
           "title": "Survei Sanitasi & PHBS Rumah Tangga",
           "name": "Survei Sanitasi & PHBS Rumah Tangga",
           "description": "Jamban, air minum, cuci tangan, kebersihan lingkungan, foto.",
-          "field_count": 9,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "nama_kepala_keluarga",
+              "type": "short_text",
+              "label": "Nama kepala keluarga",
+              "question": "Siapa nama kepala keluarganya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_rumah",
+              "type": "location",
+              "label": "Lokasi rumah",
+              "question": "Di mana lokasi rumahnya?",
+              "required": true
+            },
+            {
+              "key": "jumlah_anggota_keluarga",
+              "type": "number",
+              "label": "Jumlah anggota keluarga",
+              "question": "Berapa jumlah anggota keluarga?",
+              "required": true,
+              "unit": "orang",
+              "min": 1
+            },
+            {
+              "key": "jamban",
+              "type": "single_choice",
+              "label": "Jamban",
+              "question": "Bagaimana jambannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "jamban_sehat",
+                  "label": "Jamban sehat",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jamban_tidak_sehat",
+                  "label": "Jamban tidak sehat",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "tidak_punya",
+                  "label": "Tidak punya",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "sumber_air_minum",
+              "type": "single_choice",
+              "label": "Sumber air minum",
+              "question": "Air minumnya dari mana?",
+              "required": true,
+              "options": [
+                {
+                  "value": "pdam",
+                  "label": "PDAM",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sumur_terlindung",
+                  "label": "Sumur terlindung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "air_isi_ulang",
+                  "label": "Air isi ulang",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "sumber_tidak_terlindung",
+                  "label": "Sumber tidak terlindung",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "sarana_cuci_tangan",
+              "type": "single_choice",
+              "label": "Sarana cuci tangan",
+              "question": "Ada sarana cuci tangan pakai sabun?",
+              "required": true,
+              "options": [
+                {
+                  "value": "ada",
+                  "label": "Ada",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "tidak_ada",
+                  "label": "Tidak ada",
+                  "color": "#E0A100"
+                }
+              ]
+            },
+            {
+              "key": "kebersihan_lingkungan",
+              "type": "single_choice",
+              "label": "Kebersihan lingkungan",
+              "question": "Bagaimana kebersihan lingkungannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "bersih",
+                  "label": "Bersih",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "cukup",
+                  "label": "Cukup",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "kotor",
+                  "label": "Kotor",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "foto_sanitasi",
+              "type": "photo",
+              "label": "Foto sanitasi",
+              "question": "Kirim 1 sampai 3 foto jamban atau sarana airnya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
+        },
+        {
+          "code": "53",
+          "title": "Pemantauan Gizi & Stunting",
+          "name": "Pemantauan Gizi Balita",
+          "description": "Balita, ibu, usia, berat dan tinggi, status gizi, intervensi.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "nama_balita",
+              "type": "short_text",
+              "label": "Nama balita",
+              "question": "Siapa nama balitanya?",
+              "required": true
+            },
+            {
+              "key": "nama_ibu",
+              "type": "short_text",
+              "label": "Nama ibu",
+              "question": "Siapa nama ibunya?",
+              "required": true
+            },
+            {
+              "key": "lokasi_rumah",
+              "type": "location",
+              "label": "Lokasi rumah",
+              "question": "Di mana lokasi rumahnya?",
+              "required": true
+            },
+            {
+              "key": "usia",
+              "type": "number",
+              "label": "Usia",
+              "question": "Berapa usianya dalam bulan?",
+              "required": true,
+              "unit": "bulan",
+              "min": 0,
+              "max": 60
+            },
+            {
+              "key": "berat_badan",
+              "type": "number",
+              "label": "Berat badan",
+              "question": "Berapa berat badannya?",
+              "required": true,
+              "unit": "kg",
+              "role": "measure",
+              "min": 0,
+              "max": 40
+            },
+            {
+              "key": "tinggi_badan",
+              "type": "number",
+              "label": "Tinggi badan",
+              "question": "Berapa tinggi badannya?",
+              "required": true,
+              "unit": "cm",
+              "role": "measure",
+              "min": 0,
+              "max": 130
+            },
+            {
+              "key": "status_gizi",
+              "type": "single_choice",
+              "label": "Status gizi",
+              "question": "Bagaimana status gizinya menurut KMS?",
+              "required": true,
+              "options": [
+                {
+                  "value": "normal",
+                  "label": "Normal",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "gizi_kurang",
+                  "label": "Gizi kurang",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "gizi_buruk",
+                  "label": "Gizi buruk",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "stunting",
+                  "label": "Stunting",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "intervensi",
+              "type": "multi_choice",
+              "label": "Intervensi",
+              "question": "Intervensi apa yang diberikan?",
+              "required": true,
+              "options": [
+                {
+                  "value": "pmt",
+                  "label": "PMT",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "konseling_gizi",
+                  "label": "Konseling gizi",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "rujukan_puskesmas",
+                  "label": "Rujukan puskesmas",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "belum_ada",
+                  "label": "Belum ada",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
         }
       ]
     },
@@ -389,24 +3283,426 @@
           "title": "Catatan Pengeluaran Pribadi",
           "name": "Catatan Pengeluaran Pribadi",
           "description": "Foto struk, bukti transfer, atau QRIS ke chat. Agent AI membaca nominal, toko, dan tanggal, lalu merapikannya jadi tabel.",
-          "field_count": 7,
-          "minutes": 1
+          "minutes": 1,
+          "fields": [
+            {
+              "key": "foto_struk",
+              "type": "photo",
+              "label": "Foto struk",
+              "question": "Kirim foto struk, bukti transfer, atau QRIS-nya, ya.",
+              "required": true,
+              "read_values": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "nominal",
+              "type": "number",
+              "label": "Nominal",
+              "question": "Berapa nominalnya?",
+              "required": true,
+              "unit": "Rp",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "nama_toko",
+              "type": "short_text",
+              "label": "Nama toko",
+              "question": "Belanja di mana?",
+              "required": true
+            },
+            {
+              "key": "tanggal_transaksi",
+              "type": "datetime",
+              "label": "Tanggal transaksi",
+              "question": "Kapan transaksinya?",
+              "required": true
+            },
+            {
+              "key": "kategori",
+              "type": "single_choice",
+              "label": "Kategori",
+              "question": "Masuk kategori apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "makan_minum",
+                  "label": "Makan & minum",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "transportasi",
+                  "label": "Transportasi",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "belanja",
+                  "label": "Belanja",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "metode_bayar",
+              "type": "single_choice",
+              "label": "Metode bayar",
+              "question": "Bayar pakai apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "tunai",
+                  "label": "Tunai",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "transfer",
+                  "label": "Transfer",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "qris",
+                  "label": "QRIS",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "kartu",
+                  "label": "Kartu",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "kategori"
         },
         {
           "code": "61",
           "title": "Laporan Operasional & Tim Marketing",
           "name": "Laporan Operasional & Tim Marketing",
           "description": "Bukti bayar pengeluaran operasional dan aktivitas tim lewat pesan singkat, otomatis masuk dashboard.",
-          "field_count": 8,
-          "minutes": 2
+          "minutes": 2,
+          "fields": [
+            {
+              "key": "tanggal",
+              "type": "datetime",
+              "label": "Tanggal",
+              "question": "Kapan kegiatannya?",
+              "required": true
+            },
+            {
+              "key": "nama_anggota_tim",
+              "type": "short_text",
+              "label": "Nama anggota tim",
+              "question": "Siapa nama anggota timnya?",
+              "required": true
+            },
+            {
+              "key": "jenis_aktivitas",
+              "type": "single_choice",
+              "label": "Jenis aktivitas",
+              "question": "Aktivitas apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "kunjungan_klien",
+                  "label": "Kunjungan klien",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "pameran_event",
+                  "label": "Pameran/event",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "promosi",
+                  "label": "Promosi",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "operasional_kantor",
+                  "label": "Operasional kantor",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "lokasi",
+              "type": "location",
+              "label": "Lokasi",
+              "question": "Di mana lokasinya?",
+              "required": true
+            },
+            {
+              "key": "kategori_biaya",
+              "type": "single_choice",
+              "label": "Kategori biaya",
+              "question": "Biayanya untuk apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "makan_minum",
+                  "label": "Makan & minum",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "transportasi",
+                  "label": "Transportasi",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "penginapan",
+                  "label": "Penginapan",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "nominal",
+              "type": "number",
+              "label": "Nominal",
+              "question": "Berapa biayanya?",
+              "required": true,
+              "unit": "Rp",
+              "role": "measure",
+              "min": 0,
+              "review_above": 5000000
+            },
+            {
+              "key": "bukti_bayar",
+              "type": "document",
+              "label": "Bukti bayar",
+              "question": "Kirim foto bukti bayarnya, ya.",
+              "required": true,
+              "read_values": true
+            },
+            {
+              "key": "hasil_kegiatan",
+              "type": "long_text",
+              "label": "Hasil kegiatan",
+              "question": "Apa hasil kegiatannya?",
+              "required": false
+            }
+          ],
+          "chip_field": "kategori_biaya"
         },
         {
           "code": "62",
           "title": "Inventaris & Garansi Barang",
           "name": "Inventaris & Garansi Barang",
           "description": "Struk gawai atau barang berharga, tanggal beli, masa garansi, nilai, dan foto. Garansi terlacak.",
-          "field_count": 9,
-          "minutes": 2
+          "minutes": 2,
+          "fields": [
+            {
+              "key": "nama_barang",
+              "type": "short_text",
+              "label": "Nama barang",
+              "question": "Barang apa yang dicatat?",
+              "required": true
+            },
+            {
+              "key": "kategori_barang",
+              "type": "single_choice",
+              "label": "Kategori barang",
+              "question": "Termasuk kategori apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "gawai",
+                  "label": "Gawai",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "elektronik",
+                  "label": "Elektronik",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "kendaraan",
+                  "label": "Kendaraan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "perabot",
+                  "label": "Perabot",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "merek_model",
+              "type": "short_text",
+              "label": "Merek & model",
+              "question": "Apa merek dan modelnya?",
+              "required": false
+            },
+            {
+              "key": "nomor_seri",
+              "type": "short_text",
+              "label": "Nomor seri",
+              "question": "Berapa nomor serinya?",
+              "required": false
+            },
+            {
+              "key": "tanggal_beli",
+              "type": "datetime",
+              "label": "Tanggal beli",
+              "question": "Kapan dibelinya?",
+              "required": true
+            },
+            {
+              "key": "harga_beli",
+              "type": "number",
+              "label": "Harga beli",
+              "question": "Berapa harga belinya?",
+              "required": true,
+              "unit": "Rp",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "masa_garansi",
+              "type": "number",
+              "label": "Masa garansi",
+              "question": "Berapa bulan masa garansinya?",
+              "required": true,
+              "unit": "bulan",
+              "min": 0,
+              "max": 120
+            },
+            {
+              "key": "struk_pembelian",
+              "type": "document",
+              "label": "Struk pembelian",
+              "question": "Kirim foto struk atau kartu garansinya.",
+              "required": true,
+              "read_values": true
+            },
+            {
+              "key": "foto_barang",
+              "type": "photo",
+              "label": "Foto barang",
+              "question": "Kirim 1 sampai 3 foto barangnya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            }
+          ]
+        },
+        {
+          "code": "63",
+          "title": "Kas & Iuran Kelompok",
+          "name": "Kas Kelompok",
+          "description": "Iuran masuk, pengeluaran kas, pinjaman, nominal, dan bukti. Saldo terlihat di dashboard.",
+          "minutes": 1,
+          "fields": [
+            {
+              "key": "tanggal",
+              "type": "datetime",
+              "label": "Tanggal",
+              "question": "Kapan transaksinya?",
+              "required": true
+            },
+            {
+              "key": "nama_anggota",
+              "type": "short_text",
+              "label": "Nama anggota",
+              "question": "Siapa nama anggotanya?",
+              "required": true
+            },
+            {
+              "key": "jenis_transaksi",
+              "type": "single_choice",
+              "label": "Jenis transaksi",
+              "question": "Ini pemasukan atau pengeluaran?",
+              "required": true,
+              "options": [
+                {
+                  "value": "iuran_masuk",
+                  "label": "Iuran masuk",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "pengeluaran_kas",
+                  "label": "Pengeluaran kas",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "pinjaman",
+                  "label": "Pinjaman",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "angsuran",
+                  "label": "Angsuran",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "kategori",
+              "type": "single_choice",
+              "label": "Kategori",
+              "question": "Untuk keperluan apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "makan_minum",
+                  "label": "Makan & minum",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "transportasi",
+                  "label": "Transportasi",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "belanja",
+                  "label": "Belanja",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "nominal",
+              "type": "number",
+              "label": "Nominal",
+              "question": "Berapa nominalnya?",
+              "required": true,
+              "unit": "Rp",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "bukti",
+              "type": "document",
+              "label": "Bukti",
+              "question": "Kirim foto bukti atau kuitansinya, ya.",
+              "required": false,
+              "read_values": true
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada keterangan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "kategori"
         }
       ]
     },
@@ -447,32 +3743,457 @@
           "title": "Logbook Laboratorium & Eksperimen",
           "name": "Logbook Laboratorium & Eksperimen",
           "description": "Foto hasil reaksi, koloni, atau layar instrumen plus voice note sampel, jam, suhu. Jadi tabel kronologis.",
-          "field_count": 10,
-          "minutes": 3
+          "minutes": 3,
+          "fields": [
+            {
+              "key": "waktu_pengamatan",
+              "type": "datetime",
+              "label": "Waktu pengamatan",
+              "question": "Jam berapa pengamatannya?",
+              "required": true
+            },
+            {
+              "key": "kode_sampel",
+              "type": "short_text",
+              "label": "Kode sampel",
+              "question": "Apa kode sampelnya?",
+              "required": true
+            },
+            {
+              "key": "jenis_riset",
+              "type": "single_choice",
+              "label": "Jenis riset",
+              "question": "Untuk riset apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "skripsi",
+                  "label": "Skripsi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "tesis",
+                  "label": "Tesis",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "disertasi",
+                  "label": "Disertasi",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "perlakuan",
+              "type": "short_text",
+              "label": "Perlakuan",
+              "question": "Perlakuan atau kondisi apa yang diuji?",
+              "required": true
+            },
+            {
+              "key": "suhu_ruang",
+              "type": "number",
+              "label": "Suhu ruang",
+              "question": "Berapa suhu ruangnya?",
+              "required": true,
+              "unit": "°C",
+              "role": "measure"
+            },
+            {
+              "key": "hasil_pengukuran",
+              "type": "number",
+              "label": "Hasil pengukuran",
+              "question": "Berapa angka hasil pengukurannya?",
+              "required": true,
+              "role": "measure"
+            },
+            {
+              "key": "foto_hasil",
+              "type": "photo",
+              "label": "Foto hasil",
+              "question": "Kirim foto hasil reaksi, koloni, atau layar instrumennya.",
+              "required": true,
+              "read_values": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan_suara",
+              "type": "voice",
+              "label": "Catatan suara",
+              "question": "Ceritakan pengamatannya lewat pesan suara.",
+              "required": false
+            },
+            {
+              "key": "status_eksperimen",
+              "type": "single_choice",
+              "label": "Status eksperimen",
+              "question": "Bagaimana status eksperimennya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "berjalan",
+                  "label": "Berjalan",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "berhasil",
+                  "label": "Berhasil",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "gagal",
+                  "label": "Gagal",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "diulang",
+                  "label": "Diulang",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan untuk logbook?",
+              "required": false
+            }
+          ],
+          "chip_field": "jenis_riset"
         },
         {
           "code": "71",
           "title": "Sampling & Observasi Lapangan",
           "name": "Sampling & Observasi Lapangan",
           "description": "Share lokasi GPS, foto spesimen, catatan tanah, cuaca, kelembapan. Terkirim otomatis saat sinyal kembali.",
-          "field_count": 10,
-          "minutes": 4
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "titik_sampling",
+              "type": "location",
+              "label": "Titik sampling",
+              "question": "Bagikan lokasi titik sampling, ya.",
+              "required": true
+            },
+            {
+              "key": "waktu_sampling",
+              "type": "datetime",
+              "label": "Waktu sampling",
+              "question": "Kapan sampel diambil?",
+              "required": true
+            },
+            {
+              "key": "kode_sampel",
+              "type": "short_text",
+              "label": "Kode sampel",
+              "question": "Apa kode sampelnya?",
+              "required": true
+            },
+            {
+              "key": "jenis_sampel",
+              "type": "single_choice",
+              "label": "Jenis sampel",
+              "question": "Sampel apa yang diambil?",
+              "required": true,
+              "options": [
+                {
+                  "value": "tanah",
+                  "label": "Tanah",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "air",
+                  "label": "Air",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "tumbuhan",
+                  "label": "Tumbuhan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "hewan",
+                  "label": "Hewan",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "suhu_udara",
+              "type": "number",
+              "label": "Suhu udara",
+              "question": "Berapa suhu udaranya?",
+              "required": true,
+              "unit": "°C",
+              "role": "measure"
+            },
+            {
+              "key": "kelembapan",
+              "type": "number",
+              "label": "Kelembapan",
+              "question": "Berapa kelembapannya?",
+              "required": true,
+              "unit": "%",
+              "role": "measure",
+              "min": 0,
+              "max": 100
+            },
+            {
+              "key": "cuaca",
+              "type": "single_choice",
+              "label": "Cuaca",
+              "question": "Bagaimana cuacanya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "cerah",
+                  "label": "Cerah",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "berawan",
+                  "label": "Berawan",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "hujan",
+                  "label": "Hujan",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "foto_spesimen",
+              "type": "photo",
+              "label": "Foto spesimen",
+              "question": "Kirim 1 sampai 3 foto spesimennya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan_lapangan",
+              "type": "long_text",
+              "label": "Catatan lapangan",
+              "question": "Ada catatan tentang tanah atau lingkungan sekitar?",
+              "required": false
+            }
+          ]
         },
         {
           "code": "72",
           "title": "Catatan Lapangan & Wawancara",
           "name": "Catatan Lapangan & Wawancara",
           "description": "Voice note wawancara dan refleksi, foto arsip. Transkrip otomatis dan kutipan per tema.",
-          "field_count": 8,
-          "minutes": 5
+          "minutes": 5,
+          "fields": [
+            {
+              "key": "tanggal_wawancara",
+              "type": "datetime",
+              "label": "Tanggal wawancara",
+              "question": "Kapan wawancaranya?",
+              "required": true
+            },
+            {
+              "key": "kode_narasumber",
+              "type": "short_text",
+              "label": "Kode narasumber",
+              "question": "Apa kode narasumbernya? (mis. N-03)",
+              "required": true
+            },
+            {
+              "key": "peran_narasumber",
+              "type": "short_text",
+              "label": "Peran narasumber",
+              "question": "Apa peran atau jabatan narasumbernya?",
+              "required": true
+            },
+            {
+              "key": "lokasi",
+              "type": "location",
+              "label": "Lokasi",
+              "question": "Di mana wawancaranya?",
+              "required": true
+            },
+            {
+              "key": "rekaman_wawancara",
+              "type": "voice",
+              "label": "Rekaman wawancara",
+              "question": "Kirim rekaman wawancaranya lewat pesan suara.",
+              "required": true
+            },
+            {
+              "key": "tema",
+              "type": "multi_choice",
+              "label": "Tema",
+              "question": "Tema apa saja yang dibahas?",
+              "required": true,
+              "options": [
+                {
+                  "value": "ekonomi",
+                  "label": "Ekonomi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sosial",
+                  "label": "Sosial",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "lingkungan",
+                  "label": "Lingkungan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "kebijakan",
+                  "label": "Kebijakan",
+                  "color": "#D4382C"
+                },
+                {
+                  "value": "lainnya",
+                  "label": "Lainnya",
+                  "color": "#2A8FD0"
+                }
+              ]
+            },
+            {
+              "key": "refleksi_peneliti",
+              "type": "long_text",
+              "label": "Refleksi peneliti",
+              "question": "Apa refleksi Anda setelah wawancara?",
+              "required": false
+            },
+            {
+              "key": "foto_arsip",
+              "type": "photo",
+              "label": "Foto arsip",
+              "question": "Ada foto arsip atau dokumen yang perlu disimpan?",
+              "required": true,
+              "min": 1,
+              "max": 3
+            }
+          ]
         },
         {
           "code": "73",
           "title": "Survei Cepat & Observasi Perilaku",
           "name": "Survei Cepat & Observasi Perilaku",
           "description": "Pesan singkat: \"Responden 15, Pria, 24 th, setuju B\". Tabulasi dan grafik real-time.",
-          "field_count": 6,
-          "minutes": 1
+          "minutes": 1,
+          "fields": [
+            {
+              "key": "nomor_responden",
+              "type": "number",
+              "label": "Nomor responden",
+              "question": "Responden nomor berapa?",
+              "required": true,
+              "min": 1
+            },
+            {
+              "key": "jenis_kelamin",
+              "type": "single_choice",
+              "label": "Jenis kelamin",
+              "question": "Jenis kelamin responden?",
+              "required": true,
+              "options": [
+                {
+                  "value": "pria",
+                  "label": "Pria",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "wanita",
+                  "label": "Wanita",
+                  "color": "#E0A100"
+                }
+              ]
+            },
+            {
+              "key": "usia",
+              "type": "number",
+              "label": "Usia",
+              "question": "Berapa usia responden?",
+              "required": true,
+              "unit": "tahun",
+              "role": "measure",
+              "min": 10,
+              "max": 100
+            },
+            {
+              "key": "jawaban",
+              "type": "single_choice",
+              "label": "Jawaban",
+              "question": "Apa jawaban responden?",
+              "required": true,
+              "options": [
+                {
+                  "value": "a",
+                  "label": "A",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "b",
+                  "label": "B",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "c",
+                  "label": "C",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "d",
+                  "label": "D",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "tingkat_setuju",
+              "type": "single_choice",
+              "label": "Tingkat setuju",
+              "question": "Seberapa setuju responden?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sangat_setuju",
+                  "label": "Sangat setuju",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "setuju",
+                  "label": "Setuju",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "netral",
+                  "label": "Netral",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "tidak_setuju",
+                  "label": "Tidak setuju",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ]
         }
       ]
     }

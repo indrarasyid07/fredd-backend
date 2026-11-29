@@ -18,10 +18,12 @@ from app.core.time import now_utc
 from app.modules.ai import extraction
 from app.modules.audit import service as audit
 from app.modules.forms import errors, repository
+from app.modules.forms.constants import CHOICE_TYPES
 from app.modules.forms.models import Form, FormTemplate, FormTemplateSector, FormVersion
 from app.modules.forms.schemas import (
     CreateFormRequest,
     DraftFormDefinition,
+    FieldDefinition,
     FieldRefOut,
     FormCheckOut,
     FormDefinition,
@@ -439,6 +441,8 @@ async def list_template_catalogue(db: AsyncSession) -> list[FormTemplateSectorOu
                     description=t.description,
                     field_count=t.field_count,
                     minutes=t.minutes,
+                    fields=[FieldDefinition.model_validate(f) for f in t.fields],
+                    chip_field=t.chip_field,
                 )
                 for t in by_sector.get(s.id, [])
             ],
@@ -472,7 +476,17 @@ async def seed_template_catalogue(db: AsyncSession, sectors: list[dict[str, Any]
             template.title = t["title"]
             template.name = t["name"]
             template.description = t["description"]
-            template.field_count = t["field_count"]
+            definition = FormDefinition.model_validate({"fields": t["fields"]})
+            chip_field = t.get("chip_field")
+            if chip_field is not None:
+                field = definition.field(chip_field)
+                if field is None or field.type not in CHOICE_TYPES or field.role == "condition":
+                    raise ValueError(
+                        f"template {t['code']}: chip_field {chip_field!r} is not a choice field"
+                    )
+            template.fields = definition.to_json()["fields"]
+            template.chip_field = chip_field
+            template.field_count = len(definition.fields)
             template.minutes = t["minutes"]
             position += 1
             count += 1

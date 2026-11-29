@@ -83,7 +83,7 @@ class FormTemplateSector(UUIDPrimaryKey, Timestamps, Base):
 
 
 class FormTemplate(UUIDPrimaryKey, Timestamps, Base):
-    """A starting point in the wizard. The wizard derives starter fields from `description`."""
+    """A starting point in the wizard: its starter fields, as FormDefinition fields."""
 
     __tablename__ = "form_templates"
 
@@ -96,5 +96,10 @@ class FormTemplate(UUIDPrimaryKey, Timestamps, Base):
     # Suggested name of a form created from it.
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text)
+    # Always len(fields); kept as a column so the catalogue reads it without the fields.
     field_count: Mapped[int] = mapped_column(Integer)
     minutes: Mapped[int] = mapped_column(Integer)
+    # FieldDefinition dicts, validated as a FormDefinition when seeded.
+    fields: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    # Key of the choice field whose options are the sector chips picked in the wizard.
+    chip_field: Mapped[str | None] = mapped_column(String(50))
