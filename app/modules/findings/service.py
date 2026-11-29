@@ -69,6 +69,30 @@ async def open_out_of_spec(
         )
 
 
+async def open_missed(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    *,
+    form_id: uuid.UUID,
+    extension_worker_id: uuid.UUID | None,
+    subject_id: uuid.UUID | None,
+    title: str,
+    detail: str,
+) -> None:
+    """A check that did not happen in time (checks.py). Joins the caller's transaction."""
+    await _new(
+        db,
+        workspace_id,
+        source="missed_check",
+        form_id=form_id,
+        extension_worker_id=extension_worker_id,
+        subject_id=subject_id,
+        title=title[:200],
+        detail=detail,
+        severity="major",
+    )
+
+
 async def open_count_for_report(
     db: AsyncSession, workspace_id: uuid.UUID, report_id: uuid.UUID
 ) -> int:

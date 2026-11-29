@@ -437,6 +437,11 @@ class FormSettings(_Strict):
     # "voice" (Voice Lab, roadmap 12): one voice note fills several fields at once; "chat": the
     # bot asks one field at a time.
     input_mode: Literal["chat", "voice"] = "chat"
+    # Checks on a schedule (fitur umum Fase 4): every `check_every_hours` each active worker of
+    # the structure (scope "worker") or each active subject of its subject kind ("subject") needs
+    # a report; a missed one opens a finding. None = no schedule.
+    check_every_hours: int | None = Field(default=None, ge=1, le=720)
+    check_scope: Literal["worker", "subject"] = "worker"
     blur_retry: bool = True  # unused, see agent_style
 
 

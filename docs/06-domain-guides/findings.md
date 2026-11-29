@@ -25,3 +25,12 @@ Laporan tidak bisa diverifikasi selama temuannya terbuka (`409 findings_open` di
 | PATCH | `/findings/{id}` | Ubah judul, uraian, tingkat, kategori, penanggung jawab, tenggat, tindakan, status, penyelesaian; audit `finding.updated` |
 
 Detail laporan membawa `findings[]` (`id`, `code`, `title`, `severity`, `status`).
+
+## Jadwal pemeriksaan (Fase 4)
+
+Struktur data dengan `settings.check_every_hours` (1–720) dan `settings.check_scope` (B-XXX):
+
+- `worker` (bawaan): setiap penyuluh aktif yang ditugaskan (`form_assignments.status = active`) harus melapor struktur ini paling lambat setiap N jam.
+- `subject`: setiap subjek aktif dengan jenis isian subjek struktur itu (`subject_kind` versi terbit) harus dilaporkan paling lambat setiap N jam (oleh siapa pun).
+
+Cron `findings.open_missed_checks` (tiap 15 menit, `checks.py`) membuka satu temuan `missed_check` (tingkat `major`, `form_id` dan `extension_worker_id` atau `subject_id`) ketika jeda sejak laporan terakhir (atau sejak ditugaskan/ditambahkan) melewati interval. Tidak dibuka lagi sampai laporan baru memulai hitungan ulang. Laporan yang ditolak tidak dihitung. Belum ada pengingat bot otomatis untuk jadwal ini; temuan dan antreannya yang menjadi pengingat.

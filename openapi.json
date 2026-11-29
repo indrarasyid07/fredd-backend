@@ -18481,6 +18481,28 @@
             "title": "Input Mode",
             "default": "chat"
           },
+          "check_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Every Hours"
+          },
+          "check_scope": {
+            "type": "string",
+            "enum": [
+              "worker",
+              "subject"
+            ],
+            "title": "Check Scope",
+            "default": "worker"
+          },
           "blur_retry": {
             "type": "boolean",
             "title": "Blur Retry",
