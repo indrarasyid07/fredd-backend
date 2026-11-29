@@ -25,6 +25,7 @@ from app.core.time import now_utc
 from app.modules.ai import extraction
 from app.modules.ai.extraction import CONFIDENT
 from app.modules.audit import service as audit
+from app.modules.forms import calc
 from app.modules.forms import service as forms
 from app.modules.forms.constants import CONDITION_VALUES
 from app.modules.forms.schemas import FieldDefinition, FormDefinition
@@ -33,6 +34,7 @@ from app.modules.reports import exports, repository
 from app.modules.reports.errors import (
     ExportTooLarge,
     FieldNotCorrectable,
+    HumanFieldsMissing,
     InvalidCorrection,
     ReportAlreadyRejected,
     ReportAlreadyVerified,
@@ -181,7 +183,9 @@ def _answered(value: Any) -> bool:
 
 def is_complete(definition: FormDefinition, answers: dict[str, Any]) -> bool:
     """Every required field has an answer (skipped optional fields do not count against it)."""
-    return all(_answered(answers.get(f.key)) for f in definition.fields if f.required)
+    return all(
+        _answered(answers.get(f.key)) for f in definition.fields if f.required and not f.formula
+    )
 
 
 def _role(definition: FormDefinition, role: str, answers: dict[str, Any]) -> Any:
@@ -336,7 +340,7 @@ async def get_report_detail(
         condition=report.condition,  # type: ignore[arg-type]  # checked by the table
         area_ha=float(report.area_ha) if report.area_ha is not None else None,
         complete=report.complete,
-        fields=[_field(f, report.answers.get(f.key)) for f in definition.fields],
+        fields=_fields(definition, report.answers),
         photos=await _photos(db, report.id),
         review=await _review(db, report, definition),
         voice=await _voice(report.voice, definition),
@@ -439,10 +443,37 @@ async def _photos(db: AsyncSession, report_id: uuid.UUID) -> list[ReportPhotoOut
     return out
 
 
-def _field(f: FieldDefinition, value: Any) -> ReportFieldOut:
-    return ReportFieldOut(
-        key=f.key, label=f.label, type=f.type, value=value, display=display(f, value), unit=f.unit
-    )
+def _fields(definition: FormDefinition, answers: dict[str, Any]) -> list[ReportFieldOut]:
+    flagged = calc.out_of_spec(definition, answers)
+    return [
+        ReportFieldOut(
+            key=f.key,
+            label=f.label,
+            type=f.type,
+            value=answers.get(f.key),
+            display=display(f, answers.get(f.key)),
+            unit=f.unit,
+            out_of_spec=f.key in flagged,
+            spec=_spec_text(f, answers),
+            computed=bool(f.formula),
+            human_only=f.human_only,
+        )
+        for f in definition.fields
+    ]
+
+
+def _spec_text(f: FieldDefinition, answers: dict[str, Any]) -> str | None:
+    if f.type != "number":
+        return None
+    low, high = calc.spec_range(f, answers)
+    u = f" {f.unit}" if f.unit else ""
+    if low is not None and high is not None:
+        return f"{_number(low)}–{_number(high)}{u}"
+    if low is not None:
+        return f"minimal {_number(low)}{u}"
+    if high is not None:
+        return f"maksimal {_number(high)}{u}"
+    return None
 
 
 def display(f: FieldDefinition, value: Any) -> str:
@@ -505,11 +536,16 @@ def _place(value: Any) -> str:
 
 
 def _reason(definition: FormDefinition, reason: str) -> str:
-    """Why a report waits for review: "review_above:<field>" or "rule:<index>"."""
+    """Why a report waits for review: "review_above:<field>", "out_of_spec:<field>",
+    "human_only:<field>" or "rule:<index>"."""
     kind, _, ref = reason.partition(":")
     if kind == "review_above" and (f := definition.field(ref)) and f.review_above is not None:
         limit = _number(f.review_above)
         return f"{f.label} di atas {limit} {f.unit}" if f.unit else f"{f.label} di atas {limit}"
+    if kind == "out_of_spec" and (f := definition.field(ref)):
+        return f"{f.label} di luar batas spesifikasi"
+    if kind == "human_only" and (f := definition.field(ref)):
+        return f"{f.label} menunggu diisi petugas"
     if kind == "rule" and ref.isdigit() and int(ref) < len(definition.rules):
         rule = definition.rules[int(ref)]
         f = definition.field(rule.if_.field)
@@ -541,7 +577,7 @@ async def correct_value(
     )
     definition = version.definition
     f = definition.field(request.field_key)
-    if f is None or f.type not in _CORRECTABLE:
+    if f is None or f.type not in _CORRECTABLE or f.formula:
         raise FieldNotCorrectable(field="field_key")
     read = extraction.read_value(f, request.value)
     if read is None or read.value is None:
@@ -551,7 +587,8 @@ async def correct_value(
         raise InvalidCorrection(f"Satuannya harus {f.unit}.", field="value")
 
     old = report.answers.get(f.key)
-    answers = {**report.answers, f.key: read.value}  # a new dict, so the JSONB change is saved
+    # A new dict, so the JSONB change is saved; computed fields follow the corrected value.
+    answers = calc.apply_formulas(definition, {**report.answers, f.key: read.value})
     report.answers = answers
     report.condition = _condition(definition, answers)
     report.area_ha = _area(definition, answers)
@@ -594,6 +631,11 @@ async def verify_report(
     if report is None:
         raise ReportNotFound()
     _ensure_open(report)
+    version = await forms.get_version_definition(
+        db, workspace_id, report.form_version_id, published_only=False
+    )
+    if calc.missing_human(version.definition, report.answers):
+        raise HumanFieldsMissing()
     report.verified_at = now_utc()
     report.verified_by_user_id = user_id
     report.review_status = "approved"

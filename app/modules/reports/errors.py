@@ -28,6 +28,12 @@ class InvalidCorrection(AppError):
     message = "Nilai koreksi tidak terbaca."
 
 
+class HumanFieldsMissing(AppError):
+    status_code = 409
+    code = "human_fields_missing"
+    message = "Isi dulu isian yang harus diisi petugas sebelum memverifikasi."
+
+
 class ExportTooLarge(AppError):
     status_code = 422
     code = "export_too_large"

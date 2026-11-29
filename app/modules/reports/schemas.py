@@ -53,6 +53,14 @@ class ReportFieldOut(BaseModel):
     # How it reads in Indonesian ("1,5 ha", "Padi", "Dilewati").
     display: str
     unit: str | None = None
+    out_of_spec: bool = False
+    """A number outside its specification limits (kept, sent to review)."""
+    spec: str | None = None
+    """The limits that applied, as they read ("6,5–8,5", "minimal 2"); null without limits."""
+    computed: bool = False
+    """Worked out from other answers (`formula`); not corrected directly."""
+    human_only: bool = False
+    """Filled by a person on the dashboard; the report cannot be verified while it is empty."""
 
 
 class ReportPhotoOut(BaseModel):

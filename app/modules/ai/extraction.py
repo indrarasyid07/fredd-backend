@@ -117,7 +117,7 @@ def extract(
     """Every field value said in `text`. Each field's `voice_cues` and `unit_aliases` (roadmap
     12.2) are used; `cues` adds more spoken names per field key."""
     said = re.sub(r"\s+", " ", text).strip()
-    fields = [f for f in definition.fields if f.type in SPOKEN_TYPES]
+    fields = [f for f in definition.fields if f.type in SPOKEN_TYPES and f.asked]
     found = _locate(said, fields, cues or {})
     out = Extraction()
     for i, (_start, end, f) in enumerate(found):
@@ -127,7 +127,9 @@ def extract(
         if value is not None:
             out.values.append(value)
     heard = {v.field_key for v in out.values}
-    out.missing = [f.key for f in definition.fields if f.required and f.key not in heard]
+    out.missing = [
+        f.key for f in definition.fields if f.required and f.asked and f.key not in heard
+    ]
     return out
 
 

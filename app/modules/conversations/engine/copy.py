@@ -166,6 +166,27 @@ def did_you_mean(label: str) -> str:
     return f"Maksud Anda *{label}*?"
 
 
+HUMAN_ONLY_PENDING = "diisi petugas"
+OUT_OF_SPEC_MARK = "(di luar batas)"
+
+
+def out_of_spec(
+    label: str, shown: str, low: float | None, high: float | None, unit: str | None
+) -> str:
+    """The answer is kept but flagged for review: say so once, with the limits."""
+    u = f" {unit}" if unit else ""
+    if low is not None and high is not None:
+        limits = f"{number(Decimal(str(low)))}–{number(Decimal(str(high)))}{u}"
+    elif low is not None:
+        limits = f"minimal {number(Decimal(str(low)))}{u}"
+    else:
+        limits = f"maksimal {number(Decimal(str(high)))}{u}"
+    return (
+        f"Catatan: {label} *{shown}* di luar batas {limits}. "
+        "Jawaban tetap dicatat dan akan ditinjau petugas."
+    )
+
+
 def summary(lines: list[tuple[str, str]]) -> str:
     body = "\n".join(f"• {label}: *{value}*" for label, value in lines)
     return f"Ringkasan laporan:\n{body}\n\nKirim sekarang?"
