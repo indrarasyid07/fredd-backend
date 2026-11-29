@@ -10,10 +10,10 @@ Worker juga memeriksa tiap 5 menit (`conversations.check_bot_health`) dan menuli
 
 | Masalah di `problems` | Arti |
 |---|---|
-| `telegram webhook URL is not set` | Webhook terhapus (mis. bot dipakai polling di tempat lain) |
+| `telegram webhook URL is not set` | Webhook terhapus (mis. bot dipakai polling di tempat lain). Tidak muncul selama `scripts.telegram_poll` berjalan di server ini: skrip menulis `telegram:polling` (TTL 120 dtk) tiap putaran `getUpdates` |
 | `telegram holds N pending updates` | Telegram tidak bisa menyerahkan pesan ke kita |
 | `telegram webhook error: …` | Telegram mendapat galat dari webhook dalam 15 menit terakhir |
-| `outgoing message pending for Ns` | Balasan tertahan: worker macet atau batas kirim (7.3) penuh |
+| `outgoing message pending for Ns` | Balasan tertahan: worker macet atau batas kirim (7.3) penuh. Balasan yang job-nya hilang dikirim cron penyapu setelah 2 menit; yang > 1 jam ditandai `failed` (`not sent: left pending too long`) |
 | `N sends failed in the last hour` | Banyak kiriman gagal setelah dicoba ulang (7.2) |
 | `worker heartbeat missing or stale` | Worker atau scheduler berhenti |
 

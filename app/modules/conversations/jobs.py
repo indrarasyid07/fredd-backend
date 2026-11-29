@@ -104,6 +104,15 @@ async def retry_failed_messages_job() -> None:
         await deliver_message_job.kiq(str(message_id))
 
 
+@broker.task(task_name="conversations.sweep_pending_messages", schedule=[{"cron": "* * * * *"}])
+async def sweep_pending_messages_job() -> None:
+    """Every minute: replies whose job was lost before sending are sent, or failed when stale."""
+    async with db_session.open_session() as db:
+        to_send = await service.sweep_pending(db)
+    for message_id in to_send:
+        await deliver_message_job.kiq(str(message_id))
+
+
 @broker.task(task_name="conversations.check_bot_health", schedule=[{"cron": "*/5 * * * *"}])
 async def check_bot_health_job() -> None:
     """Every 5 minutes: webhook, outgoing queue and worker heartbeat (roadmap 7.4)."""
