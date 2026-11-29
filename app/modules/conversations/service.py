@@ -59,6 +59,9 @@ class Received:
 # and shows in "Susul yang gagal".
 RETRY_BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=15))
 RETRY_BATCH = 100
+# A pending row this old was lost by its job; one older than PENDING_STALE is not sent at all.
+PENDING_GRACE = timedelta(minutes=2)
+PENDING_STALE = timedelta(hours=1)
 
 # How long an album must be quiet before its photos are processed together (3.5b).
 ALBUM_QUIET_SECONDS = 1.5
@@ -323,6 +326,10 @@ async def deliver(db: AsyncSession, client: BotApi, message_id: uuid.UUID) -> No
     )
     message.attempts += 1
     message.retry_at = None
+    # In flight: should the process die during the call, the row is not `pending` (which the
+    # sweep sends) but `uncertain`, never sent again because it may have arrived (3.9a).
+    message.delivery_status = "uncertain"
+    await db.commit()
     try:
         external_id = await client.send(message.chat_id, _outbound(message))
     except TelegramError as exc:
@@ -367,6 +374,25 @@ async def retry_due(db: AsyncSession) -> list[uuid.UUID]:
         message.delivery_status, message.retry_at = "pending", None
     await db.commit()
     return [m.id for m in messages]
+
+
+async def sweep_pending(db: AsyncSession) -> list[uuid.UUID]:
+    """Cron: outbound rows left `pending` (never tried: the job that wrote them died or was
+    lost) are sent after PENDING_GRACE; past PENDING_STALE they are too late to make sense in
+    the chat and are marked failed instead. Returns the rows to deliver."""
+    now = now_utc()
+    rows = await repository.list_stuck_pending(db, now - PENDING_GRACE, RETRY_BATCH)
+    due: list[uuid.UUID] = []
+    for message in rows:
+        if message.created_at < now - PENDING_STALE:
+            message.delivery_status = "failed"
+            message.error = "not sent: left pending too long"
+        else:
+            due.append(message.id)
+    if rows:
+        logger.warning("outgoing sweep: %d to send, %d too old", len(due), len(rows) - len(due))
+    await db.commit()
+    return due
 
 
 async def _silenced(db: AsyncSession, message: Message) -> bool:

@@ -21,7 +21,7 @@ from app.core.redis import redis
 from app.db import models as _models  # noqa: F401  every table, as in the worker
 from app.db.session import open_session
 from app.modules.channels import telegram
-from app.modules.conversations import jobs, service
+from app.modules.conversations import health, jobs, service
 
 logger = logging.getLogger("app.telegram_poll")
 OFFSET_KEY = "telegram:poll-offset"
@@ -63,6 +63,8 @@ async def main() -> int:
     )
     try:
         while True:
+            # Tells the bot health check that no webhook is expected (health.POLLING_KEY).
+            await redis.set(health.POLLING_KEY, "1", ex=health.POLLING_TTL_SECONDS)
             offset = await redis.get(OFFSET_KEY)
             try:
                 updates = await client.get_updates(int(offset) if offset else None, WAIT_SECONDS)

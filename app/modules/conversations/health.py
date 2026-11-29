@@ -24,12 +24,23 @@ logger = logging.getLogger(__name__)
 
 SNAPSHOT_KEY = "bot-health"
 HEARTBEAT_KEY = "worker:heartbeat"  # written by app.worker every minute
+# Written by scripts.telegram_poll on every getUpdates round (development servers without a
+# webhook); while it is fresh, an unset webhook URL is expected, not a problem.
+POLLING_KEY = "telegram:polling"
+POLLING_TTL_SECONDS = 120
 # Alert when…
 MAX_PENDING_UPDATES = 100  # Telegram holds this many updates it could not hand us
 RECENT_ERROR = dt.timedelta(minutes=15)  # Telegram saw a webhook error this recently
 MAX_OLDEST_PENDING = dt.timedelta(minutes=5)  # an outgoing message waits this long
 MAX_FAILED_PER_HOUR = 50  # outgoing sends gave up in the last hour
 MAX_HEARTBEAT_AGE = dt.timedelta(minutes=3)  # the worker or scheduler stopped
+
+
+async def _polling() -> bool:
+    try:
+        return bool(await redis.exists(POLLING_KEY))
+    except RedisError:
+        return False
 
 
 async def _webhook() -> dict[str, Any] | None:
@@ -45,6 +56,7 @@ async def _webhook() -> dict[str, Any] | None:
         "last_error_date": info.get("last_error_date"),
         # Telegram's own words, e.g. "Wrong response from the webhook: 502 Bad Gateway".
         "last_error_message": info.get("last_error_message"),
+        "polling": not info.get("url") and await _polling(),
     }
 
 
@@ -66,7 +78,7 @@ def problems(snapshot: dict[str, Any], now: dt.datetime) -> list[str]:
         if "error" in webhook:
             found.append(f"getWebhookInfo failed: {webhook['error']}")
         else:
-            if not webhook["url_set"]:
+            if not webhook["url_set"] and not webhook.get("polling"):
                 found.append("telegram webhook URL is not set")
             if webhook["pending_update_count"] > MAX_PENDING_UPDATES:
                 found.append(f"telegram holds {webhook['pending_update_count']} pending updates")

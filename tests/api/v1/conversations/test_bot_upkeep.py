@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.redis import redis
 from app.core.time import now_utc
-from app.modules.conversations import health, retention
+from app.modules.conversations import health, jobs, retention
 from app.modules.conversations.models import Message
 from app.modules.reports.models import Report, ReportPhoto
 from app.modules.workspaces.models import Workspace
@@ -136,3 +136,58 @@ async def test_health_check_stores_a_snapshot(db: AsyncSession) -> None:
     assert raw is not None
     stored = json.loads(raw)
     assert stored["outgoing"]["pending"] == 0
+
+
+def test_polling_needs_no_webhook() -> None:
+    """A development server polls getUpdates: an unset webhook URL is expected then."""
+    now = now_utc()
+    polling = _snapshot(webhook={"url_set": False, "pending_update_count": 0,
+                                 "last_error_date": None, "last_error_message": None,
+                                 "polling": True})  # fmt: skip
+    assert health.problems(polling, now) == []
+    lost = _snapshot(webhook={"url_set": False, "pending_update_count": 0,
+                              "last_error_date": None, "last_error_message": None,
+                              "polling": False})  # fmt: skip
+    assert health.problems(lost, now) == ["telegram webhook URL is not set"]
+
+
+async def test_lost_replies_are_swept(
+    chat: Worker, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    """A reply whose job died stays `pending`: the sweep sends it after the grace period, and
+    one too old to make sense is marked failed instead of sent."""
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    sent = await db.scalar(
+        select(Message).where(Message.direction == "out").order_by(Message.created_at.desc())
+    )
+    assert sent is not None and sent.delivery_status == "sent"
+    lost = Message(
+        workspace_id=sent.workspace_id, conversation_id=sent.conversation_id,
+        channel_id=sent.channel_id, chat_id=sent.chat_id, direction="out", kind="text",
+        body="Balasan yang tertinggal", payload={}, delivery_status="pending",
+        created_at=now_utc() - timedelta(minutes=5),
+    )  # fmt: skip
+    stale = Message(
+        workspace_id=sent.workspace_id, conversation_id=sent.conversation_id,
+        channel_id=sent.channel_id, chat_id=sent.chat_id, direction="out", kind="text",
+        body="Balasan basi", payload={}, delivery_status="pending",
+        created_at=now_utc() - timedelta(hours=3),
+    )  # fmt: skip
+    fresh = Message(
+        workspace_id=sent.workspace_id, conversation_id=sent.conversation_id,
+        channel_id=sent.channel_id, chat_id=sent.chat_id, direction="out", kind="text",
+        body="Baru ditulis", payload={}, delivery_status="pending",
+    )  # fmt: skip
+    db.add_all([lost, stale, fresh])
+    await db.flush()
+
+    before = len(bot.sent)
+    await jobs.sweep_pending_messages_job()
+    for m in (lost, stale, fresh):
+        await db.refresh(m)
+    assert [o.text for _, o in bot.sent[before:]] == ["Balasan yang tertinggal"]
+    assert (lost.delivery_status, lost.attempts) == ("sent", 1)
+    assert (stale.delivery_status, stale.attempts) == ("failed", 0)
+    assert stale.error == "not sent: left pending too long"
+    assert fresh.delivery_status == "pending"  # its own job may still be on the way

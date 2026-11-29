@@ -282,6 +282,23 @@ async def list_stale_takeovers(db: AsyncSession, before: datetime) -> list[Conve
     return list(rows)
 
 
+async def list_stuck_pending(db: AsyncSession, before: datetime, limit: int) -> list[Message]:
+    """Outbound rows still `pending` since before `before` (every workspace: a cron job). Rows
+    a delivery is holding are skipped."""
+    rows = await db.scalars(
+        select(Message)
+        .where(
+            Message.direction == "out",
+            Message.delivery_status == "pending",
+            Message.created_at < before,
+        )
+        .order_by(Message.created_at)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+    return list(rows)
+
+
 async def list_due_retries(db: AsyncSession, now: datetime, limit: int) -> list[Message]:
     """Failed sends whose retry time has come (every workspace: a cron job)."""
     rows = await db.scalars(

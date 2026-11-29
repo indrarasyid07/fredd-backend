@@ -206,6 +206,8 @@ Admin mengatur aturan JIKA/MAKA di Pengaturan agent › Aturan ambil alih (`GET/
 
 Setiap balasan dicatat dulu sebagai baris `messages` keluar `pending` (dalam transaksi yang sama dengan pemrosesan pesan masuk), baru dikirim ke kanal. Hasil kirim: `sent` + `external_id`; timeout → `uncertain` dan **tidak** dikirim ulang otomatis (pesan mungkin sudah sampai); galat lain → `failed`; `403` (bot diblokir) → penyuluh `unreachable`. `deliver` mengunci baris (`FOR UPDATE SKIP LOCKED`) dan hanya mengirim baris yang masih `pending`, sehingga dua worker tidak mengirim pesan yang sama. Pesan yang dibuat di luar pemrosesan chat (mis. persetujuan admin, 4.6) memakai job `conversations.deliver` dengan aturan yang sama. Kirim ulang manual untuk `failed`/`uncertain` ada di Langkah 7.2.
 
+**Tidak ada balasan yang tertinggal (B-XXX).** Sebelum memanggil kanal, `deliver` menyimpan baris sebagai `uncertain` (attempts + 1) lalu commit; hasil kirim menimpanya menjadi `sent`/`failed`. Bila proses mati di tengah panggilan, baris tetap `uncertain` dan tidak dikirim ulang. Jadi `pending` selalu berarti "belum pernah dicoba". Cron `conversations.sweep_pending_messages` tiap menit mengambil baris `pending` berumur > 2 menit (job-nya hilang atau mati sebelum mengirim) dan mengirimnya lewat `conversations.deliver`; baris > 1 jam ditandai `failed` dengan `error = "not sent: left pending too long"` karena sudah tidak nyambung dengan percakapan.
+
 ## Antrean kirim yang adil (rancangan Langkah 3.0, dibangun di 7.3)
 
 Satu bot dipakai semua organisasi, jadi batas kirim kanal (Telegram ±30 pesan/detik per bot dan 1 pesan/detik per chat; WhatsApp sesuai tier nomor) dibagi bersama. Rancangan:
