@@ -118,6 +118,10 @@ Peta, jumlah, ekspor, dan SSE untuk dashboard ada di bagian Laporan dan Aktivita
 | GET | `/reports/exports/{id}` | pembuat / admin. **Ada (5.4)**: `status` (`queued`/`running`/`done`/`failed`/`expired`), `format`, `row_count`, `filename`, `error`, `created_at`, `finished_at`, `expires_at`. Orang lain → `404 export_not_found` |
 | GET | `/reports/exports/{id}/download` | pembuat / admin. **Ada (5.4)**: berkas langsung (`Content-Disposition: attachment`), tiap unduhan diaudit `report.export_downloaded`. Belum selesai → `409 export_not_ready`; lewat 7 hari → `410 export_expired` (cron `reports.expire_exports` menghapus berkas tiap malam) |
 
+## Subjek
+
+Batch, pasien, lahan, kolam, aset (fitur umum Fase 2). **Ada**: `GET/POST /subjects`, `GET /subjects/kinds`, `GET/PATCH /subjects/{id}`; riwayat lewat `GET /reports?subject_id=`. Rincian di [subjects.md](../06-domain-guides/subjects.md).
+
 ## Aktivitas & percakapan
 
 | Method | Path | Peran |

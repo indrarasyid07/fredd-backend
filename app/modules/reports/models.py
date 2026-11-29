@@ -86,6 +86,10 @@ class Report(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
     region_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("reference_data.id", ondelete="SET NULL")
     )
+    # The subject the report is about (fitur umum Fase 2), from the structure's subject field.
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("subjects.id", ondelete="SET NULL"), index=True
+    )
     # No field role points at a commodity yet; stays null until one does.
     commodity_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("reference_data.id", ondelete="SET NULL")

@@ -19,6 +19,7 @@ from app.modules.reports.models import (
     ReportPhoto,
     ReportValue,
 )
+from app.modules.subjects.models import Subject
 from app.modules.workspaces.models import Member, Workspace
 
 __all__ = [
@@ -46,6 +47,7 @@ __all__ = [
     "ReportExport",
     "ReportPhoto",
     "ReportValue",
+    "Subject",
     "Session",
     "User",
     "Workspace",

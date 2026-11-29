@@ -60,6 +60,8 @@ from app.modules.reports.schemas import (
     VoiceFieldOut,
     VoiceSummaryOut,
 )
+from app.modules.subjects import service as subjects
+from app.modules.subjects.schemas import SubjectRef
 
 # "Titik lahan": a point rounded to a 50 m grid, per worker and structure (dashboard.md).
 PLOT_GRID_METERS = 50
@@ -98,6 +100,7 @@ async def create_report(
         path = await reference_data.locate(db, lat=point[0], lng=point[1])
         region = path.district or path.regency
         region_id = region.id if region else None
+    subject_id = await _subject_id(db, workspace_id, definition, answers)
 
     report = Report(
         workspace_id=workspace_id,
@@ -111,6 +114,7 @@ async def create_report(
         longitude=point[1] if point else None,
         accuracy_m=point[2] if point else None,
         region_id=region_id,
+        subject_id=subject_id,
         condition=_condition(definition, answers),
         area_ha=_area(definition, answers),
         plot_key=plot_key(point[0], point[1], extension_worker_id, form_id) if point else None,
@@ -179,6 +183,29 @@ def _values(
 
 def _answered(value: Any) -> bool:
     return value not in (None, "", [], {})
+
+
+async def _subject_id(
+    db: AsyncSession, workspace_id: uuid.UUID, definition: FormDefinition, answers: dict[str, Any]
+) -> uuid.UUID | None:
+    """The subject the structure's subject field names (made when new), or None."""
+    f = definition.field_with_role("subject")
+    said = answers.get(f.key) if f is not None else None
+    if f is None or not f.subject_kind or not isinstance(said, str):
+        return None
+    subject = await subjects.resolve(db, workspace_id, f.subject_kind, said)
+    return subject.id if subject else None
+
+
+def _subject(row: repository.ReportRow) -> SubjectRef | None:
+    if row.report.subject_id is None or row.subject_code is None:
+        return None
+    return SubjectRef(
+        id=row.report.subject_id,
+        kind=row.subject_kind or "",
+        code=row.subject_code,
+        name=row.subject_name or row.subject_code,
+    )
 
 
 def is_complete(definition: FormDefinition, answers: dict[str, Any]) -> bool:
@@ -269,6 +296,7 @@ async def list_reports(
     limit: int = 20,
     q: str | None = None,
     review_statuses: list[str] | None = None,
+    subject_id: uuid.UUID | None = None,
 ) -> tuple[list[ReportListItemOut], list[str] | None]:
     """A page of reports (newest first) and the next cursor's values (None on the last page)."""
     rows = await repository.list_reports(
@@ -287,6 +315,7 @@ async def list_reports(
         limit=limit,
         q=q.strip() if q and q.strip() else None,
         review_statuses=review_statuses,
+        subject_id=subject_id,
     )
     page = rows[:limit]
     more = None
@@ -337,6 +366,7 @@ async def get_report_detail(
         received_at=report.received_at,
         location=location,
         region=_region(row),
+        subject=_subject(row),
         condition=report.condition,  # type: ignore[arg-type]  # checked by the table
         area_ha=float(report.area_ha) if report.area_ha is not None else None,
         complete=report.complete,
@@ -388,6 +418,7 @@ def _list_item(row: repository.ReportRow, reason: str | None = None) -> ReportLi
         received_at=report.received_at,
         transcript=(report.voice or {}).get("transcript"),
         verified=report.verified_at is not None,
+        subject=_subject(row),
     )
 
 
@@ -593,6 +624,8 @@ async def correct_value(
     report.condition = _condition(definition, answers)
     report.area_ha = _area(definition, answers)
     report.complete = is_complete(definition, answers)
+    if f.role == "subject":
+        report.subject_id = await _subject_id(db, workspace_id, definition, answers)
     await repository.delete_values(db, report.id)
     db.add_all(_values(report, definition, answers))
     db.add(

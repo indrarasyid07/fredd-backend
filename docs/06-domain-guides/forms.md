@@ -102,6 +102,7 @@ Keduanya: maksimal 50 isian, label kembar diberi akhiran (`Nama 2`), pilihan Seh
 | `area` | `number`, `unit` kosong atau `ha` | `reports.area_ha`, total luas |
 | `status` | `single_choice` atau `multi_choice` (kode masalah `status_not_choice`) | Widget komposisi bawaan di dashboard per struktur (mis. status sampel, jenis penyakit) |
 | `measure` | `number` (kode masalah `measure_not_number`) | Widget angka bawaan (rata-rata, jumlah, terendah, tertinggi; mis. pH, suhu, ekor ternak, Rp) |
+| `subject` | `short_text` + `subject_kind` (maks. satu; kode `subject_not_text`, `subject_kind_required`; `subject_kind` tanpa peran ini → `subject_kind_not_allowed`) | Jawaban menautkan laporan ke subjek (batch, pasien, lahan) dengan jenis `subject_kind`; lihat [subjects.md](subjects.md) |
 
 Peran hanya **petunjuk tata letak**: semua jawaban pilihan dan angka, berperan atau tidak, disalin ke `report_values` saat laporan dibuat, sehingga widget bisa diarahkan ke isian mana pun.
 
