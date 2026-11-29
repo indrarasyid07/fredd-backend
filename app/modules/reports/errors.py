@@ -11,6 +11,11 @@ class ReportAlreadyVerified(Conflict):
     message = "Laporan ini sudah diverifikasi dan tidak bisa diubah lagi."
 
 
+class ReportAlreadyRejected(Conflict):
+    code = "report_already_rejected"
+    message = "Laporan ini sudah ditolak dan tidak bisa diubah lagi."
+
+
 class FieldNotCorrectable(AppError):
     status_code = 422
     code = "field_not_correctable"

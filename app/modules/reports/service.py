@@ -34,11 +34,14 @@ from app.modules.reports.errors import (
     ExportTooLarge,
     FieldNotCorrectable,
     InvalidCorrection,
+    ReportAlreadyRejected,
     ReportAlreadyVerified,
     ReportNotFound,
 )
 from app.modules.reports.models import Report, ReportCorrection, ReportPhoto, ReportValue
 from app.modules.reports.schemas import (
+    ApprovePassingOut,
+    ApprovePassingRequest,
     CorrectValueRequest,
     NamedRef,
     ReportCorrectionOut,
@@ -51,6 +54,7 @@ from app.modules.reports.schemas import (
     ReportReviewOut,
     ReportVerificationOut,
     ReportVoiceOut,
+    ReviewSummaryOut,
     VoiceFieldOut,
     VoiceSummaryOut,
 )
@@ -111,6 +115,7 @@ async def create_report(
         complete=is_complete(definition, answers),
         needs_review=needs_review,
         review_reasons=list(review_reasons),
+        review_status="needs_review" if needs_review else "auto_approved",
         received_at=received,
         voice=voice,
     )
@@ -259,6 +264,7 @@ async def list_reports(
     after: list[str] | None = None,
     limit: int = 20,
     q: str | None = None,
+    review_statuses: list[str] | None = None,
 ) -> tuple[list[ReportListItemOut], list[str] | None]:
     """A page of reports (newest first) and the next cursor's values (None on the last page)."""
     rows = await repository.list_reports(
@@ -276,13 +282,29 @@ async def list_reports(
         after=_parse_after(after),
         limit=limit,
         q=q.strip() if q and q.strip() else None,
+        review_statuses=review_statuses,
     )
     page = rows[:limit]
     more = None
     if len(rows) > limit:
         last = page[-1].report
         more = [last.received_at.isoformat(), str(last.id)]
-    return [_list_item(r) for r in page], more
+    reasons = await _first_reasons(db, workspace_id, [r.report for r in page])
+    return [_list_item(r, reasons.get(r.report.id)) for r in page], more
+
+
+async def _first_reasons(
+    db: AsyncSession, workspace_id: uuid.UUID, reports: list[Report]
+) -> dict[uuid.UUID, str]:
+    """The first review reason of each report, worded with its own structure version."""
+    waiting = [r for r in reports if r.review_reasons]
+    definitions: dict[uuid.UUID, FormDefinition] = {}
+    for version_id in {r.form_version_id for r in waiting}:
+        version = await forms.get_version_definition(
+            db, workspace_id, version_id, published_only=False
+        )
+        definitions[version_id] = version.definition
+    return {r.id: _reason(definitions[r.form_version_id], r.review_reasons[0]) for r in waiting}
 
 
 async def get_report_detail(
@@ -316,10 +338,7 @@ async def get_report_detail(
         complete=report.complete,
         fields=[_field(f, report.answers.get(f.key)) for f in definition.fields],
         photos=await _photos(db, report.id),
-        review=ReportReviewOut(
-            needs_review=report.needs_review,
-            reasons=[_reason(definition, r) for r in report.review_reasons],
-        ),
+        review=await _review(db, report, definition),
         voice=await _voice(report.voice, definition),
         verification=await _verification(db, report),
         corrections=await _corrections(db, report.id, definition),
@@ -346,7 +365,7 @@ def _region(row: repository.ReportRow) -> NamedRef | None:
     return NamedRef(id=region_id, name=row.region_name)
 
 
-def _list_item(row: repository.ReportRow) -> ReportListItemOut:
+def _list_item(row: repository.ReportRow, reason: str | None = None) -> ReportListItemOut:
     report = row.report
     return ReportListItemOut(
         id=report.id,
@@ -359,6 +378,8 @@ def _list_item(row: repository.ReportRow) -> ReportListItemOut:
         area_ha=float(report.area_ha) if report.area_ha is not None else None,
         photo_count=row.photo_count,
         needs_review=report.needs_review,
+        review_status=report.review_status,  # type: ignore[arg-type]  # checked by the table
+        review_reason=reason,
         complete=report.complete,
         received_at=report.received_at,
         transcript=(report.voice or {}).get("transcript"),
@@ -514,8 +535,7 @@ async def correct_value(
     report = await repository.get_report_for_update(db, workspace_id, report_id)
     if report is None:
         raise ReportNotFound()
-    if report.verified_at is not None:
-        raise ReportAlreadyVerified()
+    _ensure_open(report)
     version = await forms.get_version_definition(
         db, workspace_id, report.form_version_id, published_only=False
     )
@@ -562,25 +582,136 @@ async def correct_value(
 
 
 async def verify_report(
-    db: AsyncSession, workspace_id: uuid.UUID, report_id: uuid.UUID, user_id: uuid.UUID
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    report_id: uuid.UUID,
+    user_id: uuid.UUID,
+    action: str = "report.verified",
 ) -> ReportDetailOut:
+    """Voice Lab "Verifikasi" (12.5) and the review queue's "Setujui" (5.3) are the same step:
+    the report is approved and its values are locked."""
     report = await repository.get_report_for_update(db, workspace_id, report_id)
     if report is None:
         raise ReportNotFound()
-    if report.verified_at is not None:
-        raise ReportAlreadyVerified()
+    _ensure_open(report)
     report.verified_at = now_utc()
     report.verified_by_user_id = user_id
+    report.review_status = "approved"
     await audit.record(
         db,
         workspace_id=workspace_id,
         actor_user_id=user_id,
-        action="report.verified",
+        action=action,
         target=str(report.id),
         details={"code": report.code},
     )
     await db.commit()
     return await get_report_detail(db, workspace_id, report_id)
+
+
+async def approve_report(
+    db: AsyncSession, workspace_id: uuid.UUID, report_id: uuid.UUID, user_id: uuid.UUID
+) -> ReportDetailOut:
+    return await verify_report(db, workspace_id, report_id, user_id, action="report.approved")
+
+
+async def reject_report(
+    db: AsyncSession, workspace_id: uuid.UUID, report_id: uuid.UUID, user_id: uuid.UUID, reason: str
+) -> ReportDetailOut:
+    """Not used in the dashboard any more; the reason stays in the report's history."""
+    report = await repository.get_report_for_update(db, workspace_id, report_id)
+    if report is None:
+        raise ReportNotFound()
+    _ensure_open(report)
+    report.review_status = "rejected"
+    report.rejected_at = now_utc()
+    report.rejected_by_user_id = user_id
+    report.rejection_reason = reason.strip()
+    await audit.record(
+        db,
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        action="report.rejected",
+        target=str(report.id),
+        details={"code": report.code, "reason": report.rejection_reason},
+    )
+    await db.commit()
+    return await get_report_detail(db, workspace_id, report_id)
+
+
+async def approve_passing(
+    db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, request: ApprovePassingRequest
+) -> ApprovePassingOut:
+    """ "Setujui yang lolos": every report that passed the automatic checks, in one step."""
+    codes = await repository.approve_passing(
+        db,
+        workspace_id,
+        user_id,
+        now_utc(),
+        form_id=request.form_id,
+        extension_worker_id=request.extension_worker_id,
+        since=request.since,
+        until=request.until,
+    )
+    if codes:
+        await audit.record(
+            db,
+            workspace_id=workspace_id,
+            actor_user_id=user_id,
+            action="report.approved_passing",
+            target=str(request.form_id) if request.form_id else None,
+            details={"count": len(codes), "codes": codes[:100]},
+        )
+    await db.commit()
+    return ApprovePassingOut(approved=len(codes))
+
+
+async def review_summary(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    *,
+    form_id: uuid.UUID | None = None,
+    extension_worker_id: uuid.UUID | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> ReviewSummaryOut:
+    counts = await repository.count_per_review_status(
+        db,
+        workspace_id,
+        form_id=form_id,
+        extension_worker_id=extension_worker_id,
+        since=since,
+        until=until,
+    )
+    return ReviewSummaryOut(
+        total=sum(counts.values()),
+        auto_approved=counts.get("auto_approved", 0),
+        needs_review=counts.get("needs_review", 0),
+        re_requested=counts.get("re_requested", 0),
+        approved=counts.get("approved", 0),
+        rejected=counts.get("rejected", 0),
+    )
+
+
+def _ensure_open(report: Report) -> None:
+    """Approved and rejected are final: no more corrections or review decisions."""
+    if report.review_status == "rejected":
+        raise ReportAlreadyRejected()
+    if report.verified_at is not None or report.review_status == "approved":
+        raise ReportAlreadyVerified()
+
+
+async def _review(db: AsyncSession, report: Report, definition: FormDefinition) -> ReportReviewOut:
+    by = report.rejected_by_user_id
+    names = await repository.user_names(db, {by}) if by else {}
+    return ReportReviewOut(
+        needs_review=report.needs_review,
+        status=report.review_status,  # type: ignore[arg-type]  # checked by the table
+        reasons=[_reason(definition, r) for r in report.review_reasons],
+        rejected_at=report.rejected_at,
+        rejected_by=names.get(by) if by else None,
+        rejection_reason=report.rejection_reason,
+    )
 
 
 async def _verification(db: AsyncSession, report: Report) -> ReportVerificationOut:

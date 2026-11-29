@@ -137,7 +137,11 @@ async def test_detail_reads_every_answer(
     }
     assert data["review"] == {
         "needs_review": True,
+        "status": "needs_review",
         "reasons": ["Aturan: Kondisi tanaman = Terserang", "Luas lahan di atas 50 ha"],
+        "rejected_at": None,
+        "rejected_by": None,
+        "rejection_reason": None,
     }
 
 

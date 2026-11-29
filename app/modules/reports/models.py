@@ -33,6 +33,11 @@ class Report(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
             "condition is null or condition in ('healthy', 'attention', 'infected')",
             name="condition",
         ),
+        CheckConstraint(
+            "review_status in ('auto_approved', 'needs_review', 're_requested', 'approved',"
+            " 'rejected')",
+            name="review_status",
+        ),
         Index("ix_reports_workspace_received", "workspace_id", text("received_at desc")),
         Index(
             "ix_reports_workspace_region_received",
@@ -53,6 +58,12 @@ class Report(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
             text("received_at desc"),
         ),
         Index("ix_reports_worker_received", "extension_worker_id", text("received_at desc")),
+        Index(
+            "ix_reports_workspace_review_received",
+            "workspace_id",
+            "review_status",
+            text("received_at desc"),
+        ),
     )
 
     # LP-YYMM-NNNN, per workspace and month (B-XXX).
@@ -95,6 +106,14 @@ class Report(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
     verified_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Review queue (roadmap 5.3, B-XXX): `auto_approved` / `needs_review` at creation, then a
+    # reviewer approves (also sets `verified_*`) or rejects. Rejected reports leave the dashboard.
+    review_status: Mapped[str] = mapped_column(String(16), server_default="auto_approved")
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejected_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(String(500))
 
 
 class ReportPhoto(UUIDPrimaryKey, Timestamps, Base):
