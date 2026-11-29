@@ -8,6 +8,8 @@ Condition = Literal["healthy", "attention", "infected"]
 # "unknown" = reports without a condition (structure without a `condition` field, or skipped).
 ConditionFilter = Literal["healthy", "attention", "infected", "unknown"]
 Channel = Literal["telegram", "whatsapp"]
+# Review queue (roadmap 5.3): set at creation, then changed by a reviewer.
+ReviewStatus = Literal["auto_approved", "needs_review", "re_requested", "approved", "rejected"]
 
 
 class NamedRef(BaseModel):
@@ -28,6 +30,9 @@ class ReportListItemOut(BaseModel):
     area_ha: float | None
     photo_count: int
     needs_review: bool
+    review_status: ReviewStatus
+    # The first reason the report waits for review, in Indonesian; null when none.
+    review_reason: str | None = None
     complete: bool
     received_at: datetime
     # Voice Lab: what was said, for reports filled from a voice note; null otherwise.
@@ -71,8 +76,42 @@ class ReportLocationOut(BaseModel):
 
 class ReportReviewOut(BaseModel):
     needs_review: bool
+    status: ReviewStatus
     # Why, in Indonesian ("Luas lahan di atas 50 ha").
     reasons: list[str]
+    rejected_at: datetime | None = None
+    # Name of the reviewer who rejected it; null if not rejected or the account is gone.
+    rejected_by: str | None = None
+    rejection_reason: str | None = None
+
+
+class RejectReportRequest(BaseModel):
+    # Shown in the report's history ("Foto bukan lahan yang dilaporkan").
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class ApprovePassingRequest(BaseModel):
+    """Approve every report that passed the automatic checks, in this window."""
+
+    form_id: uuid.UUID | None = None
+    extension_worker_id: uuid.UUID | None = None
+    since: datetime | None = None
+    until: datetime | None = None
+
+
+class ApprovePassingOut(BaseModel):
+    approved: int
+
+
+class ReviewSummaryOut(BaseModel):
+    """Counts per review status for the queue's tabs and KPIs (roadmap 5.3)."""
+
+    total: int
+    auto_approved: int
+    needs_review: int
+    re_requested: int
+    approved: int
+    rejected: int
 
 
 class VoiceFieldOut(BaseModel):

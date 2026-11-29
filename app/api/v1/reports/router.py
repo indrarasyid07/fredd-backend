@@ -14,14 +14,19 @@ from app.api.responses import ApiErrorResponse, ApiResponse, Pagination, ok
 from app.modules.reports import jobs, report_exports, service
 from app.modules.reports.exports import MEDIA_TYPES, ExportFormat
 from app.modules.reports.schemas import (
+    ApprovePassingOut,
+    ApprovePassingRequest,
     ConditionFilter,
     CorrectValueRequest,
     CreateExportRequest,
     ExportSpan,
+    RejectReportRequest,
     ReportCountOut,
     ReportDetailOut,
     ReportExportOut,
     ReportListItemOut,
+    ReviewStatus,
+    ReviewSummaryOut,
     VoiceSummaryOut,
 )
 
@@ -44,6 +49,10 @@ async def list_reports(
         Query(description="Saring kondisi (boleh lebih dari satu); `unknown` = tanpa kondisi."),
     ] = None,
     needs_review: bool | None = None,
+    review_status: Annotated[
+        list[ReviewStatus] | None,
+        Query(description="Saring status tinjauan (boleh lebih dari satu)."),
+    ] = None,
     verified: bool | None = None,
     voice: Annotated[
         bool | None, Query(description="true: hanya laporan dari pesan suara (Voice Lab).")
@@ -72,6 +81,7 @@ async def list_reports(
         after=decode_cursor(cursor, 2),
         limit=limit,
         q=q,
+        review_statuses=list(review_status) if review_status else None,
     )
     next_cursor = encode_cursor(more) if more else None
     return ok(
@@ -216,6 +226,38 @@ async def download_export(export_id: uuid.UUID, member: EditorMember, db: DB) ->
     )
 
 
+@router.get("/review-summary", response_model=ApiResponse[ReviewSummaryOut], responses=_GUARDS)
+async def review_summary(
+    member: ReviewerMember,
+    db: DB,
+    form_id: uuid.UUID | None = None,
+    extension_worker_id: uuid.UUID | None = None,
+    since: Annotated[datetime | None, Query(description="Diterima sejak (inklusif).")] = None,
+    until: Annotated[datetime | None, Query(description="Diterima sebelum (eksklusif).")] = None,
+):
+    """Counts per review status for the queue's tabs (roadmap 5.3)."""
+    summary = await service.review_summary(
+        db,
+        member.workspace_id,
+        form_id=form_id,
+        extension_worker_id=extension_worker_id,
+        since=since,
+        until=until,
+    )
+    return ok(summary)
+
+
+@router.post(
+    "/approve-passing",
+    response_model=ApiResponse[ApprovePassingOut],
+    responses={**_GUARDS, 422: _ERR},
+)
+async def approve_passing(body: ApprovePassingRequest, member: ReviewerMember, db: DB):
+    """ "Setujui yang lolos": approve every report that passed the automatic checks."""
+    result = await service.approve_passing(db, member.workspace_id, member.member.user_id, body)
+    return ok(result, message=f"{result.approved} laporan disetujui.")
+
+
 @router.get("/{report_id}", response_model=ApiResponse[ReportDetailOut], responses=_GUARDS)
 async def get_report(report_id: uuid.UUID, member: ReviewerMember, db: DB):
     return ok(await service.get_report_detail(db, member.workspace_id, report_id))
@@ -245,3 +287,29 @@ async def verify_report(report_id: uuid.UUID, member: ReviewerMember, db: DB):
     """A supervisor confirms the values; corrections are no longer possible (roadmap 12.5)."""
     detail = await service.verify_report(db, member.workspace_id, report_id, member.member.user_id)
     return ok(detail, message="Laporan diverifikasi.")
+
+
+@router.post(
+    "/{report_id}/approve",
+    response_model=ApiResponse[ReportDetailOut],
+    responses={**_GUARDS, 409: _ERR},
+)
+async def approve_report(report_id: uuid.UUID, member: ReviewerMember, db: DB):
+    """Review queue "Setujui laporan" (roadmap 5.3); the values are locked like a verification."""
+    detail = await service.approve_report(db, member.workspace_id, report_id, member.member.user_id)
+    return ok(detail, message="Laporan disetujui.")
+
+
+@router.post(
+    "/{report_id}/reject",
+    response_model=ApiResponse[ReportDetailOut],
+    responses={**_GUARDS, 409: _ERR, 422: _ERR},
+)
+async def reject_report(
+    report_id: uuid.UUID, body: RejectReportRequest, member: ReviewerMember, db: DB
+):
+    """The report no longer counts in the dashboard; the reason stays in its history."""
+    detail = await service.reject_report(
+        db, member.workspace_id, report_id, member.member.user_id, body.reason
+    )
+    return ok(detail, message="Laporan ditolak.")

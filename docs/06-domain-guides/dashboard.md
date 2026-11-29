@@ -9,6 +9,7 @@ Data di balik halaman `/app` ([frontend ui/dashboard.md](https://github.com/indr
 - **Server menghitung, klien menampilkan.** Semua angka, persen, dan insight dihitung di backend dari kueri atas `reports`; frontend hanya memformat dan menskalakan batang.
 - **Satu zona waktu per workspace** (`workspaces.timezone`, bawaan `Asia/Jakarta`). "Hari ini", "kemarin", dan batas 7/30 hari memakai tengah malam zona itu; semua timestamp dikirim ISO 8601 dengan offset.
 - **Terbatas pada workspace sesi.** Tiap kueri memfilter `workspace_id` dari keanggotaan sesi; id dari klien tidak pernah dipercaya tanpa dicek ke workspace itu.
+- **Laporan ditolak tidak dihitung** (5.3): semua kueri dashboard memakai `review_status <> 'rejected'`; nilai isian (`report_values`) dari laporan ditolak juga diabaikan. KPI "perlu ditinjau" per struktur = `needs_review` + `re_requested`.
 - **Peran:** `reviewer` ke atas membaca dashboard. Ekspor butuh `form_editor` ke atas.
 - **Kondisi** = kolom `reports.condition` (`healthy`, `attention`, `infected`, atau null). Kolom ini disalin dari isian struktur data yang ditandai berperan `condition` (lihat [Kondisi laporan](#kondisi-laporan)). Laporan tanpa kondisi dihitung terpisah sebagai `unknown`.
 

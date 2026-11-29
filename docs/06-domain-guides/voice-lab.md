@@ -80,7 +80,7 @@ Berlaku untuk semua laporan (bukan hanya Voice), sehingga antrean tinjauan 5.3 n
 
 - **Koreksi** (`POST /reports/{id}/corrections`, reviewer ke atas): penyelia mengetik nilai yang benar ("26 derajat") dan alasannya. Nilai dibaca dengan `extraction.read_value` (aturan yang sama dengan suara); satuan lain dari satuan isian ditolak ("Satuannya harus °C."). Laporan menyimpan nilai baru; `report_corrections` menyimpan nilai lama, baru, alasan, dan siapa; `audit_logs` mencatat `report.corrected`.
 - **Verifikasi** (`POST /reports/{id}/verify`): mengunci laporan (koreksi berikutnya `409`), audit `report.verified`.
-- Belum: edit transkrip (desain Alur Voice 6–7), tanda tangan PIN, tolak/minta konfirmasi analis (5.3).
+- Belum: edit transkrip (desain Alur Voice 6–7), tanda tangan PIN, minta konfirmasi analis (5.3 irisan 2). Tolak sudah ada (`POST /reports/{id}/reject`, 5.3); laporan suara yang ditolak tidak lagi dihitung "menunggu".
 
 ## Unduh hasil terverifikasi (Langkah 12.6)
 

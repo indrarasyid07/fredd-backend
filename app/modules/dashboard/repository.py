@@ -23,6 +23,11 @@ _REGENCY_NAME = "case when r.level = 'district' then p.value else r.value end"
 
 
 _FORM = "and (cast(:form as uuid) is null or form_id = :form) "
+# Rejected reports (review queue, roadmap 5.3) are not counted anywhere on the dashboard.
+_NOT_REJECTED = (
+    "and not exists (select 1 from reports j where j.id = report_id"
+    " and j.review_status = 'rejected') "
+)
 
 
 async def count_between(
@@ -35,7 +40,8 @@ async def count_between(
     result = await db.execute(
         text(
             "select count(*) from reports "
-            "where workspace_id = :ws and received_at >= :start and received_at < :end " + _FORM
+            "where workspace_id = :ws and review_status <> 'rejected' "
+            "and received_at >= :start and received_at < :end " + _FORM
         ),
         {"ws": workspace_id, "start": start, "end": end, "form": form_id},
     )
@@ -53,9 +59,8 @@ async def count_per_day(
     rows = await db.execute(
         text(
             "select (received_at at time zone :tz)::date as day, count(*) from reports "
-            "where workspace_id = :ws and received_at >= :start and received_at < :end "
-            + _FORM
-            + "group by day"
+            "where workspace_id = :ws and review_status <> 'rejected' "
+            "and received_at >= :start and received_at < :end " + _FORM + "group by day"
         ),
         {"ws": workspace_id, "tz": tz, "start": start, "end": end, "form": form_id},
     )
@@ -71,7 +76,8 @@ async def count_per_hour(
             "select (received_at at time zone :tz)::date as day, "
             "extract(hour from received_at at time zone :tz)::int as hour, count(*) "
             "from reports "
-            "where workspace_id = :ws and received_at >= :start and received_at < :end "
+            "where workspace_id = :ws and review_status <> 'rejected' "
+            "and received_at >= :start and received_at < :end "
             "group by day, hour"
         ),
         {"ws": workspace_id, "tz": tz, "start": start, "end": end},
@@ -86,7 +92,8 @@ async def count_per_channel(
         text(
             "select case when w.telegram_user_id is null then 'whatsapp' else 'telegram' end, "
             "count(*) from reports x join extension_workers w on w.id = x.extension_worker_id "
-            "where x.workspace_id = :ws and x.received_at >= :start and x.received_at < :end "
+            "where x.workspace_id = :ws and x.review_status <> 'rejected' "
+            "and x.received_at >= :start and x.received_at < :end "
             "group by 1"
         ),
         {"ws": workspace_id, "start": start, "end": end},
@@ -102,6 +109,7 @@ async def worker_counts(
         text(
             "select count(*), count(*) filter (where exists ("
             "  select 1 from reports x where x.extension_worker_id = w.id"
+            "  and x.review_status <> 'rejected'"
             "  and x.received_at >= :today and x.received_at < :now)) "
             "from extension_workers w where w.workspace_id = :ws and w.status = 'active'"
         ),
@@ -119,7 +127,8 @@ async def monitored_land(
         text(
             "with latest as ("
             "  select distinct on (plot_key) area_ha, region_id from reports"
-            "  where workspace_id = :ws and received_at >= :start and received_at < :end"
+            "  where workspace_id = :ws and review_status <> 'rejected' "
+            "  and received_at >= :start and received_at < :end"
             "  and plot_key is not null order by plot_key, received_at desc) "
             "select coalesce(sum(l.area_ha), 0), count(*), "
             f"count(distinct {_REGENCY_ID}) "
@@ -139,7 +148,8 @@ async def completion(
     row = await db.execute(
         text(
             "select count(*) filter (where complete), count(*) from reports "
-            "where workspace_id = :ws and received_at >= :start and received_at < :end"
+            "where workspace_id = :ws and review_status <> 'rejected' "
+            "and received_at >= :start and received_at < :end"
         ),
         {"ws": workspace_id, "start": start, "end": end},
     )
@@ -153,7 +163,8 @@ async def count_per_condition(
     rows = await db.execute(
         text(
             "select condition, count(*) from reports "
-            "where workspace_id = :ws and received_at >= :start and received_at < :end "
+            "where workspace_id = :ws and review_status <> 'rejected' "
+            "and received_at >= :start and received_at < :end "
             "group by condition"
         ),
         {"ws": workspace_id, "start": start, "end": end},
@@ -176,7 +187,8 @@ async def top_regencies(
     rows = await db.execute(
         text(
             f"select {_REGENCY_ID} as id, {_REGENCY_NAME} as name, count(*) as n {_REGENCY}"
-            "where x.workspace_id = :ws and x.received_at >= :start and x.received_at < :end "
+            "where x.workspace_id = :ws and x.review_status <> 'rejected' "
+            "and x.received_at >= :start and x.received_at < :end "
             "and (cast(:condition as text) is null or x.condition = :condition) "
             "and (cast(:form as uuid) is null or x.form_id = :form) "
             "group by 1, 2 order by n desc, name limit :limit"
@@ -217,7 +229,8 @@ async def choice_counts(
             "select field_key, choice, count(distinct report_id) from report_values "
             "where workspace_id = :ws and form_id = :form and choice is not null "
             "and received_at >= :start and received_at < :end "
-            "group by grouping sets ((field_key, choice), (field_key))"
+            + _NOT_REJECTED
+            + "group by grouping sets ((field_key, choice), (field_key))"
         ),
         {"ws": workspace_id, "form": form_id, "start": start, "end": end},
     )
@@ -241,7 +254,8 @@ async def number_stats(
             "from report_values "
             "where workspace_id = :ws and form_id = :form and number is not null "
             "and received_at >= :start and received_at < :end "
-            "group by field_key"
+            + _NOT_REJECTED
+            + "group by field_key"
         ),
         {"ws": workspace_id, "form": form_id, "start": start, "end": end},
     )
@@ -258,8 +272,10 @@ async def form_kpis(
     row = await db.execute(
         text(
             "select count(*), count(*) filter (where complete), "
-            "count(*) filter (where needs_review), count(distinct extension_worker_id) "
+            "count(*) filter (where review_status in ('needs_review', 're_requested')), "
+            "count(distinct extension_worker_id) "
             "from reports where workspace_id = :ws and form_id = :form "
+            "and review_status <> 'rejected' "
             "and received_at >= :start and received_at < :end"
         ),
         {"ws": workspace_id, "form": form_id, "start": start, "end": end},
@@ -298,7 +314,8 @@ def _map_base(scope: MapScope) -> tuple[str, dict[str, Any]]:
         f" {_REGENCY_ID} as regency_id"
         " from reports x " + join + " left join reference_data r on r.id = x.region_id"
         " left join reference_data p on p.id = r.parent_id"
-        " where x.workspace_id = :ws and x.received_at >= :start and x.received_at < :end"
+        " where x.workspace_id = :ws and x.review_status <> 'rejected' "
+        " and x.received_at >= :start and x.received_at < :end"
         " and (cast(:form as uuid) is null or x.form_id = :form)"
         ") , scoped as (select * from base"
         " where cardinality(:values) = 0 or coalesce(value, 'unknown') = any(:values)) "
@@ -436,10 +453,12 @@ async def field_workers(
             "  case when f.settings ->> 'sector_code' = 'health' then null else x.longitude end"
             "    as lng"
             "  from reports x join forms f on f.id = x.form_id"
-            "  where x.workspace_id = :ws and x.received_at >= :start and x.received_at < :end"
+            "  where x.workspace_id = :ws and x.review_status <> 'rejected' "
+            "  and x.received_at >= :start and x.received_at < :end"
             "  order by x.extension_worker_id, x.received_at desc, x.id desc),"
             " counts as (select extension_worker_id as wid, count(*) as n from reports"
-            "  where workspace_id = :ws and received_at >= :start and received_at < :end"
+            "  where workspace_id = :ws and review_status <> 'rejected' "
+            "  and received_at >= :start and received_at < :end"
             "  group by 1) "
             "select w.id, w.name, w.telegram_user_id is not null as telegram, wr.value as home,"
             " w.last_active_at, coalesce(c.n, 0) as reports,"
@@ -470,7 +489,8 @@ async def field_cases(
             f" count(distinct {_REGENCY_ID}) "
             "from reports x left join reference_data r on r.id = x.region_id"
             " left join reference_data p on p.id = r.parent_id "
-            "where x.workspace_id = :ws and x.received_at >= :start and x.received_at < :end"
+            "where x.workspace_id = :ws and x.review_status <> 'rejected' "
+            "and x.received_at >= :start and x.received_at < :end"
         ),
         {"ws": workspace_id, "start": start, "end": end},
     )
@@ -485,7 +505,8 @@ async def workers_reporting(
         text(
             "select count(distinct x.extension_worker_id) from reports x"
             " join extension_workers w on w.id = x.extension_worker_id and w.status = 'active'"
-            " where x.workspace_id = :ws and x.received_at >= :start and x.received_at < :end"
+            " where x.workspace_id = :ws and x.review_status <> 'rejected' "
+            " and x.received_at >= :start and x.received_at < :end"
         ),
         {"ws": workspace_id, "start": start, "end": end},
     )

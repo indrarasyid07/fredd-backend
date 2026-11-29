@@ -16,6 +16,7 @@ from sqlalchemy import (
     or_,
     select,
     true,
+    update,
 )
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -132,6 +133,7 @@ async def list_reports(
     after: tuple[datetime, uuid.UUID] | None,
     limit: int,
     q: str | None = None,
+    review_statuses: list[str] | None = None,
 ) -> list[ReportRow]:
     """Newest first. One extra row tells the caller there is a next page; `after` is the
     (received_at, id) of the previous page's last row."""
@@ -150,6 +152,8 @@ async def list_reports(
         stmt = stmt.where(or_(*clauses))
     if needs_review is not None:
         stmt = stmt.where(Report.needs_review.is_(needs_review))
+    if review_statuses:
+        stmt = stmt.where(Report.review_status.in_(review_statuses))
     if verified is not None:
         is_verified = Report.verified_at.is_not(None)
         stmt = stmt.where(is_verified if verified else ~is_verified)
@@ -274,7 +278,8 @@ async def voice_counts(
     stmt = (
         select(
             func.count(),
-            func.count().filter(Report.verified_at.is_(None)),
+            # Waiting for a supervisor: neither verified nor rejected (5.3).
+            func.count().filter(Report.verified_at.is_(None), Report.review_status != "rejected"),
             func.count().filter(at >= today),
             func.count().filter(at >= yesterday, at < today),
             func.count().filter(at >= today, on_telegram),
@@ -440,3 +445,66 @@ async def list_expired_exports(db: AsyncSession, now: datetime, limit: int) -> l
         .with_for_update(skip_locked=True)
     )
     return list(rows)
+
+
+# --- Review queue (roadmap 5.3) ------------------------------------------------------------------
+
+
+def _window(
+    workspace_id: uuid.UUID,
+    form_id: uuid.UUID | None,
+    since: datetime | None,
+    until: datetime | None,
+    extension_worker_id: uuid.UUID | None = None,
+) -> list[ColumnElement[bool]]:
+    scope = [Report.workspace_id == workspace_id]
+    if form_id is not None:
+        scope.append(Report.form_id == form_id)
+    if extension_worker_id is not None:
+        scope.append(Report.extension_worker_id == extension_worker_id)
+    if since is not None:
+        scope.append(Report.received_at >= since)
+    if until is not None:
+        scope.append(Report.received_at < until)
+    return scope
+
+
+async def count_per_review_status(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    *,
+    form_id: uuid.UUID | None,
+    extension_worker_id: uuid.UUID | None,
+    since: datetime | None,
+    until: datetime | None,
+) -> dict[str, int]:
+    rows = await db.execute(
+        select(Report.review_status, func.count())
+        .where(*_window(workspace_id, form_id, since, until, extension_worker_id))
+        .group_by(Report.review_status)
+    )
+    return {status: int(n) for status, n in rows.all()}
+
+
+async def approve_passing(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    at: datetime,
+    *,
+    form_id: uuid.UUID | None,
+    extension_worker_id: uuid.UUID | None,
+    since: datetime | None,
+    until: datetime | None,
+) -> list[str]:
+    """Every `auto_approved` report in the window becomes `approved`; returns their codes."""
+    result = await db.execute(
+        update(Report)
+        .where(
+            *_window(workspace_id, form_id, since, until, extension_worker_id),
+            Report.review_status == "auto_approved",
+        )
+        .values(review_status="approved", verified_at=at, verified_by_user_id=user_id)
+        .returning(Report.code)
+    )
+    return list(result.scalars())
