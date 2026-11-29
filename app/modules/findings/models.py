@@ -49,6 +49,11 @@ class Finding(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
     subject_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("subjects.id", ondelete="SET NULL"), index=True
     )
+    # The structure and, for a missed check, the worker it is about (Fase 4).
+    form_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("forms.id", ondelete="SET NULL"))
+    extension_worker_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("extension_workers.id", ondelete="SET NULL")
+    )
     field_key: Mapped[str | None] = mapped_column(String(50))
     title: Mapped[str] = mapped_column(String(200))
     detail: Mapped[str | None] = mapped_column(Text)

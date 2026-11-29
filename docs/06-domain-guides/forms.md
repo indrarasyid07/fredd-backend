@@ -150,3 +150,7 @@ Galat bentuk (tipe salah, properti tidak dikenal, pola `key`) memakai kode umum 
 ## Mode masukan (`settings.input_mode`, Voice Lab 12.2)
 
 `chat` (bawaan): bot menanyakan isian satu per satu. `voice`: satu pesan suara mengisi banyak isian sekaligus dan hanya nilai yang ragu ditanyakan ulang (alur bot di Langkah 12.3). Admin mencoba kalimat dengan `POST /forms/{id}/voice-test` (panel "Uji dengan ucapan" di wizard).
+
+## Jadwal pemeriksaan (`settings.check_every_hours`, `settings.check_scope`)
+
+Fitur umum Fase 4: interval 1–720 jam dan cakupan `worker` atau `subject`; pemeriksaan yang terlewat membuka temuan. Lihat [findings.md](findings.md#jadwal-pemeriksaan-fase-4).
