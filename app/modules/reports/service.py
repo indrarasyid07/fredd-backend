@@ -81,6 +81,7 @@ from app.modules.reports.schemas import (
 )
 from app.modules.subjects import service as subjects
 from app.modules.subjects.schemas import SubjectRef
+from app.modules.webhooks import delivery as webhooks
 
 # "Titik lahan": a point rounded to a 50 m grid, per worker and structure (dashboard.md).
 PLOT_GRID_METERS = 50
@@ -717,6 +718,9 @@ async def verify_report(
     report.verified_at = now_utc()
     report.verified_by_user_id = user_id
     report.review_status = "approved"
+    await webhooks.record(
+        db, workspace_id, "report.verified", _verified_payload(report, version.definition)
+    )
     await audit.record(
         db,
         workspace_id=workspace_id,
@@ -727,6 +731,27 @@ async def verify_report(
     )
     await db.commit()
     return await get_report_detail(db, workspace_id, report_id)
+
+
+def _verified_payload(report: Report, definition: FormDefinition) -> dict[str, Any]:
+    """What a `report.verified` webhook carries: the report and its labelled values."""
+    return {
+        "report": {
+            "id": str(report.id),
+            "code": report.code,
+            "form_id": str(report.form_id),
+            "form_version_id": str(report.form_version_id),
+            "subject_id": str(report.subject_id) if report.subject_id else None,
+            "extension_worker_id": str(report.extension_worker_id),
+            "received_at": report.received_at.isoformat(),
+            "verified_at": report.verified_at.isoformat() if report.verified_at else None,
+            "fields": [
+                {"key": f.key, "label": f.label, "value": f.value, "display": f.display,
+                 "unit": f.unit, "out_of_spec": f.out_of_spec}
+                for f in _fields(definition, report.answers)
+            ],
+        }
+    }  # fmt: skip
 
 
 def _steps(settings: dict[str, Any]) -> list[ApprovalStep]:
@@ -821,6 +846,9 @@ async def sign_report(
         report.verified_at = now
         report.verified_by_user_id = user_id
         report.review_status = "approved"
+        await webhooks.record(
+            db, workspace_id, "report.verified", _verified_payload(report, version.definition)
+        )
         await audit.record(
             db,
             workspace_id=workspace_id,

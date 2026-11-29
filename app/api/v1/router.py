@@ -23,6 +23,7 @@ from app.api.v1 import (
     reports,
     subjects,
     system,
+    webhooks,
     workspaces,
 )
 
@@ -50,3 +51,4 @@ router.include_router(
 )
 router.include_router(reports.router, prefix="/reports", tags=["reports"])
 router.include_router(subjects.router, prefix="/subjects", tags=["subjects"])
+router.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])

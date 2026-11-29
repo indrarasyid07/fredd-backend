@@ -128,6 +128,10 @@ Batch, pasien, lahan, kolam, aset (fitur umum Fase 2). **Ada**: `GET/POST /subje
 
 Tindak lanjut dengan penanggung jawab, tenggat, dan tindakan (fitur umum Fase 3). **Ada**: `GET/POST /findings`, `GET /findings/summary`, `GET/PATCH /findings/{id}`; verifikasi laporan dengan temuan terbuka → `409 findings_open`. Rincian di [findings.md](../06-domain-guides/findings.md).
 
+## Webhook keluar
+
+Admin. **Ada (fitur umum Fase 6)**: `GET/POST /webhooks`, `PATCH/DELETE /webhooks/{id}`, `POST /webhooks/{id}/test`, `GET /webhooks/{id}/deliveries`. Kejadian `report.verified`, `finding.opened`, ditandatangani HMAC-SHA256. Rincian di [webhooks.md](../06-domain-guides/webhooks.md).
+
 ## Aktivitas & percakapan
 
 | Method | Path | Peran |

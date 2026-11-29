@@ -22,6 +22,7 @@ from app.modules.channels import telegram
 from app.modules.conversations import jobs as conversation_jobs
 from app.modules.findings import jobs as finding_jobs
 from app.modules.reports import jobs as report_jobs
+from app.modules.webhooks import jobs as webhook_jobs
 
 HEARTBEAT_KEY = "worker:heartbeat"
 
@@ -53,5 +54,6 @@ __all__ = [
     "finding_jobs",
     "heartbeat_job",
     "report_jobs",
+    "webhook_jobs",
     "scheduler",
 ]

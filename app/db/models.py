@@ -22,6 +22,7 @@ from app.modules.reports.models import (
     ReportValue,
 )
 from app.modules.subjects.models import Subject
+from app.modules.webhooks.models import Webhook, WebhookDelivery
 from app.modules.workspaces.models import Member, Workspace
 
 __all__ = [
@@ -55,5 +56,7 @@ __all__ = [
     "Subject",
     "Session",
     "User",
+    "Webhook",
+    "WebhookDelivery",
     "Workspace",
 ]
