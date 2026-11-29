@@ -46,7 +46,8 @@ def chat(client: AsyncClient, bot: FakeTelegram) -> PhotoChat:
 
 
 async def _photos(db: AsyncSession) -> list[Message]:
-    rows = await db.scalars(select(Message).where(Message.kind == "photo"))
+    # Oldest first (UUID v7): without an order Postgres may return the rows in any order.
+    rows = await db.scalars(select(Message).where(Message.kind == "photo").order_by(Message.id))
     return list(rows)
 
 
