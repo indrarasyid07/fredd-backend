@@ -53,7 +53,10 @@ async def login(
 
     user = await repository.get_user_by_email(db, email)
     password_hash = user.password_hash if user else None
-    if user is None or not await asyncio.to_thread(verify_password, password, password_hash):
+    # Always hash, also for an unknown email (against a dummy hash), so the response time does
+    # not tell which emails have an account.
+    valid = await asyncio.to_thread(verify_password, password, password_hash)
+    if user is None or not valid:
         await rate_limit.hit(email_key, LOGIN_WINDOW_SECONDS)
         await rate_limit.hit(ip_key, LOGIN_WINDOW_SECONDS)
         raise errors.InvalidCredentials()
