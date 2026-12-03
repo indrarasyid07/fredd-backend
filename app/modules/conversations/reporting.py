@@ -53,6 +53,7 @@ from app.modules.extension_workers.models import ExtensionWorker, FormAssignment
 from app.modules.forms import service as forms
 from app.modules.forms.errors import FormVersionNotFound
 from app.modules.forms.schemas import FormDefinition
+from app.modules.reference_data import service as reference_data
 from app.modules.reports import service as reports
 
 logger = logging.getLogger(__name__)
@@ -476,6 +477,7 @@ async def _context(run: _Run) -> EngineContext:
         topics=[Topic(str(a.form_id), copy.topic_title(o, f)) for a, o, f in run.topics],
         definition=run.definition,
         topic_label=copy.topic_title(organization, form),
+        units=await reference_data.unit_aliases(run.db, run.conversation.workspace_id),
         voice_mode=run.voice_mode,
         agent=agent_settings.voice_of(run.agent),
     )
