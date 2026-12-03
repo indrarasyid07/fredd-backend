@@ -27,7 +27,7 @@ Data di balik halaman `/app` ([frontend ui/dashboard.md](https://github.com/indr
 | `monitored_land.points` | Jumlah titik lahan unik pada rentang yang sama |
 | `monitored_land.regencies` | Jumlah kabupaten/kota berbeda di antara titik itu |
 | `completion.percent` | Laporan hari ini dengan semua isian wajib terisi ÷ laporan hari ini × 100, dibulatkan; `null` bila 0 laporan |
-| `completion.blurry_rejected` | Foto hari ini yang ditolak karena `blur_score` di bawah ambang (`report_photos`) |
+| `completion.blurry_rejected` | Foto hari ini yang diminta ulang karena buram: pesan masuk `kind = photo` dengan `payload.media_refused = "blurry"` (5.1). Foto buram yang tetap disimpan setelah diminta ulang tidak dihitung |
 | `conditions` | Hitungan per kondisi untuk laporan pada **rentang yang dipilih** (`range`) |
 | persen kondisi | Dibulatkan dengan metode sisa terbesar sehingga jumlahnya 100 |
 | `top_infected_regions` | Maksimal 2 wilayah dengan `infected` terbanyak (pada rentang); kosong bila tidak ada |
@@ -140,7 +140,7 @@ Tabel **Laporan masuk** (`/app/incoming-reports`) memakai endpoint yang sama den
 | GET | `/reports/exports/{id}` | pembuat atau admin | `{ status, row_count, filename, expires_at, error }` |
 | GET | `/reports/exports/{id}/download` | pembuat atau admin | Berkas langsung lewat API, bukan `download_url` bertanda tangan (B-XXX): tiap unduhan bisa diaudit dan penyimpanan lokal di dev ikut bekerja |
 
-**Status implementasi (28 November 2026, Langkah 5.4):** Excel dan CSV ada; PDF (11.2), `include.map`, `anonymize_farmers` (butuh peran isian nama orang dari Domain 2), email/notifikasi > 50.000 baris, dan SSE `export.ready` (6.1) belum. Batas 50.000 baris per berkas; di atasnya ekspor gagal dengan alasan. `include.photos` di Excel = kolom "Jumlah foto". Filter wilayah kabupaten mencakup laporan yang tercatat di kecamatannya.
+**Status implementasi (28 November 2026, Langkah 5.4):** Excel dan CSV ada; PDF (11.2), `include.map`, `anonymize_farmers` (butuh peran isian nama orang dari Domain 2), email/notifikasi > 50.000 baris, dan SSE `export.ready` kini ada (6.1). Batas 50.000 baris per berkas; di atasnya ekspor gagal dengan alasan. `include.photos` di Excel = kolom "Jumlah foto". Filter wilayah kabupaten mencakup laporan yang tercatat di kecamatannya.
 
 ```json
 {
@@ -162,17 +162,18 @@ Tabel **Laporan masuk** (`/app/incoming-reports`) memakai endpoint yang sama den
 
 ## Event realtime (SSE)
 
-`GET /events` (satu aliran per sesi dashboard, filter workspace di server). Format `event:` + `data:` JSON, `id:` berurutan, `retry: 3000`; klien yang tersambung ulang mengirim `Last-Event-ID` dan server memutar ulang hingga 100 event terakhir. Heartbeat komentar `:` tiap 20 detik.
+**Ada (6.1, 3 Desember 2026).** `GET /events` (reviewer ke atas; satu aliran per tab dashboard). Workspace dari header `X-Workspace-Id` atau, karena `EventSource` di browser tidak bisa mengirim header, dari `?workspace_id=`; keduanya dicek terhadap keanggotaan pengguna seperti endpoint tenant lain (B-051). Header `Cache-Control: no-cache, no-transform` mencegah lapisan gzip (proxy dev Next.js) menahan aliran. Format `id:` + `event:` + `data:` JSON, `retry: 3000`; klien yang tersambung ulang mengirim `Last-Event-ID` dan server memutar ulang hingga 100 event yang terlewat, tanpa duplikat. Heartbeat komentar `: ping` setelah 20 detik tanpa event. Aliran ditutup setelah 15 menit lalu browser tersambung ulang sendiri, sehingga sesi dan peran dicek ulang (sesi yang dicabut berhenti menerima event).
 
 | Event | Data | Dipicu |
 |---|---|---|
-| `report.created` | `{ id, code, region_id, condition, lat, lng, received_at }` | Laporan baru diterima |
-| `report.updated` | `{ id, needs_review, status }` | Ditinjau atau dikonfirmasi |
-| `worker.activity` | `{ worker_id, last_report_at }` | Penyuluh pertama kali melapor hari ini |
-| `conversation.needs_help` | `{ conversation_id, count }` | Percakapan butuh bantuan; `count` = total sekarang |
-| `export.ready` | `{ id, status }` | Ekspor selesai atau gagal |
+| `report.created` | `{ id, code, form_id, region_id, condition, lat, lng, received_at, needs_review }` | Laporan baru disimpan (`reports.service.create_report`) |
+| `report.updated` | `{ id, needs_review, status }`; "Setujui yang lolos": `{ count, status }` | Disetujui, ditandatangani tuntas, ditolak, atau dikoreksi |
+| `worker.activity` | `{ worker_id, last_report_at }` | Penyuluh mengirim laporan |
+| `worker.joined` | `{ worker_id, form_id }` | Penyuluh mengonfirmasi bergabung ("Ya, tetap") |
+| `conversation.needs_help` | `{ conversation_id }` | Percakapan butuh bantuan (minta admin atau aturan ambil alih); klien memuat ulang jumlahnya |
+| `export.ready` | `{ id, status }` (`done`/`failed`) | Ekspor selesai atau gagal |
 
-Server menjaga event kecil (tanpa isi laporan, tanpa nama petani); klien memuat rincian lewat endpoint. Redis pub/sub per workspace menjadi perantara antar proses.
+Event kecil: id dan beberapa nilai, tanpa isi laporan atau nama. Penulis memanggil `events.emit(db, …)` di dalam transaksinya; event baru dikirim setelah **commit** (listener `after_commit` SQLAlchemy), lewat **Redis Streams** `events:{workspace_id}` (`XADD MAXLEN ~ 1000`), bukan pub/sub, agar putar ulang mungkin (B-047). Pengiriman *best effort*: Redis mati tidak menggagalkan chat atau request.
 
 ## Kondisi laporan
 
@@ -219,7 +220,7 @@ Indeks: `reports (workspace_id, received_at DESC)`, `reports (workspace_id, regi
 |---|---|---|
 | 1 | `summary` + `reports` (daftar, detail) | Tabel `reports`, `report_photos`, `extension_workers`, `workspaces` |
 | 2 | `reports/map` + data wilayah + tile peta | `reference_data` wilayah Jawa Barat (seeder `reference`) |
-| 3 | `/events` SSE + Redis pub/sub | Pengirim laporan (ingest) |
+| 3 | `/events` SSE + Redis Streams | Pengirim laporan (ingest) |
 | 4 | `count` + ekspor CSV/Excel | Pekerjaan Taskiq, penyimpanan objek |
 | 5 | Ekspor PDF (peta statis + grafik) | Irisan 4 |
 | 6 | Seeder `demo`: workspace, 12 penyuluh, ~150 laporan 14 hari | Irisan 1 |

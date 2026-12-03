@@ -305,6 +305,11 @@ MEDIA_TOO_LARGE = (
     "Berkasnya terlalu besar (maksimal 20 MB). Mohon kirim ulang dalam ukuran lebih kecil."
 )
 MEDIA_WRONG_TYPE = "Berkas ini tidak bisa saya terima. Mohon kirim sebagai foto biasa."
+# A blurry photo is asked again once; the next one is kept whatever it looks like (roadmap 5.1).
+PHOTO_BLURRY = (
+    "Fotonya kurang jelas (buram). Mohon foto ulang dengan kamera diam dan cahaya cukup, "
+    "lalu kirim lagi. Bila tidak bisa lebih jelas, kirim saja fotonya, akan saya simpan."
+)
 NO_PHOTO_FIELD = "Topik ini tidak meminta foto, jadi fotonya tidak saya simpan."
 PHOTO_RESEND = "Fotonya belum tersimpan untuk topik ini. Mohon kirim ulang fotonya nanti."
 

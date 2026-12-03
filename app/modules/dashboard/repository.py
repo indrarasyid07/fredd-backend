@@ -205,6 +205,21 @@ async def top_regencies(
     return [(rid, name, int(n)) for rid, name, n in rows.all() if rid is not None]
 
 
+async def blurry_refused(
+    db: AsyncSession, workspace_id: uuid.UUID, start: datetime, end: datetime
+) -> int:
+    """Photos the bot asked again for as blurry (roadmap 5.1)."""
+    row = await db.execute(
+        text(
+            "select count(*) from messages where workspace_id = :ws and direction = 'in' "
+            "and kind = 'photo' and payload->>'media_refused' = 'blurry' "
+            "and created_at >= :start and created_at < :end"
+        ),
+        {"ws": workspace_id, "start": start, "end": end},
+    )
+    return int(row.scalar_one())
+
+
 # Audit action written when a chat test of a structure finishes (the wizard's Uji step, 3.12).
 TEST_RUN_ACTION = "form.test_run"
 

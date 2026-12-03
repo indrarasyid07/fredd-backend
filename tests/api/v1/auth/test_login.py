@@ -1,7 +1,9 @@
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.auth import service as auth_service
 from app.modules.auth.models import Session, User
 from tests.conftest import PASSWORD
 
@@ -54,6 +56,24 @@ async def test_wrong_password_and_unknown_email_look_identical(
         ]
     )
     assert "set-cookie" not in wrong_password.headers
+
+
+async def test_unknown_email_still_hashes_the_password(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Skipping the hash for an unknown email made it ~5x faster: emails could be enumerated."""
+    calls: list[str | None] = []
+    real = auth_service.verify_password
+
+    def spy(password: str, password_hash: str | None) -> bool:
+        calls.append(password_hash)
+        return real(password, password_hash)
+
+    monkeypatch.setattr(auth_service, "verify_password", spy)
+    response = await client.post(LOGIN, json={"email": "siapa@contoh.id", "password": "salah999"})
+
+    assert response.status_code == 401
+    assert calls == [None]
 
 
 async def test_email_is_normalized(client: AsyncClient, user: User) -> None:

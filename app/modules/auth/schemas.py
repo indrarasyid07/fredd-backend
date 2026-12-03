@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -54,3 +55,18 @@ class UserOut(BaseModel):
 class MeResponse(BaseModel):
     user: UserOut
     memberships: list[MembershipOut]
+
+
+class SessionOut(BaseModel):
+    """One signed-in browser of the current user (Pengaturan > Keamanan, roadmap 9.3)."""
+
+    id: uuid.UUID
+    user_agent: str | None
+    ip: str | None
+    created_at: datetime
+    last_seen_at: datetime  # updated at most every 5 minutes
+    current: bool  # the session of this request
+
+
+class RevokedOut(BaseModel):
+    revoked: int

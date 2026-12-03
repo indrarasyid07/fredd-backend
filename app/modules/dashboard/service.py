@@ -131,6 +131,7 @@ async def _compute(
         db, workspace_id, today - (LAND_DAYS - 1) * day, now
     )
     complete, reports_today = await repository.completion(db, workspace_id, today, now)
+    blurry = await repository.blurry_refused(db, workspace_id, today, now)
 
     range_start = today - (RANGE_DAYS[range_] - 1) * day
     by_condition = await repository.count_per_condition(db, workspace_id, range_start, now)
@@ -166,7 +167,7 @@ async def _compute(
             ),
             completion=CompletionOut(
                 percent=round(complete * 100 / reports_today) if reports_today else None,
-                blurry_rejected=0,
+                blurry_rejected=blurry,
             ),
         ),
         daily=daily,

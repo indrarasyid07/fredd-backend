@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.audit import service as audit
 from app.modules.auth.models import User
+from app.modules.channels.models import Channel
+from app.modules.conversations.models import Message
 from app.modules.dashboard import repository as dashboard_repo
 from app.modules.dashboard import service
 from app.modules.dashboard.service import largest_remainder
@@ -182,6 +184,33 @@ async def test_needs_a_session_and_a_valid_range(
     assert (await client.get(URL)).status_code == 401
     await sign_in(client, user.email, organization.id)
     assert (await client.get(URL, params={"range": "1y"})).status_code == 422
+
+
+async def test_blurry_photos_asked_again_today(db: AsyncSession, organization: Workspace) -> None:
+    channel = Channel(type="telegram", display_name="Fluctuz", bot_username="FluctuzBot")
+    db.add(channel)
+    await db.flush()
+
+    def photo(at: datetime, refused: str | None, workspace: Workspace = organization) -> Message:
+        return Message(
+            workspace_id=workspace.id, channel_id=channel.id, chat_id="1", direction="in",
+            kind="photo", payload={"media_refused": refused} if refused else {}, created_at=at,
+        )  # fmt: skip
+
+    other = Workspace(name="Lain", type="organization")
+    db.add(other)
+    await db.flush()
+    db.add_all([
+        photo(jakarta(18, 8), "blurry"),
+        photo(jakarta(18, 9), "blurry"),
+        photo(jakarta(18, 9), None),  # the sharper one sent after
+        photo(jakarta(18, 9), "too_large"),
+        photo(jakarta(17, 22), "blurry"),  # yesterday
+        photo(jakarta(18, 9), "blurry", other),  # another organization
+    ])  # fmt: skip
+    await db.flush()
+    kpis = (await service.summary(db, organization.id, now=NOW)).kpis
+    assert kpis.completion.blurry_rejected == 2
 
 
 async def test_setup_steps_are_independent(
