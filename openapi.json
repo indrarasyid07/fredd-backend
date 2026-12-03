@@ -6995,6 +6995,128 @@
         }
       }
     },
+    "/api/v1/forms/{form_id}/test-sessions": {
+      "post": {
+        "tags": [
+          "forms"
+        ],
+        "summary": "Test Form",
+        "description": "The wizard's Uji step (roadmap 3.12): replay the test chat on the draft with the bot's\nengine. Nothing is stored or sent; a finished test ticks \"Uji coba chat\" on the setup\nchecklist.",
+        "operationId": "test_form_api_v1_forms__form_id__test_sessions_post",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Form Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormTestIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_FormTestOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/forms/{form_id}/publish": {
       "post": {
         "tags": [
@@ -14294,6 +14416,54 @@
         ],
         "title": "ApiResponse[FormImportOut]"
       },
+      "ApiResponse_FormTestOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[FormTestOut]"
+      },
       "ApiResponse_HealthOut_": {
         "properties": {
           "success": {
@@ -16873,6 +17043,38 @@
             ],
             "title": "Button"
           },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
           "ai_text": {
             "anyOf": [
               {
@@ -16889,7 +17091,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ChatInput",
-        "description": "One message of the admin's test chat: typed text or a tapped button's value."
+        "description": "One message of the admin's test chat: typed text, a tapped button's value, a shared\nlocation, a photo (no file: the test only needs to know one was sent) or a voice note (`text`\nis what was said)."
       },
       "ChatReplyOut": {
         "properties": {
@@ -20773,6 +20975,64 @@
         ],
         "title": "FormTemplateSectorOut"
       },
+      "FormTestIn": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatInput"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Messages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FormTestIn",
+        "description": "The wizard's Uji step (roadmap 3.12): the whole test chat so far, replayed on the draft."
+      },
+      "FormTestOut": {
+        "properties": {
+          "form_name": {
+            "type": "string",
+            "title": "Form Name"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurnOut"
+            },
+            "type": "array",
+            "title": "Turns"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "asking",
+              "confirming_summary",
+              "submitted",
+              "needs_help",
+              "other"
+            ],
+            "title": "Status"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/TestAnswerOut"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form_name",
+          "turns",
+          "status",
+          "answers"
+        ],
+        "title": "FormTestOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -23838,6 +24098,51 @@
           "default_on"
         ],
         "title": "TemplateChipOut"
+      },
+      "TestAnswerOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "value"
+        ],
+        "title": "TestAnswerOut"
+      },
+      "TestLocation": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "TestLocation"
       },
       "TokenRequest": {
         "properties": {

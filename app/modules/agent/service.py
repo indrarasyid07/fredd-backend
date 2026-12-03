@@ -26,8 +26,12 @@ from app.modules.agent.schemas import (
     AgentTestIn,
     AgentTestOut,
     ChatButtonOut,
+    ChatInput,
     ChatReplyOut,
     ChatTurnOut,
+    FormTestIn,
+    FormTestOut,
+    TestAnswerOut,
 )
 from app.modules.ai import answers, openai_client
 from app.modules.audit import service as audit
@@ -38,6 +42,8 @@ from app.modules.conversations.engine.types import (
     ConversationState,
     EngineContext,
     Inbound,
+    Location,
+    Media,
     NeedsHelp,
     Outbound,
     SelectTopic,
@@ -46,6 +52,8 @@ from app.modules.conversations.engine.types import (
     Topic,
 )
 from app.modules.forms import service as forms
+from app.modules.forms.models import Form
+from app.modules.forms.schemas import FormDefinition
 from app.modules.reference_data import service as reference_data
 from app.modules.workspaces import repository as workspaces_repo
 from app.modules.workspaces.service import ActiveMember
@@ -55,6 +63,8 @@ SETTINGS_KEY = "agent"
 SAMPLE_SALUTATION = "Budi"
 SAMPLE_TOPIC = "Survei Kondisi Tanaman"
 TEST_REPORT_CODE = "UJI-0001"
+# Audit action of a finished wizard test chat; the setup checklist reads it (roadmap 4.5).
+TEST_RUN_ACTION = "form.test_run"
 
 
 class FormNotTestable(AppError):
@@ -146,6 +156,74 @@ async def run_test(db: AsyncSession, workspace_id: uuid.UUID, data: AgentTestIn)
     if form.current_version_id is None:
         raise FormNotTestable()
     version = await forms.get_version_definition(db, workspace_id, form.current_version_id)
+    turns, state, _ = await _replay(
+        db, workspace_id, form, version.definition, data.settings, data.messages
+    )
+    return AgentTestOut(form_name=form.name, turns=turns, status=_status(state))
+
+
+async def run_form_test(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    form_id: uuid.UUID,
+    data: FormTestIn,
+) -> FormTestOut:
+    """The wizard's Uji step (roadmap 3.12): the same engine as the bot, on the structure's draft
+    (or its published version when there is no draft), with the workspace's saved agent settings.
+    Nothing is stored or sent; a test that ends in a saved report is noted in the audit log, which
+    ticks "Uji coba chat" on the setup checklist."""
+    form = await forms.get_form(db, workspace_id, form_id)
+    definition, version_id = await forms.get_testable_definition(db, workspace_id, form)
+    settings = await get_settings(db, workspace_id)
+    turns, state, submitted_at = await _replay(
+        db, workspace_id, form, definition, settings, data.messages
+    )
+    # Noted once per finished test: when the last message is the one that saved the report.
+    if submitted_at is not None and submitted_at == len(data.messages) - 1:
+        await audit.record(
+            db,
+            workspace_id=workspace_id,
+            actor_user_id=actor_id,
+            action=TEST_RUN_ACTION,
+            target=f"form:{form.id}",
+            details={"version_id": str(version_id), "messages": len(data.messages)},
+        )
+        await db.commit()
+    return FormTestOut(
+        form_name=form.name,
+        turns=turns,
+        status=_status(state),
+        answers=_answers(definition, state),
+    )
+
+
+def _inbound(sent: ChatInput) -> Inbound:
+    location = Location(sent.location.lat, sent.location.lng) if sent.location else None
+    if sent.photo:
+        media = Media(kind="photo", ref="test://photo")
+    elif sent.voice:
+        media = Media(kind="voice", ref="test://voice")
+    else:
+        media = None
+    return Inbound(
+        text=sent.text,
+        button=sent.button,
+        location=location,
+        media=media,
+        spoken=bool(sent.voice),
+    )
+
+
+async def _replay(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    form: Form,
+    definition: FormDefinition,
+    agent: AgentSettings,
+    messages: list[ChatInput],
+) -> tuple[list[ChatTurnOut], ConversationState, int | None]:
+    """Turns, the final state, and the index of the message that saved the report (if any)."""
     organization = await workspaces_repo.get_name(db, workspace_id) or ""
     tz = ZoneInfo(await workspaces_repo.get_timezone(db, workspace_id) or "Asia/Jakarta")
     voice_mode = (form.settings or {}).get("input_mode") == "voice"
@@ -153,38 +231,39 @@ async def run_test(db: AsyncSession, workspace_id: uuid.UUID, data: AgentTestIn)
         salutation=SAMPLE_SALUTATION,
         today=dt.datetime.now(tz).date(),
         topics=[Topic(str(form.id), copy.topic_title(organization, form.name))],
-        definition=version.definition,
+        definition=definition,
         topic_label=copy.topic_title(organization, form.name),
         units=await reference_data.unit_aliases(db, workspace_id),
         voice_mode=voice_mode,
-        agent=voice_of(data.settings),
+        agent=voice_of(agent),
     )
-    reader = answers.get_answer_reader() if data.settings.read_free_answers else None
+    reader = answers.get_answer_reader() if agent.read_free_answers else None
 
-    greeting = copy.after_keep(
-        data.settings.name, data.settings.style, data.settings.greeting, voice_mode
-    )
+    greeting = copy.after_keep(agent.name, agent.style, agent.greeting, voice_mode)
     turns = [ChatTurnOut(message=None, replies=[_reply(Outbound(greeting))], events=[])]
     state = ConversationState(status="idle", topic_id=str(form.id))
-    for index, sent in enumerate(data.messages):
-        inbound = Inbound(text=sent.text, button=sent.button)
+    submitted_at = None
+    for index, sent in enumerate(messages):
+        inbound = _inbound(sent)
         step = machine.handle(state, inbound, ctx)
         events: list[str] = []
         used = None
-        if step.unread is not None and sent.text and version.definition.field(step.unread):
+        if step.unread is not None and sent.text and definition.field(step.unread):
             if sent.ai_text:
                 used = sent.ai_text
             elif reader is not None:
-                field = version.definition.field(step.unread)
+                field = definition.field(step.unread)
                 assert field is not None
                 used = await reader.read(field, sent.text, today=ctx.today)
             if used:
                 step = machine.handle(state, replace(inbound, ai_text=used), ctx)
                 events.append(f"Jawaban tidak baku dibaca AI sebagai “{used}”, lalu dikonfirmasi.")
-            elif data.settings.read_free_answers and reader is None:
+            elif agent.read_free_answers and reader is None:
                 events.append(
                     "AI pembaca jawaban belum aktif di server, jadi agent bertanya ulang."
                 )
+        if any(isinstance(e, SubmitReport) for e in step.effects):
+            submitted_at = index
         replies, more_events, state = _apply(step, ctx)
         turns.append(
             ChatTurnOut(
@@ -194,8 +273,20 @@ async def run_test(db: AsyncSession, workspace_id: uuid.UUID, data: AgentTestIn)
                 ai_text=used,
             )
         )
-    status = state.status if state.status in _STATUSES else "other"
-    return AgentTestOut(form_name=form.name, turns=turns, status=status)  # pyright: ignore[reportArgumentType]
+    return turns, state, submitted_at
+
+
+def _status(state: ConversationState):  # noqa: ANN202
+    return state.status if state.status in _STATUSES else "other"
+
+
+def _answers(definition: FormDefinition, state: ConversationState) -> list[TestAnswerOut]:
+    """What the engine has kept so far, in the structure's order, as the admin reads it."""
+    return [
+        TestAnswerOut(key=f.key, label=f.label, value=machine.display(f, state.answers[f.key]))
+        for f in definition.fields
+        if state.answers.get(f.key) not in (None, "", [])
+    ]
 
 
 _STATUSES = ("idle", "asking", "confirming_summary", "submitted", "needs_help")

@@ -87,6 +87,23 @@ async def get_version_definition(
     )
 
 
+async def get_testable_definition(
+    db: AsyncSession, workspace_id: uuid.UUID, form: Form
+) -> tuple[FormDefinition, uuid.UUID]:
+    """What the wizard's Uji step runs (roadmap 3.12): the draft when there is one, else the
+    published version. An incomplete draft cannot be tested yet."""
+    draft = (await repository.get_drafts(db, [form.id])).get(form.id)
+    if draft is not None:
+        try:
+            return FormDefinition.model_validate(draft.definition), draft.id
+        except ValueError:
+            raise errors.DraftNotTestable() from None
+    if form.current_version_id is None:
+        raise errors.DraftNotTestable()
+    version = await get_version_definition(db, workspace_id, form.current_version_id)
+    return version.definition, version.version_id
+
+
 async def create_form(
     db: AsyncSession,
     workspace_id: uuid.UUID,
