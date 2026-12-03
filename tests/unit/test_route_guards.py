@@ -31,6 +31,12 @@ PUBLIC = {
     "app.devtools.router:history",
     "app.devtools.router:send",
 }
+# Tenant-scoped with their own membership check (workspaces.get_active_member + check_role, the
+# same rules as get_current_member): GET /events also takes the workspace id from the query,
+# because a browser EventSource cannot send the X-Workspace-Id header (roadmap 6.1).
+OWN_MEMBER_CHECK = {
+    "app.api.v1.events.router:events",
+}
 # Signed in, but not tied to one workspace.
 USER_LEVEL = {
     "app.api.v1.auth.router:get_me",
@@ -66,13 +72,15 @@ def test_every_endpoint_is_tenant_scoped_or_listed() -> None:
         calls = set(_calls(route.dependant))
         if deps.get_current_member in calls or name in PUBLIC:
             continue
+        if name in OWN_MEMBER_CHECK and deps.get_current_user in calls:
+            continue
         if name in USER_LEVEL and deps.get_current_user in calls:
             continue
         unguarded.append(name)
 
     assert unguarded == []
     # Keep the lists honest: an entry whose endpoint is gone or renamed must be removed.
-    missing = (PUBLIC | USER_LEVEL) - seen
+    missing = (PUBLIC | USER_LEVEL | OWN_MEMBER_CHECK) - seen
     if not settings.is_development:
         missing = {n for n in missing if not n.startswith("app.devtools.")}
     assert missing == set()
