@@ -83,8 +83,11 @@ class HourlyOut(BaseModel):
 
 
 class SetupOut(BaseModel):
-    form_created: bool
-    channel_and_worker: bool
+    """Persiapan awal checklist on the empty dashboard (roadmap 4.5); each step is its own flag."""
+
+    form_created: bool  # a structure exists
+    test_run_done: bool  # a chat test finished (audit `form.test_run`, written by 3.12)
+    channel_and_worker: bool  # at least one extension worker has joined
     has_reports: bool
 
 

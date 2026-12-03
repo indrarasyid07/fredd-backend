@@ -22684,6 +22684,10 @@
             "type": "boolean",
             "title": "Form Created"
           },
+          "test_run_done": {
+            "type": "boolean",
+            "title": "Test Run Done"
+          },
           "channel_and_worker": {
             "type": "boolean",
             "title": "Channel And Worker"
@@ -22696,10 +22700,12 @@
         "type": "object",
         "required": [
           "form_created",
+          "test_run_done",
           "channel_and_worker",
           "has_reports"
         ],
-        "title": "SetupOut"
+        "title": "SetupOut",
+        "description": "Persiapan awal checklist on the empty dashboard (roadmap 4.5); each step is its own flag."
       },
       "ShareKpiOut": {
         "properties": {

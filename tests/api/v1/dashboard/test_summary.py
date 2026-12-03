@@ -8,9 +8,11 @@ from typing import Any
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.audit import service as audit
 from app.modules.auth.models import User
 from app.modules.channels.models import Channel
 from app.modules.conversations.models import Message
+from app.modules.dashboard import repository as dashboard_repo
 from app.modules.dashboard import service
 from app.modules.dashboard.service import largest_remainder
 from app.modules.extension_workers.models import ExtensionWorker
@@ -164,6 +166,7 @@ async def test_other_workspace_sees_nothing(
     assert data["conditions"]["total"] == 0 and len(data["daily"]) == 7
     assert data["setup"] == {
         "form_created": False,
+        "test_run_done": False,
         "channel_and_worker": False,
         "has_reports": False,
     }
@@ -208,3 +211,29 @@ async def test_blurry_photos_asked_again_today(db: AsyncSession, organization: W
     await db.flush()
     kpis = (await service.summary(db, organization.id, now=NOW)).kpis
     assert kpis.completion.blurry_rejected == 2
+
+
+async def test_setup_steps_are_independent(
+    client: AsyncClient, db: AsyncSession, organization: Workspace, user: User
+) -> None:
+    """A finished chat test ticks its step even before any structure or worker exists, and a
+    test in another workspace does not count."""
+    other = Workspace(name="Dinas Lain", type="organization")
+    db.add(other)
+    await db.flush()
+    await audit.record(
+        db, workspace_id=other.id, actor_user_id=user.id, action=dashboard_repo.TEST_RUN_ACTION
+    )
+    await sign_in(client, user.email, organization.id)
+    assert (await client.get(URL)).json()["data"]["setup"]["test_run_done"] is False
+
+    await audit.record(
+        db,
+        workspace_id=organization.id,
+        actor_user_id=user.id,
+        action=dashboard_repo.TEST_RUN_ACTION,
+    )
+    await service.forget(organization.id)
+    setup = (await client.get(URL)).json()["data"]["setup"]
+    assert setup["test_run_done"] is True
+    assert setup["form_created"] is False and setup["channel_and_worker"] is False

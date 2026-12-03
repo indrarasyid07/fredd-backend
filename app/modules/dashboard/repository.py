@@ -220,19 +220,24 @@ async def blurry_refused(
     return int(row.scalar_one())
 
 
-async def setup_flags(db: AsyncSession, workspace_id: uuid.UUID) -> tuple[bool, bool, bool]:
-    """(has a structure, has an active worker, has a report)."""
+# Audit action written when a chat test of a structure finishes (the wizard's Uji step, 3.12).
+TEST_RUN_ACTION = "form.test_run"
+
+
+async def setup_flags(db: AsyncSession, workspace_id: uuid.UUID) -> tuple[bool, bool, bool, bool]:
+    """(has a structure, has finished a chat test, has an active worker, has a report)."""
     row = await db.execute(
         text(
             "select exists (select 1 from forms where workspace_id = :ws), "
+            "exists (select 1 from audit_logs where workspace_id = :ws and action = :test), "
             "exists (select 1 from extension_workers where workspace_id = :ws "
             "  and status = 'active'), "
             "exists (select 1 from reports where workspace_id = :ws)"
         ),
-        {"ws": workspace_id},
+        {"ws": workspace_id, "test": TEST_RUN_ACTION},
     )
-    forms, workers, reports = row.one()
-    return bool(forms), bool(workers), bool(reports)
+    forms, tested, workers, reports = row.one()
+    return bool(forms), bool(tested), bool(workers), bool(reports)
 
 
 async def choice_counts(
