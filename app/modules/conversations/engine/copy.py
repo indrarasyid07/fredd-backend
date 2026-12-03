@@ -33,6 +33,7 @@ AGENT_PAUSED = (
     "pertanyaan terakhir."
 )
 THREE_FAILS = "Sudah 3 kali jawaban belum sesuai. Mau bagaimana?"
+TYPE_INSTEAD = "Untuk pertanyaan ini, mohon ketik jawabannya ya."
 VOICE_LATER = "Pesan suara belum bisa saya baca untuk pertanyaan ini. Mohon ketik jawabannya."
 SUBMIT_FIRST = "Laporan siap dikirim. Tekan *Kirim sekarang* atau *Ubah jawaban*."
 CONFIRM_FIRST = "Mohon jawab *Ya* atau *Ubah* dulu."
