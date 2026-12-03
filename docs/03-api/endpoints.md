@@ -46,7 +46,8 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 
 | Method | Path | Peran |
 |---|---|---|
-| GET, POST | `/forms` | reviewer / form_editor. **Ada**: daftar terbaru dulu (cursor); POST membuat form `draft` + versi 1 sebagai draf |
+| GET, POST | `/forms` | reviewer / form_editor. **Ada**: daftar terbaru dulu (cursor), filter `?project_id=` (2.8); POST membuat form `draft` + versi 1 sebagai draf, `project_id` opsional (proyek workspace ini, lain → 404 `project_not_found`) |
+| PUT | `/forms/{id}/project` | form_editor. **Ada (2.8)**: `{project_id}` memindahkan struktur ke proyek, `null` = keluar dari proyek; berlaku di semua status |
 | POST | `/forms/import` | form_editor. **Ada**: `{filename, content_base64}` (≤ 2 MB `.xlsx`/`.csv`) → isian awal (`layout` `template`/`columns`, `sheet`, `rows_read`, `fields`, `skipped[]`, `warnings[]`); tidak menyimpan apa pun; tak terbaca → 422 `import_file_invalid`. Lihat [forms.md](../06-domain-guides/forms.md#impor-dari-excel--csv) |
 | GET, PATCH | `/forms/{id}` | reviewer / form_editor (hanya draf). **Ada**: PATCH = autosave wizard (`name`, `description`, `definition`, `settings`); tanpa draf → 409 `form_not_editable` |
 | POST, DELETE | `/forms/{id}/draft` | form_editor. **Ada**: POST membuka struktur aktif untuk diubah: draf versi berikutnya, salinan versi aktif; idempoten (draf yang terbuka dikembalikan); audit `form.draft_opened`; diarsipkan → 409 `form_archived`. DELETE membuang draf itu, versi aktif tetap; audit `form.draft_discarded`; form yang belum pernah terbit → 409 `draft_is_only_version`. Lihat [forms.md](../06-domain-guides/forms.md#mengubah-struktur-yang-sudah-aktif) |
@@ -59,6 +60,13 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 | POST | `/forms/{id}/publish` | admin. **Ada**: draf → versi terbit (`published_at`, `current_version_id`), status `active`, audit `form.publish`; masih ada masalah → 422 `form_has_problems`; tanpa draf → 409 `form_not_editable`; diarsipkan → 409 `form_archived` |
 | POST | `/forms/{id}/archive` | admin. **Ada**: status `archived`, audit `form.archive`, idempoten; form arsip tidak bisa diubah atau dipublikasikan |
 | GET | `/form-templates` | form_editor |
+
+## Proyek (folder struktur data, Langkah 2.8)
+
+| Method | Path | Peran |
+|---|---|---|
+| GET, POST | `/projects` | reviewer / form_editor. **Ada**: daftar menurut nama dengan `form_count`; POST `{name}` (≤ 60, spasi dirapikan, unik per workspace tanpa beda huruf → 409 `project_name_taken`), audit `project.create` |
+| PATCH, DELETE | `/projects/{id}` | form_editor. **Ada**: ganti nama (audit `project.rename`); hapus hanya foldernya, struktur di dalamnya menjadi tanpa proyek (audit `project.delete`); proyek workspace lain → 404 `project_not_found` |
 
 ## Data rujukan
 

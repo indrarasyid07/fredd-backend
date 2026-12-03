@@ -21,7 +21,13 @@ from app.modules.ai import extraction
 from app.modules.audit import service as audit
 from app.modules.forms import errors, importing, repository
 from app.modules.forms.constants import CHOICE_TYPES
-from app.modules.forms.models import Form, FormTemplate, FormTemplateSector, FormVersion
+from app.modules.forms.models import (
+    Form,
+    FormTemplate,
+    FormTemplateSector,
+    FormVersion,
+    Project,
+)
 from app.modules.forms.schemas import (
     CreateFormRequest,
     DraftFormDefinition,
@@ -34,9 +40,12 @@ from app.modules.forms.schemas import (
     FormImportOut,
     FormOut,
     FormProblem,
+    FormProjectIn,
     FormSettings,
     FormTemplateOut,
     FormTemplateSectorOut,
+    ProjectIn,
+    ProjectOut,
     TemplateChipOut,
     UpdateFormRequest,
     VoiceTestOut,
@@ -112,10 +121,12 @@ async def create_form(
     definition: FormDefinition | DraftFormDefinition,
     description: str | None = None,
     settings: FormSettings | None = None,
+    project_id: uuid.UUID | None = None,
 ) -> Form:
     """A new form in `draft` with version 1 as its editable draft."""
     form = Form(
         workspace_id=workspace_id,
+        project_id=project_id,
         name=name,
         description=description,
         status="draft",
@@ -142,10 +153,17 @@ async def create_form(
 
 
 async def list_forms(
-    db: AsyncSession, workspace_id: uuid.UUID, *, before: list[str] | None, limit: int
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    *,
+    before: list[str] | None,
+    limit: int,
+    project_id: uuid.UUID | None = None,
 ) -> tuple[list[FormOut], uuid.UUID | None]:
     """A page of the workspace's forms, newest first, and the last id when more follow."""
-    forms = await repository.list_forms(db, workspace_id, before=_parse_id(before), limit=limit)
+    forms = await repository.list_forms(
+        db, workspace_id, before=_parse_id(before), limit=limit, project_id=project_id
+    )
     more = None
     if len(forms) > limit:
         forms = forms[:limit]
@@ -169,6 +187,8 @@ async def create_wizard_form(
     db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, body: CreateFormRequest
 ) -> FormDetailOut:
     await _check_settings(db, body.settings)
+    if body.project_id is not None:
+        await _project(db, workspace_id, body.project_id)
     form = await create_form(
         db,
         workspace_id,
@@ -177,6 +197,7 @@ async def create_wizard_form(
         body.definition,
         description=body.description,
         settings=body.settings,
+        project_id=body.project_id,
     )
     return await get_form_detail(db, workspace_id, form.id)
 
@@ -575,6 +596,7 @@ def _form_out(form: Form, draft: FormVersion | None, current: FormVersion | None
         current_version=current.version if current is not None else None,
         published_at=current.published_at if current is not None else None,
         field_count=_field_count(draft or current),
+        project_id=form.project_id,
         created_at=form.created_at,
         updated_at=form.updated_at,
     )
@@ -601,3 +623,112 @@ async def _detail(db: AsyncSession, form: Form, draft: FormVersion | None = None
         if draft is not None
         else None,
     )
+
+
+# --- Projects (roadmap 2.8, D9) ------------------------------------------------------------------
+
+
+async def _project(db: AsyncSession, workspace_id: uuid.UUID, project_id: uuid.UUID) -> Project:
+    project = await repository.get_project(db, workspace_id, project_id)
+    if project is None:
+        raise errors.ProjectNotFound()
+    return project
+
+
+def _project_out(project: Project, form_count: int) -> ProjectOut:
+    return ProjectOut(
+        id=project.id, name=project.name, form_count=form_count, created_at=project.created_at
+    )
+
+
+async def list_projects(db: AsyncSession, workspace_id: uuid.UUID) -> list[ProjectOut]:
+    return [_project_out(p, n) for p, n in await repository.list_projects(db, workspace_id)]
+
+
+async def create_project(
+    db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, body: ProjectIn
+) -> ProjectOut:
+    if await repository.project_name_taken(db, workspace_id, body.name):
+        raise errors.ProjectNameTaken()
+    project = Project(workspace_id=workspace_id, name=body.name)
+    db.add(project)
+    await db.flush()
+    await audit.record(
+        db,
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        action="project.create",
+        target=str(project.id),
+        details={"name": project.name},
+    )
+    await db.commit()
+    await db.refresh(project)
+    return _project_out(project, 0)
+
+
+async def rename_project(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    body: ProjectIn,
+) -> ProjectOut:
+    project = await _project(db, workspace_id, project_id)
+    if await repository.project_name_taken(db, workspace_id, body.name, other_than=project.id):
+        raise errors.ProjectNameTaken()
+    before = project.name
+    project.name = body.name
+    await audit.record(
+        db,
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        action="project.rename",
+        target=str(project.id),
+        details={"from": before, "name": project.name},
+    )
+    await db.commit()
+    await db.refresh(project)
+    return _project_out(project, await repository.count_project_forms(db, project.id))
+
+
+async def delete_project(
+    db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, project_id: uuid.UUID
+) -> int:
+    """Remove the folder only: its forms stay, without a project. Returns how many were in it."""
+    project = await _project(db, workspace_id, project_id)
+    moved = await repository.count_project_forms(db, project.id)
+    await audit.record(
+        db,
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        action="project.delete",
+        target=str(project.id),
+        details={"name": project.name, "forms": moved},
+    )
+    await db.delete(project)
+    await db.commit()
+    return moved
+
+
+async def set_form_project(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    form_id: uuid.UUID,
+    body: FormProjectIn,
+) -> FormOut:
+    """Move a form into a project or out of any; works in every status, drafts or not."""
+    form = await repository.get_form_for_update(db, workspace_id, form_id)
+    if form is None:
+        raise errors.FormNotFound()
+    if body.project_id is not None:
+        await _project(db, workspace_id, body.project_id)
+    form.project_id = body.project_id
+    await db.commit()
+    await db.refresh(form)
+    drafts = await repository.get_drafts(db, [form.id])
+    current = None
+    if form.current_version_id is not None:
+        current = (await repository.get_versions(db, [form.current_version_id])).get(
+            form.current_version_id
+        )
+    return _form_out(form, drafts.get(form.id), current)

@@ -3,9 +3,9 @@ autosave and discard the draft, import starter fields from a spreadsheet (form_e
 and archive (admin)."""
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.api.deps import DB, AdminMember, EditorMember, ReviewerMember
 from app.api.pagination import Cursor, Limit, decode_cursor, encode_cursor
@@ -20,6 +20,7 @@ from app.modules.forms.schemas import (
     FormImportOut,
     FormImportRequest,
     FormOut,
+    FormProjectIn,
     UpdateFormRequest,
     VoiceTestOut,
     VoiceTestRequest,
@@ -32,9 +33,17 @@ _GUARDS: dict[int | str, dict[str, Any]] = {400: _ERR, 401: _ERR, 403: _ERR, 404
 
 
 @router.get("", response_model=ApiResponse[list[FormOut]], responses=_GUARDS)
-async def list_forms(member: ReviewerMember, db: DB, limit: Limit = 20, cursor: Cursor = None):
+async def list_forms(
+    member: ReviewerMember,
+    db: DB,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+    project_id: Annotated[
+        uuid.UUID | None, Query(description="Hanya struktur di proyek ini (Langkah 2.8).")
+    ] = None,
+):
     items, more = await service.list_forms(
-        db, member.workspace.id, before=decode_cursor(cursor, 1), limit=limit
+        db, member.workspace.id, before=decode_cursor(cursor, 1), limit=limit, project_id=project_id
     )
     next_cursor = encode_cursor([str(more)]) if more else None
     return ok(
@@ -144,3 +153,18 @@ async def discard_draft(form_id: uuid.UUID, member: EditorMember, db: DB):
 async def archive_form(form_id: uuid.UUID, member: AdminMember, db: DB):
     form = await service.archive_form(db, member.workspace.id, member.member.user_id, form_id)
     return ok(form, message="Struktur data diarsipkan.")
+
+
+@router.put("/{form_id}/project", response_model=ApiResponse[FormOut], responses=_GUARDS)
+async def move_form_to_project(
+    form_id: uuid.UUID, body: FormProjectIn, member: EditorMember, db: DB
+):
+    """Put the form in a project of this workspace, or take it out of any (`project_id: null`).
+    Works in every status; the form's versions do not change."""
+    form = await service.set_form_project(db, member.workspace.id, form_id, body)
+    message = (
+        "Struktur dipindahkan ke proyek."
+        if body.project_id
+        else "Struktur dikeluarkan dari proyek."
+    )
+    return ok(form, message=message)

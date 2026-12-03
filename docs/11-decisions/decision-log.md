@@ -120,3 +120,10 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Konteks:** Wizard langkah Agent AI menyimpan `answer_modes` per isian, tetapi mesin hanya memakainya untuk lokasi (`name`).
 - **Keputusan:** Mesin mematuhi `choose` (tombol pilihan) dan `voice` (pesan suara). Mode kosong = semua cara. Jawaban ketik yang cocok dengan pilihan tetap diterima walau `type` dimatikan. `range` dan mode lain belum dipakai; wizard menandai `range` "Segera hadir". Gaya bahasa dan pesan suara tetap per organisasi (Pengaturan agent), tidak per struktur.
 - **Akibat:** Tidak ada kolom atau migrasi baru; struktur lama tanpa `answer_modes` berperilaku sama seperti sebelumnya.
+
+
+### B-XXX — Proyek sebagai folder sederhana (Langkah 2.8, D9)
+
+- **Konteks:** Desain wizard punya langkah "Buat folder proyek" dengan banyak rincian (deskripsi, wilayah, periode, warna, ikon, anggota) dan menyebut akses serta unduhan per proyek.
+- **Keputusan (user, 3 Desember 2026):** Tabel `projects` (id, workspace_id, name). Satu struktur di paling banyak satu proyek (`forms.project_id`, `ON DELETE SET NULL`). Nama unik per workspace tanpa beda huruf. Rincian lain dan hak akses per proyek tidak dibuat sekarang.
+- **Akibat:** Menghapus proyek tidak menghapus struktur. Rincian desain tampil sebagai "Segera hadir" di wizard.

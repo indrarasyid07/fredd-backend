@@ -20,6 +20,7 @@ from app.api.v1 import (
     invites,
     join_codes,
     members,
+    projects,
     reference_data,
     reports,
     subjects,
@@ -46,6 +47,7 @@ router.include_router(events.router, prefix="/events", tags=["events"])
 router.include_router(findings.router, prefix="/findings", tags=["findings"])
 router.include_router(reference_data.router, prefix="/reference-data", tags=["reference-data"])
 router.include_router(forms.router, prefix="/forms", tags=["forms"])
+router.include_router(projects.router, prefix="/projects", tags=["projects"])
 router.include_router(form_templates.router, prefix="/form-templates", tags=["forms"])
 router.include_router(join_codes.router, prefix="/forms", tags=["join-codes"])
 router.include_router(
