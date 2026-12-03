@@ -31,7 +31,7 @@ class MonitoredLandOut(BaseModel):
 class CompletionOut(BaseModel):
     # Today's reports with every required field ÷ today's reports × 100; null without reports.
     percent: int | None
-    # Photos refused as blurry today (blur scoring comes with roadmap 5.1; 0 until then).
+    # Photos the bot asked again for as blurry today (roadmap 5.1).
     blurry_rejected: int
 
 

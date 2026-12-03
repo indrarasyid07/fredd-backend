@@ -74,7 +74,12 @@ class ReportPhotoOut(BaseModel):
     position: int
     # Signed link, valid until `expires_at`; null while the file is not in Fluctuz storage.
     url: str | None
+    # A small copy (longest side 192 px) for galleries, same expiry; null for photos stored
+    # before roadmap 5.1: show `url` instead.
+    thumb_url: str | None = None
     expires_at: datetime | None
+    # Scored blurry when it arrived; the bot asked once for a sharper one and kept this one.
+    blurry: bool = False
     # A vision model's note for reviewers (roadmap 12.7): what the photo shows, and a
     # "Perlu dicek (…)" prefix when it is blurry, dark, off topic or contradicts the answers.
     # Advice only; null until checked, or when the check is off or failed.

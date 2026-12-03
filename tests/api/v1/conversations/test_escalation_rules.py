@@ -53,7 +53,7 @@ async def test_suggested_rules_are_off_and_admins_save_them(
         "ask-for-person", "blurry-photos", "infected-report", "no-reply",
     ]  # fmt: skip
     assert not any(r["enabled"] for r in data["rules"]) and data["updated_at"] is None
-    assert "blurry_photo" not in data["available_triggers"]
+    assert "blurry_photo" in data["available_triggers"]  # blur scores since roadmap 5.1
 
     bad = [{**data["rules"][2], "action": "handover"}]
     assert (await client.put(URL, json={"rules": bad})).status_code == 422

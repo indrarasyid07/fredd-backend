@@ -75,7 +75,8 @@ async def test_receipt_photo_fills_the_report_after_confirmation(
     bot.files["nota"] = JPEG
     note, received = await chat.photo("nota")
     ((image, keys, context),) = model.read
-    assert image == JPEG  # read from storage, the same bytes Telegram sent
+    # Read from storage: the copy stored without its metadata.
+    assert image in [data for data, _ in media_store.objects.values()] and image != JPEG
     assert keys[:3] == ("sale_date", "buyer", "commodity")
     assert "Photo question: Kirim foto nota" in context
     assert note.startswith("Dari foto, sepertinya: Tanggal jual *27/11/2026*")
