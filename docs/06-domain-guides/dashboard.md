@@ -27,7 +27,7 @@ Data di balik halaman `/app` ([frontend ui/dashboard.md](https://github.com/indr
 | `monitored_land.points` | Jumlah titik lahan unik pada rentang yang sama |
 | `monitored_land.regencies` | Jumlah kabupaten/kota berbeda di antara titik itu |
 | `completion.percent` | Laporan hari ini dengan semua isian wajib terisi ÷ laporan hari ini × 100, dibulatkan; `null` bila 0 laporan |
-| `completion.blurry_rejected` | Foto hari ini yang ditolak karena `blur_score` di bawah ambang (`report_photos`) |
+| `completion.blurry_rejected` | Foto hari ini yang diminta ulang karena buram: pesan masuk `kind = photo` dengan `payload.media_refused = "blurry"` (5.1). Foto buram yang tetap disimpan setelah diminta ulang tidak dihitung |
 | `conditions` | Hitungan per kondisi untuk laporan pada **rentang yang dipilih** (`range`) |
 | persen kondisi | Dibulatkan dengan metode sisa terbesar sehingga jumlahnya 100 |
 | `top_infected_regions` | Maksimal 2 wilayah dengan `infected` terbanyak (pada rentang); kosong bila tidak ada |

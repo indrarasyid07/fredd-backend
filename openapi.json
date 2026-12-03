@@ -15632,7 +15632,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "BlurryPhotoTrigger",
-        "description": "Blurry photos in a row. Needs blur scores (roadmap 5.1): stored, not yet evaluated."
+        "description": "Blurry photos in a row (blur score below PHOTO_BLUR_THRESHOLD, roadmap 5.1)."
       },
       "BotOut": {
         "properties": {
@@ -21912,6 +21912,17 @@
             ],
             "title": "Url"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -21923,6 +21934,11 @@
               }
             ],
             "title": "Expires At"
+          },
+          "blurry": {
+            "type": "boolean",
+            "title": "Blurry",
+            "default": false
           },
           "ai_note": {
             "anyOf": [
