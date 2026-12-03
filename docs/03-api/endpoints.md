@@ -61,10 +61,11 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 
 | Method | Path | Peran |
 |---|---|---|
-| GET, POST | `/reference-data?type=region\|commodity\|farmer_group\|unit` | reviewer / form_editor. **GET ada**: filter `parent_id`, `level`, `q` (nama/alias), `geometry=true` (GeoJSON, maks. 50 baris); data platform + milik workspace |
+| GET, POST | `/reference-data?type=region\|commodity\|farmer_group\|unit` | reviewer / form_editor. **POST ada (2.9)**: entri milik workspace `{type: commodity\|farmer_group\|unit, value, code?, aliases[]}`; nama/kode kembar (termasuk data platform) → `409 reference_item_duplicate`; wilayah tidak bisa ditambah. **GET ada**: filter `parent_id`, `level`, `q` (nama/alias), `geometry=true` (GeoJSON, maks. 50 baris); data platform + milik workspace |
 | GET | `/reference-data/locate?lat=&lng=` | reviewer. **Ada**: kecamatan, kab/kota, provinsi dari titik GPS |
-| PATCH, DELETE | `/reference-data/{id}` | form_editor |
-| POST | `/reference-data/import` | form_editor (CSV) |
+| GET | `/reference-data/summary` | reviewer. **Ada (2.9)**: jumlah baris per jenis, `platform` dan `workspace` |
+| PATCH, DELETE | `/reference-data/{id}` | form_editor. **Ada (2.9)**: hanya entri milik workspace; baris platform → `403 reference_item_read_only`, milik workspace lain → `404`. Hapus mengosongkan tautan di laporan dan penyuluh (SET NULL) |
+| POST | `/reference-data/import` | form_editor. **Ada (2.9)**: `{type, csv}` (teks CSV ≤ 256 KB, ≤ 2.000 baris; pemisah `,` `;` atau tab; kolom `nama`, `kode`, `alias` dipisah `;`). Semua atau tidak sama sekali: galat per baris di `errors[].field` = `rows.<n>.<kolom>` (n dari 1 = baris data pertama). Nama/kode milik workspace → diperbarui; nama platform → ditolak. Berkas tak terbaca → `422 reference_import_invalid` (`field: csv`) |
 
 ## Penyuluh (extension workers)
 
