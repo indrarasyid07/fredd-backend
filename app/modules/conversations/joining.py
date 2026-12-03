@@ -24,6 +24,7 @@ from app.modules.conversations.engine.machine import extract_join_code
 from app.modules.conversations.engine.parsers import normalize
 from app.modules.conversations.engine.types import Button, ConversationState, Outbound
 from app.modules.conversations.models import Conversation, Message
+from app.modules.events import service as events
 from app.modules.extension_workers import service as workers
 from app.modules.extension_workers.models import FormAssignment
 from app.modules.extension_workers.service import TelegramIdentity
@@ -256,6 +257,9 @@ async def _confirm(db: AsyncSession, chat: Chat, keep: bool) -> list[Outbound]:
         worker = await workers.get_by_id(db, current.extension_worker_id)
         if worker is not None:
             worker.confirmed_at = now_utc()
+            events.emit(db, current.workspace_id, "worker.joined", {
+                "worker_id": worker.id, "form_id": current.form_id,
+            })  # fmt: skip
         form = await forms.get_form(db, current.workspace_id, current.form_id)
         voice = (form.settings or {}).get("input_mode") == "voice"
         agent = await agent_settings.get_settings(db, current.workspace_id)

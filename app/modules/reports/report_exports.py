@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.storage import get_storage
 from app.core.time import now_utc
 from app.modules.audit import service as audit
+from app.modules.events import service as events
 from app.modules.forms import service as forms
 from app.modules.reports import exports, repository
 from app.modules.reports.errors import (
@@ -240,6 +241,9 @@ async def run_export(db: AsyncSession, export_id: uuid.UUID) -> None:
         if failed is not None:
             failed.status, failed.error = "failed", _FAILED
             failed.finished_at = now_utc()
+            events.emit(
+                db, failed.workspace_id, "export.ready", {"id": failed.id, "status": "failed"}
+            )
             await db.commit()
 
 
@@ -257,6 +261,7 @@ async def _write(db: AsyncSession, row: ReportExport) -> None:
     now = now_utc()
     if len(rows) > MAX_EXPORT_ROWS:
         row.status, row.error, row.finished_at = "failed", _TOO_LARGE, now
+        events.emit(db, workspace_id, "export.ready", {"id": row.id, "status": "failed"})
         await db.commit()
         return
 
@@ -321,6 +326,7 @@ async def _write(db: AsyncSession, row: ReportExport) -> None:
     row.row_count = len(rows)
     row.finished_at = now
     row.expires_at = now + KEEP_FILES
+    events.emit(db, row.workspace_id, "export.ready", {"id": row.id, "status": "done"})
     await db.commit()
 
 

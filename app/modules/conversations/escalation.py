@@ -15,6 +15,7 @@ from app.modules.audit import service as audit
 from app.modules.channels.models import Channel
 from app.modules.conversations.engine.types import ConversationState
 from app.modules.conversations.models import Conversation
+from app.modules.events import service as events
 from app.modules.forms.models import Form
 
 
@@ -53,6 +54,7 @@ async def hand_over(
     conversation.state = state.to_json()
     conversation.status = "needs_help"
     conversation.next_reminder_at = None
+    needs_help(db, conversation)
     await audit.record(
         db,
         workspace_id=conversation.workspace_id,
@@ -75,3 +77,13 @@ async def alert(
 ) -> None:
     """A line in the activity log for admins; the chat carries on."""
     await _record(db, conversation, "rule_alert", "needs_review", {**details, **_rule(rule)})
+
+
+def needs_help(db: AsyncSession, conversation: Conversation) -> None:
+    """Tell dashboards a chat waits for an admin (roadmap 6.1): the badge and queue reload."""
+    events.emit(
+        db,
+        conversation.workspace_id,
+        "conversation.needs_help",
+        {"conversation_id": conversation.id},
+    )

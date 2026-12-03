@@ -4685,6 +4685,105 @@
         }
       }
     },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Events",
+        "operationId": "events_api_v1_events_get",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif, seperti header `X-Workspace-Id`: EventSource di browser tidak bisa mengirim header.",
+              "title": "Workspace Id"
+            },
+            "description": "Workspace aktif, seperti header `X-Workspace-Id`: EventSource di browser tidak bisa mengirim header."
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`report.created`, `report.updated`, `worker.activity`, `worker.joined`, `conversation.needs_help`, `export.ready`.",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/findings": {
       "get": {
         "tags": [
@@ -15789,7 +15888,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "BlurryPhotoTrigger",
-        "description": "Blurry photos in a row. Needs blur scores (roadmap 5.1): stored, not yet evaluated."
+        "description": "Blurry photos in a row (blur score below PHOTO_BLUR_THRESHOLD, roadmap 5.1)."
       },
       "BotOut": {
         "properties": {
@@ -22069,6 +22168,17 @@
             ],
             "title": "Url"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -22080,6 +22190,11 @@
               }
             ],
             "title": "Expires At"
+          },
+          "blurry": {
+            "type": "boolean",
+            "title": "Blurry",
+            "default": false
           },
           "ai_note": {
             "anyOf": [

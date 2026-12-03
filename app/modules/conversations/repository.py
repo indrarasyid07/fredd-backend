@@ -118,6 +118,37 @@ async def list_chat_messages(
     return list(rows)
 
 
+async def recent_inbound(
+    db: AsyncSession, conversation_id: uuid.UUID, before: uuid.UUID, limit: int
+) -> list[Message]:
+    """The conversation's inbound messages sent before message `before`, newest first."""
+    rows = await db.scalars(
+        select(Message)
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.direction == "in",
+            Message.id < before,  # UUID v7: creation order
+        )
+        .order_by(Message.id.desc())
+        .limit(limit)
+    )
+    return list(rows)
+
+
+async def media_details(
+    db: AsyncSession, conversation_id: uuid.UUID, keys: list[str]
+) -> dict[str, dict[str, Any]]:
+    """The payload of each stored file of the conversation, by its storage key."""
+    if not keys:
+        return {}
+    rows = await db.execute(
+        select(Message.media_key, Message.payload).where(
+            Message.conversation_id == conversation_id, Message.media_key.in_(keys)
+        )
+    )
+    return {key: payload for key, payload in rows if key}
+
+
 TopicRow = tuple[FormAssignment, str, str]  # assignment, organization name, form name
 
 

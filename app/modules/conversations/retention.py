@@ -14,6 +14,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import images
 from app.core.storage import get_storage
 from app.core.time import now_utc
 from app.modules.conversations import repository
@@ -46,6 +47,8 @@ async def _delete_messages(
     for key in keys:
         if key not in kept:
             await storage.delete(key)
+            if images.is_image_key(key):
+                await storage.delete(images.thumb_key(key))
     await repository.delete_messages(db, [message_id for message_id, _ in rows])
     return len(rows)
 

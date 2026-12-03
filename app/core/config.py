@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     media_dir: str = "var/media"
     # Telegram bots cannot download files above 20 MB.
     media_max_bytes: int = 20 * 1024 * 1024
+    # Photos scoring below this (edge variance, app/core/images.py) are blurry: the bot asks once
+    # for a sharper one. 0 turns the check off.
+    photo_blur_threshold: float = 20.0
 
     # Speech to text (roadmap 12, D7). "fake" reads the audio as the spoken text (development,
     # devtools, tests) and only runs for Voice Lab topics; "openai" transcribes every voice note
