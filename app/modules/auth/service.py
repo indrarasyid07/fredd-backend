@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import uuid
 from datetime import timedelta
 
 from fastapi import BackgroundTasks
@@ -25,6 +26,7 @@ from app.modules.auth.schemas import (
     MeResponse,
     RegisterRequest,
     ResetPasswordRequest,
+    SessionOut,
     UserOut,
 )
 from app.modules.workspaces import service as workspaces_service
@@ -53,7 +55,10 @@ async def login(
 
     user = await repository.get_user_by_email(db, email)
     password_hash = user.password_hash if user else None
-    if user is None or not await asyncio.to_thread(verify_password, password, password_hash):
+    # Always hash, also for an unknown email (against a dummy hash), so the response time does
+    # not tell which emails have an account.
+    valid = await asyncio.to_thread(verify_password, password, password_hash)
+    if user is None or not valid:
         await rate_limit.hit(email_key, LOGIN_WINDOW_SECONDS)
         await rate_limit.hit(ip_key, LOGIN_WINDOW_SECONDS)
         raise errors.InvalidCredentials()
@@ -94,6 +99,41 @@ async def _start_session(
 async def _ensure_workspace(db: AsyncSession, user: User) -> None:
     """Every verified user owns a personal workspace (ROADMAP 1.2); the caller commits."""
     await workspaces_service.ensure_personal_workspace(db, user_id=user.id, user_name=user.name)
+
+
+async def list_sessions(db: AsyncSession, user: User, token: str) -> list[SessionOut]:
+    """The user's signed-in browsers, most recently used first; `current` marks this one."""
+    current = hash_token(token)
+    return [
+        SessionOut(
+            id=s.id,
+            user_agent=s.user_agent,
+            ip=str(s.ip) if s.ip is not None else None,
+            created_at=s.created_at,
+            last_seen_at=s.last_seen_at,
+            current=s.token_hash == current,
+        )
+        for s in await repository.list_active_sessions(db, user.id, now_utc())
+    ]
+
+
+async def revoke_session(db: AsyncSession, user: User, token: str, session_id: uuid.UUID) -> None:
+    """Sign out one other browser of the user's. The current one signs out with /auth/logout."""
+    sessions = await repository.list_active_sessions(db, user.id, now_utc())
+    found = next((s for s in sessions if s.id == session_id), None)
+    if found is None:
+        raise errors.SessionNotFound()
+    if found.token_hash == hash_token(token):
+        raise errors.CurrentSession()
+    await repository.revoke_session(db, user.id, session_id, now_utc())
+    await db.commit()
+
+
+async def revoke_other_sessions(db: AsyncSession, user: User, token: str) -> int:
+    """Sign out every browser of the user's except this one; returns how many."""
+    count = await repository.revoke_other_sessions(db, user.id, hash_token(token), now_utc())
+    await db.commit()
+    return count
 
 
 async def logout(db: AsyncSession, token: str) -> None:

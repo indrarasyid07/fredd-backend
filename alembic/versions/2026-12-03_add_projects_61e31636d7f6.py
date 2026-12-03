@@ -1,7 +1,7 @@
 """add projects
 
 Revision ID: 61e31636d7f6
-Revises: 66cc7fa125dc
+Revises: 3b7e5d1a9c42
 Create Date: 2026-12-03 11:54:38.288656
 
 """
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "61e31636d7f6"
-down_revision: str | Sequence[str] | None = "66cc7fa125dc"
+down_revision: str | Sequence[str] | None = "3b7e5d1a9c42"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

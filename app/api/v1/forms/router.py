@@ -10,6 +10,8 @@ from fastapi import APIRouter, Query
 from app.api.deps import DB, AdminMember, EditorMember, ReviewerMember
 from app.api.pagination import Cursor, Limit, decode_cursor, encode_cursor
 from app.api.responses import ApiErrorResponse, ApiResponse, Pagination, ok
+from app.modules.agent import service as agent
+from app.modules.agent.schemas import FormTestIn, FormTestOut
 from app.modules.forms import service
 from app.modules.forms.schemas import (
     CreateFormRequest,
@@ -101,6 +103,21 @@ async def voice_test(form_id: uuid.UUID, body: VoiceTestRequest, member: EditorM
 async def validate_form(form_id: uuid.UUID, member: EditorMember, db: DB):
     """Automatic checks of the draft. Problems are data, not a failed request: always 200."""
     return ok(await service.check_form(db, member.workspace.id, form_id))
+
+
+@router.post(
+    "/{form_id}/test-sessions",
+    response_model=ApiResponse[FormTestOut],
+    responses={**_GUARDS, 409: _ERR},
+)
+async def test_form(form_id: uuid.UUID, data: FormTestIn, member: EditorMember, db: DB):
+    """The wizard's Uji step (roadmap 3.12): replay the test chat on the draft with the bot's
+    engine. Nothing is stored or sent; a finished test ticks "Uji coba chat" on the setup
+    checklist."""
+    result = await agent.run_form_test(
+        db, member.workspace.id, member.member.user_id, form_id, data
+    )
+    return ok(result)
 
 
 @router.post(

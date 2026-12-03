@@ -16,7 +16,7 @@ from app.modules.forms import service as forms
 from app.modules.forms.models import Form, FormVersion
 from app.modules.forms.schemas import FormDefinition
 from app.modules.reports import service
-from app.modules.reports.models import Report
+from app.modules.reports.models import Report, ReportPhoto
 from app.modules.workspaces.models import Workspace
 from tests.conftest import add_member, sign_in
 from tests.form_definitions import crop_survey
@@ -168,6 +168,28 @@ async def test_photos_get_signed_links_only_when_stored(
     assert photos[0]["expires_at"] is not None
     # Still a Telegram reference (its copy failed): no link rather than a broken one.
     assert (photos[1]["url"], photos[1]["expires_at"]) == (None, None)
+    assert photos[0]["thumb_url"] is None and photos[0]["blurry"] is False  # stored before 5.1
+
+
+async def test_photo_has_a_thumbnail_and_its_blur(
+    admin: AsyncClient, db: AsyncSession, topic: Topic, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Signing:
+        async def signed_url(self, key: str, seconds: int) -> str:
+            return f"https://files.example/{key}"
+
+    monkeypatch.setattr("app.core.storage.override", Signing())
+    report = await topic.report(db)
+    stored = await db.scalar(
+        select(ReportPhoto).where(ReportPhoto.report_id == report.id, ReportPhoto.position == 0)
+    )
+    assert stored is not None
+    stored.thumb_key, stored.blur_score = "workspaces/x/messages/a.thumb.jpg", 4.2
+    await db.commit()
+
+    photo = (await admin.get(f"{URL}/{report.id}")).json()["data"]["photos"][0]
+    assert photo["thumb_url"] == "https://files.example/workspaces/x/messages/a.thumb.jpg"
+    assert photo["blurry"] is True
 
 
 async def test_old_report_keeps_its_version_labels(

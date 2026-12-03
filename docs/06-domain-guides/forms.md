@@ -73,6 +73,13 @@ Keduanya: maksimal 50 isian, label kembar diberi akhiran (`Nama 2`), pilihan Seh
 
 `answer_modes` kosong = semua cara untuk tipe itu boleh.
 
+**Yang dipakai mesin percakapan (Langkah 2.10):**
+- `choose` pada pilihan tunggal: tanpa `choose`, pilihan tidak dikirim sebagai tombol, melainkan daftar bernomor untuk diketik. Jawaban ketik yang cocok dengan pilihan tetap diterima walau `type` dimatikan (di WhatsApp orang sering mengetik).
+- `voice`: tanpa `voice` (pada tipe yang mengenal `voice`), pesan suara untuk pertanyaan itu dijawab "Untuk pertanyaan ini, mohon ketik jawabannya ya." dan tidak dibaca.
+- `name` pada lokasi: tanpa `name`, nama tempat yang diketik tidak diterima (sudah sejak 3.7).
+- `range` (angka), `map`/`live` (lokasi), `pick` (tanggal), `send`/`camera` (media), `photo`/`file` (dokumen): disimpan tetapi belum mengubah perilaku bot. Di wizard, `range` ditandai "Segera hadir" dan tidak aktif untuk isian baru.
+- Gaya bahasa dan pesan suara jadi teks berlaku per organisasi (Pengaturan agent), bukan per struktur; foto buram dicatat AI untuk peninjau, tidak diminta ulang.
+
 ### Properti isian
 
 | Properti | Berlaku untuk | Arti |
@@ -141,6 +148,7 @@ Galat bentuk (tipe salah, properti tidak dikenal, pola `key`) memakai kode umum 
 
 | Fungsi | Hasil |
 |---|---|
+| `get_testable_definition(db, workspace_id, form)` | `(FormDefinition, version_id)` untuk langkah Uji (3.12): draf bila ada, selain itu versi terbit; draf belum lengkap → `DraftNotTestable` (422) |
 | `get_version_definition(db, workspace_id, version_id, published_only=True)` | `VersionDefinition(form_id, version_id, version, published, definition)`; draf dianggap tidak ada kecuali `published_only=False` (langkah Uji di wizard) |
 | `get_form(db, workspace_id, form_id)` | `Form`, atau `FormNotFound` (404) untuk form workspace lain |
 | `create_form(db, workspace_id, user_id, name, definition, description=None)` | Form `draft` dengan versi 1 sebagai draf; juga untuk fixture tes domain lain |

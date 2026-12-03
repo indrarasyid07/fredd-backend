@@ -58,6 +58,14 @@ class ImportFileInvalid(AppError):
     message = "Berkas tidak bisa dibaca."
 
 
+class DraftNotTestable(AppError):
+    """The wizard test (roadmap 3.12) needs a complete definition: the draft, else the version."""
+
+    status_code = 422
+    code = "draft_not_testable"
+    message = "Struktur ini belum lengkap untuk diuji. Lengkapi isiannya dulu, lalu coba lagi."
+
+
 class ProjectNotFound(NotFound):
     """Unknown id, or a project of another workspace (404, never 403)."""
 
