@@ -154,3 +154,36 @@ async def upsert_platform_items(db: AsyncSession, rows: list[dict[str, Any]]) ->
 
 def _escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+async def counts(db: AsyncSession, workspace_id: uuid.UUID) -> list[tuple[str, bool, int]]:
+    """(type, is platform, rows) for every type the workspace can see."""
+    query = (
+        select(_R.type, _R.workspace_id.is_(None), func.count())
+        .where(_visible(workspace_id))
+        .group_by(_R.type, _R.workspace_id.is_(None))
+    )
+    return [(r[0], bool(r[1]), int(r[2])) for r in (await db.execute(query)).all()]
+
+
+async def get_own(
+    db: AsyncSession, workspace_id: uuid.UUID, item_id: uuid.UUID
+) -> ReferenceData | None:
+    return await db.scalar(select(_R).where(_R.id == item_id, _R.workspace_id == workspace_id))
+
+
+async def list_visible_of_type(
+    db: AsyncSession, workspace_id: uuid.UUID, type_: str
+) -> list[ReferenceData]:
+    """Every row of one type the workspace sees; for duplicate checks and the import. Small
+    lists only: never called for regions."""
+    query = select(_R).where(_visible(workspace_id), _R.type == type_)
+    return list(await db.scalars(query))
+
+
+async def unit_aliases(
+    db: AsyncSession, workspace_id: uuid.UUID
+) -> list[tuple[str, str, list[str]]]:
+    """(unit code, name, aliases) of every unit the workspace sees."""
+    query = select(_R.code, _R.value, _R.aliases).where(_visible(workspace_id), _R.type == "unit")
+    return [(r[0] or r[1], r[1], list(r[2] or [])) for r in (await db.execute(query)).all()]

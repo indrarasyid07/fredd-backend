@@ -54,6 +54,7 @@ from app.modules.conversations.engine.types import (
 from app.modules.forms import service as forms
 from app.modules.forms.models import Form
 from app.modules.forms.schemas import FormDefinition
+from app.modules.reference_data import service as reference_data
 from app.modules.workspaces import repository as workspaces_repo
 from app.modules.workspaces.service import ActiveMember
 
@@ -232,6 +233,7 @@ async def _replay(
         topics=[Topic(str(form.id), copy.topic_title(organization, form.name))],
         definition=definition,
         topic_label=copy.topic_title(organization, form.name),
+        units=await reference_data.unit_aliases(db, workspace_id),
         voice_mode=voice_mode,
         agent=voice_of(agent),
     )

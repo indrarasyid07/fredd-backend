@@ -78,7 +78,7 @@ Kode gabung adalah rahasia setingkat undangan: acak 40 bit, tidak pernah turunan
 ## Berkas
 
 - Bucket privat. Foto dilayani lewat URL bertanda tangan berumur 10 menit.
-- Validasi tipe dan ukuran media sebelum disimpan.
+- Validasi tipe dan ukuran media sebelum disimpan. Gambar didekode lalu disimpan ulang tanpa metadata (EXIF/XMP: lokasi, perangkat); yang tidak bisa didekode ditolak (Langkah 5.1).
 - Gambar blog memakai awalan **publik** yang terpisah dari bucket privat ini ([articles.md](../06-domain-guides/articles.md#media)); foto laporan tidak pernah di sana.
 
 ## Data pribadi

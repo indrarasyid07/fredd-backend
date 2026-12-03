@@ -355,9 +355,12 @@ Kedua endpoint dibuka langsung oleh browser, jadi mereka mengalihkan, bukan meng
 - **Konfigurasi Google Cloud:** daftarkan *Authorized redirect URI* `{APP_BASE_URL}/api/v1/auth/google/callback` (mis. `http://localhost:8080/api/v1/auth/google/callback` untuk Docker).
 - **Belum dikerjakan:** `require_sso` dan domain yang diizinkan per workspace menunggu modul workspaces.
 
-## Endpoint sesi lain (setelah irisan 1)
+## Endpoint sesi lain (Ada, Langkah 9.3)
 
 | Method | Path | Catatan |
 |---|---|---|
-| GET | `/api/v1/auth/sessions` | Daftar sesi aktif milik user (halaman Keamanan) |
-| DELETE | `/api/v1/auth/sessions/{id}` | Keluarkan sesi lain; tidak bisa menghapus sesi saat ini (pakai logout) |
+| GET | `/api/v1/auth/sessions` | Sesi aktif milik user (belum dicabut, belum kedaluwarsa), terbaru dipakai di atas: `id`, `user_agent`, `ip`, `created_at`, `last_seen_at` (diperbarui paling sering tiap 5 menit), `current` |
+| DELETE | `/api/v1/auth/sessions/{id}` | Keluarkan satu sesi lain milik sendiri. Sesi orang lain atau yang sudah berakhir → `404 session_not_found`; sesi yang sedang dipakai → `409 current_session` (pakai logout) |
+| POST | `/api/v1/auth/sessions/revoke-others` | Keluarkan semua sesi lain milik sendiri; `data.revoked` = jumlahnya |
+
+Ketiganya hanya butuh login (tidak terikat workspace), seperti `/auth/me`.

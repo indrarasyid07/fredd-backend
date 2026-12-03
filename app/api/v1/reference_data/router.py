@@ -1,17 +1,26 @@
 """Reference data visible to the active workspace: platform rows (Kemendagri regions, standard
-commodities and units) plus the workspace's own. Any member may read."""
+commodities and units) plus the workspace's own. Any member may read; a Structure Editor manages
+the workspace's own commodities, farmer groups and units (roadmap 2.9)."""
 
 import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import DB, ReviewerMember
+from app.api.deps import DB, EditorMember, ReviewerMember
 from app.api.pagination import Cursor, Limit, decode_cursor, encode_cursor
 from app.api.responses import ApiErrorResponse, ApiResponse, Pagination, ok
 from app.modules.reference_data import service
 from app.modules.reference_data.constants import ReferenceType, RegionLevel
-from app.modules.reference_data.schemas import ReferenceItemOut, RegionPathOut
+from app.modules.reference_data.schemas import (
+    ReferenceImportIn,
+    ReferenceImportOut,
+    ReferenceItemIn,
+    ReferenceItemOut,
+    ReferenceItemUpdate,
+    ReferenceSummaryOut,
+    RegionPathOut,
+)
 
 router = APIRouter()
 
@@ -61,3 +70,43 @@ async def locate_point(
     lng: Annotated[float, Query(ge=-180, le=180)],
 ):
     return ok(await service.locate(db, lat=lat, lng=lng))
+
+
+@router.get("/summary", response_model=ApiResponse[ReferenceSummaryOut], responses=_GUARDS)
+async def reference_summary(member: ReviewerMember, db: DB):
+    """How many rows of each type the workspace sees, platform and its own."""
+    return ok(await service.summary(db, member.workspace.id))
+
+
+@router.post("", response_model=ApiResponse[ReferenceItemOut], responses={**_GUARDS, 409: _ERR})
+async def create_reference_item(body: ReferenceItemIn, member: EditorMember, db: DB):
+    item = await service.create_item(db, member.workspace.id, member.member.user_id, body)
+    return ok(item, message="Entri data rujukan ditambahkan.")
+
+
+@router.post(
+    "/import", response_model=ApiResponse[ReferenceImportOut], responses={**_GUARDS, 409: _ERR}
+)
+async def import_reference_data(body: ReferenceImportIn, member: EditorMember, db: DB):
+    """CSV as text; every row error comes back as `errors[].field` = `rows.<n>.<kolom>`."""
+    result = await service.import_csv(db, member.workspace.id, member.member.user_id, body)
+    return ok(
+        result,
+        message=f"{result.created} entri ditambahkan, {result.updated} diperbarui.",
+    )
+
+
+@router.patch(
+    "/{item_id}", response_model=ApiResponse[ReferenceItemOut], responses={**_GUARDS, 409: _ERR}
+)
+async def update_reference_item(
+    item_id: uuid.UUID, body: ReferenceItemUpdate, member: EditorMember, db: DB
+):
+    item = await service.update_item(db, member.workspace.id, member.member.user_id, item_id, body)
+    return ok(item, message="Entri data rujukan disimpan.")
+
+
+@router.delete("/{item_id}", response_model=ApiResponse[None], responses=_GUARDS)
+async def delete_reference_item(item_id: uuid.UUID, member: EditorMember, db: DB):
+    await service.delete_item(db, member.workspace.id, member.member.user_id, item_id)
+    return ok(None, message="Entri data rujukan dihapus.")

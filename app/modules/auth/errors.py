@@ -1,4 +1,4 @@
-from app.core.errors import AppError, Conflict
+from app.core.errors import AppError, Conflict, NotFound
 
 
 class InvalidCredentials(AppError):
@@ -60,3 +60,13 @@ class GoogleError(Exception):
     def __init__(self, reason: str) -> None:
         self.reason = reason  # becomes ?error=<reason> on the login page
         super().__init__(reason)
+
+
+class SessionNotFound(NotFound):
+    code = "session_not_found"
+    message = "Sesi tidak ditemukan atau sudah berakhir."
+
+
+class CurrentSession(Conflict):
+    code = "current_session"
+    message = "Ini sesi yang sedang Anda pakai. Gunakan Keluar untuk mengakhirinya."
