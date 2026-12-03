@@ -43,7 +43,7 @@ from app.modules.conversations.engine.types import (
     SubmitReport,
 )
 from app.modules.forms import calc
-from app.modules.forms.constants import SPOKEN_TYPES
+from app.modules.forms.constants import ANSWER_MODES_BY_TYPE, SPOKEN_TYPES
 from app.modules.forms.schemas import FieldDefinition, FormDefinition
 
 MAX_FAILURES = 3
@@ -568,6 +568,8 @@ def _media(
 
 def _read(f: FieldDefinition, message: Inbound, ctx: EngineContext) -> tuple[Any, str, bool] | str:
     """(value, how it is shown, needs confirmation) or the reason it was not accepted."""
+    if _is_voice_note(message) and not _allows(f, "voice"):
+        return copy.TYPE_INSTEAD  # the admin turned voice off for this question (roadmap 2.10)
     if message.media and message.media.kind == "voice" and f.type != "voice":
         if not _heard(message):
             return copy.VOICE_LATER  # not transcribed: no speech provider, or it failed
@@ -773,13 +775,26 @@ def _equals(answer: Any, expected: Any) -> bool:
 # --- Questions and summary ----------------------------------------------------------------------
 
 
+def _allows(f: FieldDefinition, mode: str) -> bool:
+    """The wizard's "cara menjawab" (roadmap 2.10): no modes set means every way the type has.
+    A mode the type does not have (e.g. voice for a photo) is left to the type's own rules."""
+    if mode not in ANSWER_MODES_BY_TYPE.get(f.type, ()):
+        return True
+    return not f.answer_modes or mode in f.answer_modes
+
+
+def _is_voice_note(message: Inbound) -> bool:
+    """A voice note, transcribed or not."""
+    return message.spoken or (message.media is not None and message.media.kind == "voice")
+
+
 def _question(s: ConversationState, definition: FormDefinition, f: FieldDefinition) -> Outbound:
     asked = [x for x in definition.fields if x.asked and (x.key in s.answers or x.key == f.key)]
     position = len(asked)
     total = sum(1 for x in definition.fields if x.asked)
     text = f"{position}/{total} {f.question}"
     buttons: list[Button] = []
-    if f.type == "single_choice" and len(f.options) <= MAX_BUTTONS:
+    if f.type == "single_choice" and len(f.options) <= MAX_BUTTONS and _allows(f, "choose"):
         buttons = [Button(o.label, f"opt:{o.value}") for o in f.options]
     elif f.type in ("single_choice", "multi_choice"):
         listed = "\n".join(f"{i}. {o.label}" for i, o in enumerate(f.options, 1))
