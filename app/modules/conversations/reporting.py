@@ -521,6 +521,7 @@ async def _apply(run: _Run, step: Step, ctx: EngineContext) -> list[Outbound]:
         elif isinstance(effect, SelectTopic):
             replies.extend(await _switch(run, effect.topic_id))
         elif isinstance(effect, NeedsHelp):
+            escalation.needs_help(run.db, run.conversation)
             await audit.record(
                 run.db,
                 workspace_id=run.conversation.workspace_id,
