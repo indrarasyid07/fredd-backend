@@ -33,7 +33,7 @@ def _words(text: str) -> str:
     return f" {_NOT_A_WORD.sub(' ', text.lower()).strip()} "
 
 
-AVAILABLE_TRIGGERS = ["keyword", "condition", "no_reply"]
+AVAILABLE_TRIGGERS = ["keyword", "condition", "no_reply", "blurry_photo"]
 
 
 async def get_rules(db: AsyncSession, workspace_id: uuid.UUID) -> list[EscalationRule]:
@@ -103,3 +103,13 @@ def condition_rules(rules: list[EscalationRule], condition: str | None) -> list[
 
 def no_reply_rule(rules: list[EscalationRule]) -> EscalationRule | None:
     return next((r for r in rules if r.enabled and r.trigger.type == "no_reply"), None)
+
+
+def blurry_photo_rule(rules: list[EscalationRule], in_a_row: int) -> EscalationRule | None:
+    """The first enabled "Foto buram berulang" rule whose count is reached by exactly this photo,
+    so a long run of blurry photos triggers it once."""
+    for rule in rules:
+        trigger = rule.trigger
+        if rule.enabled and trigger.type == "blurry_photo" and in_a_row == trigger.times:
+            return rule
+    return None

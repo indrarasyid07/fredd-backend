@@ -26,7 +26,7 @@ class KeywordTrigger(BaseModel):
 
 
 class BlurryPhotoTrigger(BaseModel):
-    """Blurry photos in a row. Needs blur scores (roadmap 5.1): stored, not yet evaluated."""
+    """Blurry photos in a row (blur score below PHOTO_BLUR_THRESHOLD, roadmap 5.1)."""
 
     model_config = ConfigDict(extra="forbid")
     type: Literal["blurry_photo"] = "blurry_photo"
@@ -89,7 +89,7 @@ class EscalationRules(BaseModel):
 class EscalationRulesOut(EscalationRules):
     # When an admin last saved them; null while the organization uses the suggested rules.
     updated_at: datetime | None = None
-    # Triggers the platform can evaluate today; blurry_photo waits for blur scores (5.1).
+    # Triggers the platform can evaluate today.
     available_triggers: list[str]
 
 

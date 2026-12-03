@@ -28,7 +28,7 @@ from app.modules.agent.schemas import AgentSettings
 from app.modules.ai import answers, vision
 from app.modules.audit import service as audit
 from app.modules.channels.models import Channel
-from app.modules.conversations import escalation, joining, reminders, repository
+from app.modules.conversations import escalation, joining, media, reminders, repository
 from app.modules.conversations.engine import copy, machine
 from app.modules.conversations.engine.parsers import normalize
 from app.modules.conversations.engine.types import (
@@ -136,6 +136,10 @@ async def _handle(run: _Run, message: Message, back_to: str | None) -> list[Outb
     refused = message.payload.get("media_refused")
     if refused is not None:
         return [Outbound(copy.MEDIA_TOO_LARGE if refused == "too_large" else copy.MEDIA_WRONG_TYPE)]
+    if message.kind == "photo" and message.payload.get("blurry"):
+        blurry = await _blurry_photo(run, message)
+        if blurry is not None:
+            return blurry
     inbound = to_inbound(message)
     if inbound is None:
         return [Outbound(copy.UNSUPPORTED)]
@@ -146,6 +150,33 @@ async def _handle(run: _Run, message: Message, back_to: str | None) -> list[Outb
     if matched is not None and matched.action == "handover":
         return [Outbound(copy.HELP_SENT)]
     return await _engine(run, inbound)
+
+
+async def _blurry_photo(run: _Run, message: Message) -> list[Outbound] | None:
+    """A blurry photo (roadmap 5.1) is asked again once. The next one is kept whatever it looks
+    like, with its score for the reviewer, so a worker who cannot do better is never stuck.
+    Photos of an album are never asked again one by one. "Foto buram berulang" (roadmap 6.7)
+    counts blurry photos in a row. Returns the replies when the photo is not used."""
+    earlier = await repository.recent_inbound(run.db, run.conversation.id, message.id, limit=10)
+    in_a_row = 1
+    for previous in earlier:
+        if not previous.payload.get("blurry"):
+            break
+        in_a_row += 1
+    if run.conversation.status not in ("needs_help", "taken_over"):
+        rules = await agent_rules.get_rules(run.db, run.conversation.workspace_id)
+        rule = agent_rules.blurry_photo_rule(rules, in_a_row)
+        if rule is not None and rule.action == "handover":
+            await escalation.hand_over(run.db, run.conversation, rule, field=run.conversation.step)
+            message.payload = {**message.payload, "media_refused": media.BLURRY}
+            return [Outbound(copy.HELP_SENT)]
+        if rule is not None:
+            await escalation.alert(run.db, run.conversation, rule, trigger="blurry_photo")
+    asked_before = bool(earlier) and earlier[0].payload.get("media_refused") == media.BLURRY
+    if asked_before or message.payload.get("media_group_id"):
+        return None
+    message.payload = {**message.payload, "media_refused": media.BLURRY}
+    return [Outbound(copy.PHOTO_BLURRY)]
 
 
 async def _keyword_rule(run: _Run, inbound: Inbound) -> EscalationRule | None:
@@ -492,6 +523,7 @@ async def _apply(run: _Run, step: Step, ctx: EngineContext) -> list[Outbound]:
         elif isinstance(effect, SelectTopic):
             replies.extend(await _switch(run, effect.topic_id))
         elif isinstance(effect, NeedsHelp):
+            escalation.needs_help(run.db, run.conversation)
             await audit.record(
                 run.db,
                 workspace_id=run.conversation.workspace_id,
@@ -533,6 +565,13 @@ async def _apply(run: _Run, step: Step, ctx: EngineContext) -> list[Outbound]:
 async def _submit(run: _Run, effect: SubmitReport, ctx: EngineContext) -> Outbound:
     conversation = run.conversation
     assert run.definition is not None and conversation.form_version_id is not None
+    files = [
+        ref
+        for value in effect.answers.values()
+        if isinstance(value, list)
+        for ref in value
+        if isinstance(ref, str)
+    ]
     report = await reports.create_report(
         run.db,
         workspace_id=conversation.workspace_id,
@@ -545,6 +584,7 @@ async def _submit(run: _Run, effect: SubmitReport, ctx: EngineContext) -> Outbou
         needs_review=effect.needs_review,
         review_reasons=effect.review_reasons,
         voice=effect.voice,
+        files=await repository.media_details(run.db, conversation.id, files),
     )
     logger.info("report %s created", report.id)
     rules = await agent_rules.get_rules(run.db, conversation.workspace_id)

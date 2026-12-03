@@ -13,6 +13,9 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 | 1 | POST | `/auth/login` | publik | Email + kata sandi → `MeResponse` + cookie sesi; rate limit |
 | 1 | POST | `/auth/logout` | opsional | Cabut sesi saat ini; selalu `200`, `data: null` |
 | 1 | GET | `/auth/me` | login | `MeResponse`: user + keanggotaan workspace |
+| 9.3 | GET | `/auth/sessions` | login | Sesi aktif milik sendiri, `current` menandai sesi ini |
+| 9.3 | DELETE | `/auth/sessions/{id}` | login | Keluarkan satu sesi lain; `404` bukan milik sendiri, `409 current_session` |
+| 9.3 | POST | `/auth/sessions/revoke-others` | login | Keluarkan semua sesi lain; `data.revoked` |
 | 2 | POST | `/auth/register` | publik | Email, nama, instansi, kata sandi; kirim email verifikasi |
 | 2 | POST | `/auth/verify-email` | publik | Token dari email; sukses langsung membuat sesi |
 | 2 | POST | `/auth/verify-email/resend` | publik | Selalu `200` |
@@ -138,7 +141,7 @@ Admin. **Ada (fitur umum Fase 6)**: `GET/POST /webhooks`, `PATCH/DELETE /webhook
 | Method | Path | Peran |
 |---|---|---|
 | GET | `/activity` | reviewer. **Ada (6.2)**: log Aktivitas Agent, terbaru di atas, cursor (`occurred_at`, `id`); filter `type` = salah satu jenis kejadian (`report_received`, `needs_help`, `clarification_asked`, …). `clarification_asked` (B-XXX): jawaban tidak bisa dipakai dan ditanyakan lagi, `details` = `field`, `field_label`, `attempt`. Tiap baris: `type`, `status` (`done`, `needs_review`, `needs_help`), `channel`, `extension_worker {id, name}` (null untuk sistem), `conversation_id`, `details` (`form_name` + `report_id`/`code` atau `reason`/`field`/`field_label`) |
-| GET | `/events` | reviewer (SSE; `report.created`, `report.updated`, `worker.activity`, `conversation.needs_help`, `export.ready`; [dashboard.md](../06-domain-guides/dashboard.md#event-realtime-sse)) |
+| GET | `/events` | reviewer. **Ada (6.1)**: SSE `text/event-stream`; `report.created`, `report.updated`, `worker.activity`, `worker.joined`, `conversation.needs_help`, `export.ready`; `Last-Event-ID` memutar ulang ≤100 event; aliran ditutup tiap 15 menit ([dashboard.md](../06-domain-guides/dashboard.md#event-realtime-sse)) |
 | GET | `/conversations?status=needs_help` | reviewer. **Ada (6.3)**: terakhir berubah di atas, cursor (`updated_at`, `id`); `status` opsional = `needs_help` \| `taken_over`. Tiap baris: penyuluh, struktur, kanal, `step`, `last_inbound_at`, dan `help {reason, field, field_label, at}` selama `needs_help` |
 | GET | `/conversations/{id}` | reviewer. **Ada (6.3)**: baris daftar + 50 pesan terakhir (terlama dulu; `delivery_status` hanya pesan keluar, Telegram tidak pernah `read`). Workspace lain → `404 conversation_not_found` |
 | POST | `/conversations/{id}/takeover` | admin (409 `conversation_taken_over` bila sudah diambil admin lain). **Ada (6.4)**: mengembalikan detail percakapan; respons percakapan kini menyertakan `taken_over_by {id, name}`, `taken_over_at`, `whatsapp_window_expires_at` (null untuk Telegram) |
