@@ -430,9 +430,16 @@ async def delete_messages(db: AsyncSession, message_ids: list[uuid.UUID]) -> Non
     await db.execute(sa_delete(Message).where(Message.id.in_(message_ids)))
 
 
-async def list_workspace_settings(db: AsyncSession) -> list[tuple[uuid.UUID, dict[str, Any]]]:
-    rows = await db.execute(select(Workspace.id, Workspace.settings))
-    return [(r[0], r[1] or {}) for r in rows.all()]
+async def list_retention(db: AsyncSession) -> list[tuple[uuid.UUID, int, int]]:
+    """(workspace, conversation months, photo months) for every workspace."""
+    rows = await db.execute(
+        select(
+            Workspace.id,
+            Workspace.retention_conversations_months,
+            Workspace.retention_photos_months,
+        )
+    )
+    return [(r[0], r[1], r[2]) for r in rows.all()]
 
 
 async def outgoing_stats(db: AsyncSession, now: datetime) -> dict[str, Any]:

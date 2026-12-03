@@ -158,3 +158,46 @@ async def link_google(db: AsyncSession, user: User, sub: str, now: datetime) -> 
         # Someone else may have opened this unverified account: drop the password they chose.
         user.password_hash = None
     await mark_email_verified(db, user, now)  # Google vouched for the address
+
+
+async def list_active_sessions(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime
+) -> list[Session]:
+    rows = await db.scalars(
+        select(Session)
+        .where(Session.user_id == user_id, Session.revoked_at.is_(None), Session.expires_at > now)
+        .order_by(Session.last_seen_at.desc())
+    )
+    return list(rows)
+
+
+async def revoke_session(
+    db: AsyncSession, user_id: uuid.UUID, session_id: uuid.UUID, now: datetime
+) -> bool:
+    """Revoke one of the user's own active sessions; False when there is none with that id."""
+    result = await db.execute(
+        update(Session)
+        .where(
+            Session.id == session_id,
+            Session.user_id == user_id,  # never someone else's
+            Session.revoked_at.is_(None),
+            Session.expires_at > now,
+        )
+        .values(revoked_at=now)
+    )
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def revoke_other_sessions(
+    db: AsyncSession, user_id: uuid.UUID, keep_token_hash: str, now: datetime
+) -> int:
+    result = await db.execute(
+        update(Session)
+        .where(
+            Session.user_id == user_id,
+            Session.token_hash != keep_token_hash,
+            Session.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    return int(result.rowcount)  # type: ignore[attr-defined]

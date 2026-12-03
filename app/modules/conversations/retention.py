@@ -1,7 +1,9 @@
 """Retention (roadmap 7.4): chat messages and report photos do not stay forever.
 
-Defaults: messages 12 months, photos 24 months, both per workspace in
-`workspaces.settings["retention"]` (`messages_months`, `photos_months`). A daily cron deletes in
+Per workspace in `workspaces.retention_conversations_months` (default 12) and
+`retention_photos_months` (default 24), set in Pengaturan > Keamanan (`PATCH /workspace`). The
+nightly job read an unused `settings["retention"]` key before roadmap 9.3, so those settings had
+no effect. Chats bound to no organization keep the platform default. A daily cron deletes in
 batches, so a large backlog is worked off over a few nights instead of one long lock. A chat
 photo that is also a report photo keeps its file until the photo's own retention ends.
 """
@@ -9,7 +11,6 @@ photo that is also a report photo keeps its file until the photo's own retention
 import datetime as dt
 import logging
 import uuid
-from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,8 +27,7 @@ PHOTOS_MONTHS = 24
 BATCH = 1000
 
 
-def months(settings: dict[str, Any] | None, key: str, default: int) -> int:
-    value = ((settings or {}).get("retention") or {}).get(key)
+def months(value: int | None, default: int) -> int:
     return value if isinstance(value, int) and value >= 1 else default
 
 
@@ -57,11 +57,10 @@ async def apply(db: AsyncSession) -> dict[str, int]:
     """One night's work for every workspace; returns what was deleted."""
     now = now_utc()
     deleted = {"messages": 0, "photos": 0}
-    workspaces = await repository.list_workspace_settings(db)
-    for workspace_id, settings in workspaces:
-        message_cutoff = _before(months(settings, "messages_months", MESSAGES_MONTHS), now)
+    for workspace_id, messages_months, photos_months in await repository.list_retention(db):
+        message_cutoff = _before(months(messages_months, MESSAGES_MONTHS), now)
         deleted["messages"] += await _delete_messages(db, workspace_id, message_cutoff)
-        photo_cutoff = _before(months(settings, "photos_months", PHOTOS_MONTHS), now)
+        photo_cutoff = _before(months(photos_months, PHOTOS_MONTHS), now)
         deleted["photos"] += await reports.expire_photos(db, workspace_id, photo_cutoff, BATCH)
         await db.commit()
     # Messages from chats bound to no organization follow the platform default.

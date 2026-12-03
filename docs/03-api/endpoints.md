@@ -13,6 +13,9 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 | 1 | POST | `/auth/login` | publik | Email + kata sandi → `MeResponse` + cookie sesi; rate limit |
 | 1 | POST | `/auth/logout` | opsional | Cabut sesi saat ini; selalu `200`, `data: null` |
 | 1 | GET | `/auth/me` | login | `MeResponse`: user + keanggotaan workspace |
+| 9.3 | GET | `/auth/sessions` | login | Sesi aktif milik sendiri, `current` menandai sesi ini |
+| 9.3 | DELETE | `/auth/sessions/{id}` | login | Keluarkan satu sesi lain; `404` bukan milik sendiri, `409 current_session` |
+| 9.3 | POST | `/auth/sessions/revoke-others` | login | Keluarkan semua sesi lain; `data.revoked` |
 | 2 | POST | `/auth/register` | publik | Email, nama, instansi, kata sandi; kirim email verifikasi |
 | 2 | POST | `/auth/verify-email` | publik | Token dari email; sukses langsung membuat sesi |
 | 2 | POST | `/auth/verify-email/resend` | publik | Selalu `200` |

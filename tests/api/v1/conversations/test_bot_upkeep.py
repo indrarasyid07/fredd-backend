@@ -82,7 +82,7 @@ async def test_a_workspace_can_keep_messages_shorter(
 ) -> None:
     await _joined(chat, db, organization)
     await chat.say("mulai")
-    organization.settings = {"retention": {"messages_months": 1}}
+    organization.retention_conversations_months = 1  # Pengaturan > Keamanan (PATCH /workspace)
     await db.execute(update(Message).values(created_at=now_utc() - timedelta(days=40)))
     await db.flush()
     await retention.apply(db)
@@ -90,9 +90,9 @@ async def test_a_workspace_can_keep_messages_shorter(
 
 
 def test_retention_setting_falls_back_to_the_default() -> None:
-    assert retention.months({}, "photos_months", 24) == 24
-    assert retention.months({"retention": {"photos_months": 0}}, "photos_months", 24) == 24
-    assert retention.months({"retention": {"photos_months": 36}}, "photos_months", 24) == 36
+    assert retention.months(None, 24) == 24
+    assert retention.months(0, 24) == 24
+    assert retention.months(36, 24) == 36
 
 
 def _snapshot(**changes: object) -> dict[str, object]:
