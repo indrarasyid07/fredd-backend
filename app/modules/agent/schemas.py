@@ -64,13 +64,23 @@ class AgentPreviewOut(BaseModel):
 # --- Test chat ----------------------------------------------------------------------------------
 
 
+class TestLocation(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
 class ChatInput(BaseModel):
-    """One message of the admin's test chat: typed text or a tapped button's value."""
+    """One message of the admin's test chat: typed text, a tapped button's value, a shared
+    location, a photo (no file: the test only needs to know one was sent) or a voice note (`text`
+    is what was said)."""
 
     model_config = ConfigDict(extra="forbid")
 
     text: str | None = Field(default=None, max_length=500)
     button: str | None = Field(default=None, max_length=100)
+    location: TestLocation | None = None
+    photo: bool | None = None
+    voice: bool | None = None
     # The language model's reading returned for this message earlier; replays reuse it instead
     # of asking again.
     ai_text: str | None = Field(default=None, max_length=200)
@@ -110,3 +120,21 @@ class AgentTestOut(BaseModel):
     form_name: str
     turns: list[ChatTurnOut]
     status: Literal["idle", "asking", "confirming_summary", "submitted", "needs_help", "other"]
+
+
+class FormTestIn(BaseModel):
+    """The wizard's Uji step (roadmap 3.12): the whole test chat so far, replayed on the draft."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[ChatInput] = Field(default_factory=list, max_length=MAX_TEST_MESSAGES)
+
+
+class TestAnswerOut(BaseModel):
+    key: str
+    label: str
+    value: str  # as shown to the admin ("2,5 ha", "2 foto", "-6.81, 107.14")
+
+
+class FormTestOut(AgentTestOut):
+    answers: list[TestAnswerOut]

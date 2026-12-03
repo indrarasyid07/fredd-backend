@@ -148,6 +148,7 @@ Galat bentuk (tipe salah, properti tidak dikenal, pola `key`) memakai kode umum 
 
 | Fungsi | Hasil |
 |---|---|
+| `get_testable_definition(db, workspace_id, form)` | `(FormDefinition, version_id)` untuk langkah Uji (3.12): draf bila ada, selain itu versi terbit; draf belum lengkap → `DraftNotTestable` (422) |
 | `get_version_definition(db, workspace_id, version_id, published_only=True)` | `VersionDefinition(form_id, version_id, version, published, definition)`; draf dianggap tidak ada kecuali `published_only=False` (langkah Uji di wizard) |
 | `get_form(db, workspace_id, form_id)` | `Form`, atau `FormNotFound` (404) untuk form workspace lain |
 | `create_form(db, workspace_id, user_id, name, definition, description=None)` | Form `draft` dengan versi 1 sebagai draf; juga untuk fixture tes domain lain |

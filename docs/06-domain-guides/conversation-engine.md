@@ -29,7 +29,7 @@ idle → joining → identifying → choosing_form → asking(step) → confirmi
 | `number` | parser angka Indonesia ("1,5", "1.5", "satu setengah", "2 ha"), `min`/`max` | LLM bila parser gagal → konfirmasi |
 | `choice` | cocok persis/alias/fuzzy dengan `options` atau `reference_data.aliases` | LLM → konfirmasi "Maksud Anda Padi?" |
 | `text` | panjang min/maks | – |
-| `photo` | jumlah min/maks, ukuran, skor buram (variansi tepi via Pillow) | – |
+| `photo` | jumlah min/maks, ukuran, skor buram (variansi tepi via Pillow, `app/core/images.py`): di bawah `PHOTO_BLUR_THRESHOLD` diminta ulang **sekali**, foto berikutnya disimpan apa adanya | – |
 | `location` | pesan lokasi kanal, `max_accuracy_m` | – |
 | `date` | parser tanggal Indonesia ("kemarin", "12/11") | LLM → konfirmasi |
 | suara | speech-to-text → diperlakukan sebagai teks → konfirmasi | – |
@@ -50,7 +50,7 @@ idle → joining → identifying → choosing_form → asking(step) → confirmi
 - **Efek:** `SubmitReport` → `reports.service.create_report` dalam transaksi yang sama dengan `status = submitted`, lalu "Laporan *LP-…* tersimpan"; `SelectTopic` → pindah ikatan aktif chat lalu mulai/lanjutkan draf topik itu; `NeedsHelp` → `status = needs_help` + audit `conversation.needs_help` (antrean Aktivitas menyusul di Langkah 6); `ClaimCode` (kode polos di luar pertanyaan) → `joining.claim`.
 - **Kata perintah 3.0** ditangani sebelum mesin: `berhenti` (konfirmasi → semua ikatan chat `left`, draf dibuang, `next_reminder_at` dihapus, konteks chat dikosongkan, audit `extension_worker.opted_out`), `batal` (konfirmasi → draf dibuang), `mulai ulang` (konfirmasi bila ada draf), `mulai` saat ada draf → [Lanjutkan] [Mulai ulang], `topik` (tombol semua topik; draf tiap topik tetap tersimpan), `bantuan` (daftar perintah + [Minta bantuan admin]).
 - **Media (3.8):** sebelum mesin berjalan, worker menyalin foto/video/berkas ke penyimpanan (`app/modules/conversations/media.py`) di bawah organisasi topik aktif chat; chat tanpa topik tidak pernah diunduh. Ukuran > 20 MB atau isi yang tidak cocok dengan jenisnya → "Berkasnya terlalu besar…" / "Berkas ini tidak bisa saya terima…". Telegram atau penyimpanan gagal → jawaban memakai `telegram:<file_id>` (tetap berlaku untuk bot), tidak ada jawaban hilang. Foto sebelum `mulai` dan album: lihat di bawah; foto saat pertanyaan teks → [Lanjutkan] [Mulai ulang]. Pilih topik lain di organisasi berbeda → foto yang ditahan tidak dipindah ("Mohon kirim ulang fotonya"), karena berkasnya tersimpan di organisasi asal.
-- **Belum:** pengingat draf di Langkah 7; URL bertanda tangan, skor buram, dan retensi media di Langkah 5.1.
+- **Foto aman (5.1):** gambar dibuka dengan Pillow lalu disimpan ulang tanpa EXIF/XMP (lokasi dan perangkat), setelah diputar tegak sesuai orientasi EXIF; berkas yang hanya berawalan seperti gambar ditolak "Berkas ini tidak bisa saya terima…". Di sampingnya disimpan thumbnail `<kunci>.thumb.jpg` (sisi terpanjang 192 px) dan `blur_score` di payload pesan, lalu disalin ke `report_photos`. Foto buram (bukan bagian album) → "Fotonya kurang jelas (buram)…", pesan ditandai `media_refused = "blurry"` (angka `blurry_rejected` di dashboard); foto berikutnya diterima walau masih buram dan tampil dengan tanda buram untuk peninjau. Retensi menghapus thumbnail bersama fotonya.
 - Simulator `/devtools` bisa mengirim lokasi dan foto untuk mencoba alur ini.
 
 ## Mesin murni (Langkah 3.3)
@@ -94,7 +94,7 @@ Kata `ya/tidak` tetap dibaca sebagai jawaban konfirmasi (`parse_yes_no`), bukan 
 
 | Fungsi | Membaca | Catatan |
 |---|---|---|
-| `parse_number(text, units=)` | `1,5` · `1.5` · `1.500` (ribuan) · `1.500,75` · `Rp 1.250.000,-` · `2 ha` · `2ha` · `sekitar 2 hektar` · `3/4` · `1 1/2` · `satu setengah` · `dua koma lima` · `dua ratus lima puluh` · `satu juta dua ratus ribu` | Koma = desimal; titik + tepat 3 angka = ribuan, selain itu desimal. Satuan dikembalikan sebagai kode (`ha`, `kg`, `quintal`, `rupiah`, `person`...); alias tambahan dari data rujukan lewat `units`. Gagal: `banyak`, `1-2`, `2 atau 3`, `dua tiga` |
+| `parse_number(text, units=)` | `1,5` · `1.5` · `1.500` (ribuan) · `1.500,75` · `Rp 1.250.000,-` · `2 ha` · `2ha` · `sekitar 2 hektar` · `3/4` · `1 1/2` · `satu setengah` · `dua koma lima` · `dua ratus lima puluh` · `satu juta dua ratus ribu` | Koma = desimal; titik + tepat 3 angka = ribuan, selain itu desimal. Satuan dikembalikan sebagai kode (`ha`, `kg`, `quintal`, `rupiah`, `person`...); alias tambahan dari data rujukan lewat `units` (sejak 2.9 diisi dari satuan platform dan milik workspace: nama dan alias → kode, huruf kecil; dipakai di bot dan uji Agent AI). Gagal: `banyak`, `1-2`, `2 atau 3`, `dua tiga` |
 | `parse_date(text, today=)` | `hari ini` · `kemarin` · `kemarin lusa` · `2 hari lalu` · `seminggu lalu` · nama hari (hari itu atau sebelumnya) · `12/11` · `12/11/26` · `2026-11-12` · `12 nov 2026` · `tgl 3 agustus` | Laporan tentang masa lalu: tanggal-bulan yang jatuh di masa depan berarti tahun lalu; masa depan (`minggu depan`) gagal. `today_in(tz)` memberi hari ini di zona workspace |
 | `parse_choice(text, options)` | nomor urut (`2`, `no 2`) · label/nilai/alias persis (`pari` → Padi) · frasa dengan kata pengisi (`sehat semua`, `terserang hama`) · salah ketik (`pdi`) | Salah ketik lewat **rapidfuzz** (`ratio` ≥ 80, selisih ≥ 5 dari pesaing) ditandai `needs_confirmation` → mesin bertanya "Maksud Anda Padi?". Ambigu → gagal |
 | `parse_multi_choice` | `padi, jagung dan cengek` · `1, 3` | Mengembalikan pilihan unik + bagian yang tidak dikenali |
@@ -198,7 +198,7 @@ Admin mengatur aturan JIKA/MAKA di Pengaturan agent › Aturan ambil alih (`GET/
 | `keyword`: pesan penyuluh memuat kata/frasa (utuh, tanpa beda huruf besar/kecil, tanda baca diabaikan) | `reporting._handle`, setelah kata perintah dan sebelum mesin; tidak saat `needs_help`/`taken_over` | `handover`: percakapan `needs_help` + balasan `HELP_SENT`; `notify`: `rule_alert`, bot lanjut seperti biasa |
 | `condition`: laporan terkirim dengan kondisi `attention`/`infected` | `reporting._submit` | hanya `notify` (`rule_alert` dengan kode laporan) |
 | `no_reply`: tidak membalas N jam setelah pengingat kedua (7.1) | cron pengingat; `next_reminder_at` dimajukan ke waktu itu | `handover` atau `notify`, sekali per draf (`state.rule_escalated`; dibuka lagi bila penyuluh membalas) |
-| `blurry_photo` | belum (butuh skor buram, 5.1) | disimpan, tidak dievaluasi; layar menampilkan "Segera hadir" |
+| `blurry_photo`: N foto buram berturut-turut | `reporting._blurry_photo`, sebelum mesin; tidak saat `needs_help`/`taken_over` | sekali tepat saat hitungan tercapai: `handover` (foto tidak dipakai, balasan `HELP_SENT`) atau `notify` (`rule_alert`, `trigger = "blurry_photo"`) |
 
 `handover` dari aturan dicatat sebagai `needs_help` dengan `details.reason = "rule"`, `rule_id`, `rule_name`, `priority`; antrean "Perlu ambil alih" membaca `help.rule_name` dan `help.priority` (`urgent` → Mendesak). Penugasan ke peran "Koordinator wilayah/Petugas jaga" dan notifikasi WA/Email belum ada: semua admin melihat antrean dan log yang sama.
 

@@ -894,6 +894,11 @@ def _display(f: FieldDefinition, value: Any) -> str:
     return str(value)
 
 
+def display(f: FieldDefinition, value: Any) -> str:
+    """An answer as the summary shows it ("2,5 ha", "Sehat", "3 foto"); used by the wizard test."""
+    return _display(f, value)
+
+
 def resume(state: ConversationState, definition: FormDefinition | None) -> Step:
     """An admin handed the chat back (roadmap 6.4): carry on from the open question, the summary,
     or a fresh start. A chat that was waiting for help gets its three attempts back."""

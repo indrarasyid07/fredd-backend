@@ -118,6 +118,37 @@ async def list_chat_messages(
     return list(rows)
 
 
+async def recent_inbound(
+    db: AsyncSession, conversation_id: uuid.UUID, before: uuid.UUID, limit: int
+) -> list[Message]:
+    """The conversation's inbound messages sent before message `before`, newest first."""
+    rows = await db.scalars(
+        select(Message)
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.direction == "in",
+            Message.id < before,  # UUID v7: creation order
+        )
+        .order_by(Message.id.desc())
+        .limit(limit)
+    )
+    return list(rows)
+
+
+async def media_details(
+    db: AsyncSession, conversation_id: uuid.UUID, keys: list[str]
+) -> dict[str, dict[str, Any]]:
+    """The payload of each stored file of the conversation, by its storage key."""
+    if not keys:
+        return {}
+    rows = await db.execute(
+        select(Message.media_key, Message.payload).where(
+            Message.conversation_id == conversation_id, Message.media_key.in_(keys)
+        )
+    )
+    return {key: payload for key, payload in rows if key}
+
+
 TopicRow = tuple[FormAssignment, str, str]  # assignment, organization name, form name
 
 
@@ -399,9 +430,16 @@ async def delete_messages(db: AsyncSession, message_ids: list[uuid.UUID]) -> Non
     await db.execute(sa_delete(Message).where(Message.id.in_(message_ids)))
 
 
-async def list_workspace_settings(db: AsyncSession) -> list[tuple[uuid.UUID, dict[str, Any]]]:
-    rows = await db.execute(select(Workspace.id, Workspace.settings))
-    return [(r[0], r[1] or {}) for r in rows.all()]
+async def list_retention(db: AsyncSession) -> list[tuple[uuid.UUID, int, int]]:
+    """(workspace, conversation months, photo months) for every workspace."""
+    rows = await db.execute(
+        select(
+            Workspace.id,
+            Workspace.retention_conversations_months,
+            Workspace.retention_photos_months,
+        )
+    )
+    return [(r[0], r[1], r[2]) for r in rows.all()]
 
 
 async def outgoing_stats(db: AsyncSession, now: datetime) -> dict[str, Any]:

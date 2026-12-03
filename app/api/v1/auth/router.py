@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, BackgroundTasks, Request, Response
 from fastapi.responses import RedirectResponse
 from redis.exceptions import RedisError
@@ -21,6 +23,8 @@ from app.modules.auth.schemas import (
     MeResponse,
     RegisterRequest,
     ResetPasswordRequest,
+    RevokedOut,
+    SessionOut,
     TokenRequest,
 )
 
@@ -58,6 +62,38 @@ async def logout(request: Request, response: Response, db: DB):
 @router.get("/me", response_model=ApiResponse[MeResponse], responses={401: _ERR})
 async def get_me(user: CurrentUser, db: DB):
     return ok(await service.get_me(db, user))
+
+
+def _token(request: Request) -> str:
+    token = read_session_token(request)
+    assert token is not None  # CurrentUser already required a valid one
+    return token
+
+
+@router.get("/sessions", response_model=ApiResponse[list[SessionOut]], responses={401: _ERR})
+async def list_sessions(user: CurrentUser, request: Request, db: DB):
+    """The signed-in user's own browsers (Pengaturan > Keamanan, roadmap 9.3)."""
+    return ok(await service.list_sessions(db, user, _token(request)))
+
+
+@router.post(
+    "/sessions/revoke-others",
+    response_model=ApiResponse[RevokedOut],
+    responses={401: _ERR, 403: _ERR},
+)
+async def revoke_other_sessions(user: CurrentUser, request: Request, db: DB):
+    count = await service.revoke_other_sessions(db, user, _token(request))
+    return ok(RevokedOut(revoked=count), message="Perangkat lain sudah dikeluarkan.")
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    response_model=ApiResponse[None],
+    responses={401: _ERR, 403: _ERR, 404: _ERR, 409: _ERR},
+)
+async def revoke_session(session_id: uuid.UUID, user: CurrentUser, request: Request, db: DB):
+    await service.revoke_session(db, user, _token(request), session_id)
+    return ok(None, message="Perangkat sudah dikeluarkan.")
 
 
 @router.post(

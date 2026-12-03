@@ -27,7 +27,7 @@ Satu domain, berbasis path. Cookie sesi dipakai bersama oleh Next.js dan FastAPI
 | Antrean & cron | Redis + **Taskiq** (B-XXX; menggantikan Taskiq, B-003) | Asyncio-native, dirawat aktif, cocok dengan redis-py 8; Redis streams + consumer group sehingga job tidak hilang bila worker mati; retry dengan backoff; cron lewat proses `scheduler` |
 | Penyimpanan berkas | S3-compatible (Cloudflare R2 / MinIO) | Murah, URL bertanda tangan |
 | HTTP keluar | httpx | Satu klien untuk WhatsApp, Telegram, LLM |
-| Realtime | Server-Sent Events + Redis pub/sub | Satu arah sudah cukup; balasan admin lewat POST |
+| Realtime | Server-Sent Events + Redis Streams (`events:{workspace_id}`, putar ulang lewat `Last-Event-ID`) | Satu arah sudah cukup; balasan admin lewat POST |
 | Auth | Google OAuth (authlib), sesi di Postgres | Sesi bisa dicabut dari halaman Keamanan |
 | Ekspor | openpyxl | Excel dari Data Lapangan |
 | Deploy | Docker Compose | `api`, `worker`, `web`, `postgres`, `redis`, `caddy` |
