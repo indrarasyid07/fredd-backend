@@ -19,6 +19,18 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, Timestamps, UUIDPrimaryKey, WorkspaceOwned
 
 
+class Project(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
+    """A folder of forms (roadmap 2.8, D9): only a name. A form is in at most one project; deleting
+    the project leaves its forms without one."""
+
+    __tablename__ = "projects"
+    __table_args__ = (
+        Index("uq_projects_workspace_name", "workspace_id", text("lower(name)"), unique=True),
+    )
+
+    name: Mapped[str] = mapped_column(String(60))
+
+
 class Form(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
     """A data structure (Struktur data). Its fields live in versions; `current_version_id` is the
     published one that new conversations use (null until the first publish)."""
@@ -36,6 +48,9 @@ class Form(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
     )
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
+    )
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
     )
     # Wizard choices that are not fields (FormSettings): template, sector, area, commodities,
     # reporting frequency, agent style. Validated before every write.

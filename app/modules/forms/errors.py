@@ -56,3 +56,16 @@ class ImportFileInvalid(AppError):
     status_code = 422
     code = "import_file_invalid"
     message = "Berkas tidak bisa dibaca."
+
+
+class ProjectNotFound(NotFound):
+    """Unknown id, or a project of another workspace (404, never 403)."""
+
+    code = "project_not_found"
+    message = "Proyek tidak ditemukan."
+
+
+class ProjectNameTaken(AppError):
+    status_code = 409
+    code = "project_name_taken"
+    message = "Nama proyek ini sudah dipakai di organisasi Anda."

@@ -154,3 +154,7 @@ Galat bentuk (tipe salah, properti tidak dikenal, pola `key`) memakai kode umum 
 ## Jadwal pemeriksaan (`settings.check_every_hours`, `settings.check_scope`)
 
 Fitur umum Fase 4: interval 1–720 jam dan cakupan `worker` atau `subject`; pemeriksaan yang terlewat membuka temuan. Lihat [findings.md](findings.md#jadwal-pemeriksaan-fase-4).
+
+## Proyek (Langkah 2.8)
+
+Proyek adalah folder struktur data (keputusan D9): tabel `projects` hanya berisi nama, unik per workspace tanpa membedakan huruf besar/kecil. Satu struktur ada di paling banyak satu proyek (`forms.project_id`). Menghapus proyek tidak menghapus struktur; struktur menjadi tanpa proyek. Struktur dipindahkan lewat `PUT /forms/{id}/project`, dalam status apa pun. Deskripsi, wilayah, periode, warna, ikon, dan anggota proyek dari desain belum disimpan. Akses, penyuluh, dan unduhan per proyek juga belum ada.
