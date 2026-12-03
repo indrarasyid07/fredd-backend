@@ -40,6 +40,10 @@ OWN_MEMBER_CHECK = {
 # Signed in, but not tied to one workspace.
 USER_LEVEL = {
     "app.api.v1.auth.router:get_me",
+    # The user's own sign-in sessions (roadmap 9.3): every query filters by the session's user.
+    "app.api.v1.auth.router:list_sessions",
+    "app.api.v1.auth.router:revoke_other_sessions",
+    "app.api.v1.auth.router:revoke_session",
     "app.api.v1.invites.router:accept_invite",
 }
 
