@@ -219,3 +219,20 @@ async def list_audit_logs(
         stmt.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(limit + 1)
     )
     return [(row[0], row[1]) for row in rows.all()]
+
+
+async def active_people(
+    db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID | None = None
+) -> list[tuple[uuid.UUID, str, str, str]]:
+    """(user_id, name, email, role) of approved members, by name; one user when `user_id`."""
+    stmt = in_workspace(
+        select(Member.user_id, User.name, User.email, Member.role).join(
+            User, User.id == Member.user_id
+        ),
+        Member,
+        workspace_id,
+    ).where(Member.approved_at.is_not(None))
+    if user_id is not None:
+        stmt = stmt.where(Member.user_id == user_id)
+    rows = await db.execute(stmt.order_by(func.lower(User.name), Member.user_id))
+    return [(r[0], r[1], r[2], r[3]) for r in rows.all()]

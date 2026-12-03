@@ -11,11 +11,14 @@ from fastapi.responses import Response
 from app.api.deps import DB, EditorMember, ReviewerMember
 from app.api.pagination import Cursor, Limit, decode_cursor, encode_cursor
 from app.api.responses import ApiErrorResponse, ApiResponse, Pagination, ok
-from app.modules.reports import jobs, report_exports, service
+from app.modules.reports import assignments, jobs, report_exports, service
 from app.modules.reports.exports import MEDIA_TYPES, ExportFormat
 from app.modules.reports.schemas import (
     ApprovePassingOut,
     ApprovePassingRequest,
+    AssigneeOut,
+    AssignmentOut,
+    AssignRequest,
     ConditionFilter,
     CorrectValueRequest,
     CreateExportRequest,
@@ -263,6 +266,12 @@ async def approve_passing(body: ApprovePassingRequest, member: ReviewerMember, d
     return ok(result, message=f"{result.approved} laporan disetujui.")
 
 
+@router.get("/assignees", response_model=ApiResponse[list[AssigneeOut]], responses=_GUARDS)
+async def list_assignees(member: ReviewerMember, db: DB):
+    """Members who can be a report's follow-up officer (roadmap 5.6, D15), by name."""
+    return ok(await assignments.assignees(db, member.workspace_id))
+
+
 @router.get("/{report_id}", response_model=ApiResponse[ReportDetailOut], responses=_GUARDS)
 async def get_report(report_id: uuid.UUID, member: ReviewerMember, db: DB):
     return ok(await service.get_report_detail(db, member.workspace_id, report_id))
@@ -334,3 +343,50 @@ async def reject_report(
         db, member.workspace_id, report_id, member.member.user_id, body.reason
     )
     return ok(detail, message="Laporan ditolak.")
+
+
+@router.get(
+    "/{report_id}/assignment", response_model=ApiResponse[AssignmentOut | None], responses=_GUARDS
+)
+async def get_assignment(report_id: uuid.UUID, member: ReviewerMember, db: DB):
+    """The report's follow-up officer (roadmap 5.6); null before anyone is assigned."""
+    return ok(await assignments.get_assignment(db, member.workspace_id, report_id))
+
+
+@router.put(
+    "/{report_id}/assignment",
+    response_model=ApiResponse[AssignmentOut],
+    responses={**_GUARDS, 422: _ERR},
+)
+async def assign_report(report_id: uuid.UUID, body: AssignRequest, member: ReviewerMember, db: DB):
+    """Assign or reassign a member as follow-up officer with a note; they get an email. Assigning
+    a handled report opens the follow-up again."""
+    result = await assignments.assign(
+        db, member.workspace_id, member.member.user_id, report_id, body
+    )
+    return ok(
+        result,
+        message=f"Laporan ditugaskan ke {result.assignee.name if result.assignee else 'petugas'}.",
+    )
+
+
+@router.post(
+    "/{report_id}/assignment/remind",
+    response_model=ApiResponse[AssignmentOut],
+    responses={**_GUARDS, 409: _ERR, 422: _ERR},
+)
+async def remind_assignee(report_id: uuid.UUID, member: ReviewerMember, db: DB):
+    """Email the officer again; at most once an hour (409 `reminder_too_soon`)."""
+    result = await assignments.remind(db, member.workspace_id, member.member.user_id, report_id)
+    return ok(result, message="Pengingat dikirim ke petugas.")
+
+
+@router.post(
+    "/{report_id}/assignment/resolve",
+    response_model=ApiResponse[AssignmentOut],
+    responses={**_GUARDS, 409: _ERR},
+)
+async def resolve_assignment(report_id: uuid.UUID, member: ReviewerMember, db: DB):
+    """ "Tandai ditangani"."""
+    result = await assignments.resolve(db, member.workspace_id, member.member.user_id, report_id)
+    return ok(result, message="Laporan ditandai ditangani.")

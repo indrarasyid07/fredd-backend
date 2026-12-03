@@ -236,3 +236,32 @@ class ReportApproval(UUIDPrimaryKey, WorkspaceOwned, Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     comment: Mapped[str | None] = mapped_column(Text)
     signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReportAssignment(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
+    """The follow-up officer of a report (roadmap 5.6, D15: a member of the workspace). One row per
+    report: reassigning changes it; the history is in the audit log."""
+
+    __tablename__ = "report_assignments"
+    __table_args__ = (
+        UniqueConstraint("report_id"),
+        CheckConstraint("status in ('assigned', 'resolved')", name="status"),
+        Index("ix_report_assignments_assignee", "workspace_id", "assignee_user_id", "status"),
+    )
+
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
+    assignee_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    assigned_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), server_default="assigned")
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reminders: Mapped[int] = mapped_column(Integer, server_default="0")
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )

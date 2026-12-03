@@ -311,3 +311,33 @@ class ReportExportOut(BaseModel):
 
 class ReportCountOut(BaseModel):
     count: int
+
+
+# --- Follow-up officer (roadmap 5.6, D15) --------------------------------------------------------
+
+
+class AssigneeOut(BaseModel):
+    """A member who can be the follow-up officer (no email: reviewers see this list too)."""
+
+    user_id: uuid.UUID
+    name: str
+    role: str
+
+
+class AssignRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assignee_user_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AssignmentOut(BaseModel):
+    status: Literal["assigned", "resolved"]
+    assignee: AssigneeOut | None  # null when the officer left the workspace
+    note: str | None
+    assigned_by: str | None
+    assigned_at: datetime
+    reminded_at: datetime | None
+    reminders: int
+    resolved_at: datetime | None
+    resolved_by: str | None

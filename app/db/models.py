@@ -15,6 +15,7 @@ from app.modules.reference_data.models import ReferenceData
 from app.modules.reports.models import (
     Report,
     ReportApproval,
+    ReportAssignment,
     ReportCodeCounter,
     ReportCorrection,
     ReportExport,
@@ -49,6 +50,7 @@ __all__ = [
     "ReferenceData",
     "Report",
     "ReportApproval",
+    "ReportAssignment",
     "ReportCodeCounter",
     "ReportCorrection",
     "ReportExport",

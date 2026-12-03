@@ -30,6 +30,7 @@ from app.modules.reference_data.models import ReferenceData
 from app.modules.reports.models import (
     Report,
     ReportApproval,
+    ReportAssignment,
     ReportCodeCounter,
     ReportCorrection,
     ReportExport,
@@ -536,3 +537,14 @@ async def list_approvals(db: AsyncSession, report_id: uuid.UUID) -> list[ReportA
 
 async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User | None:
     return await db.get(User, user_id)
+
+
+async def get_assignment(
+    db: AsyncSession, workspace_id: uuid.UUID, report_id: uuid.UUID, *, for_update: bool = False
+) -> ReportAssignment | None:
+    query = select(ReportAssignment).where(
+        ReportAssignment.workspace_id == workspace_id, ReportAssignment.report_id == report_id
+    )
+    if for_update:
+        query = query.with_for_update()
+    return await db.scalar(query)

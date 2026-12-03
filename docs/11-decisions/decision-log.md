@@ -127,3 +127,10 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Konteks:** Desain wizard punya langkah "Buat folder proyek" dengan banyak rincian (deskripsi, wilayah, periode, warna, ikon, anggota) dan menyebut akses serta unduhan per proyek.
 - **Keputusan (user, 3 Desember 2026):** Tabel `projects` (id, workspace_id, name). Satu struktur di paling banyak satu proyek (`forms.project_id`, `ON DELETE SET NULL`). Nama unik per workspace tanpa beda huruf. Rincian lain dan hak akses per proyek tidak dibuat sekarang.
 - **Akibat:** Menghapus proyek tidak menghapus struktur. Rincian desain tampil sebagai "Segera hadir" di wizard.
+
+
+### B-XXX — Petugas tindak lanjut adalah anggota workspace (Langkah 5.6, D15)
+
+- **Konteks:** Detail laporan perlu "Tugaskan petugas". Petugas bisa berupa kontak luar atau anggota organisasi.
+- **Keputusan (user, 3 Desember 2026):** Petugas adalah anggota aktif workspace. Satu penugasan per laporan (`report_assignments`); mengganti petugas memperbarui baris itu, riwayatnya ada di audit log. Peninjau ke atas boleh menugaskan, mengingatkan, dan menandai ditangani. Notifikasi dikirim lewat **email**, bukan kanal chat, karena anggota tidak terikat ke bot. Pengingat paling sering sekali per jam.
+- **Akibat:** Daftar calon petugas (`GET /reports/assignees`) terbuka untuk peninjau tanpa email anggota. Modul members mendapat `active_people`/`active_person` untuk domain lain.
