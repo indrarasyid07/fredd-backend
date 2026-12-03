@@ -3,6 +3,7 @@
 The router requires admin for everything except reading and accepting an invite link."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from fastapi import BackgroundTasks
@@ -323,3 +324,24 @@ async def list_audit_logs(
         )
         for entry, name in page
     ], more
+
+
+@dataclass(frozen=True)
+class Person:
+    """An approved member as other domains see them (e.g. the follow-up officer, roadmap 5.6)."""
+
+    user_id: uuid.UUID
+    name: str
+    email: str
+    role: str
+
+
+async def active_people(db: AsyncSession, workspace_id: uuid.UUID) -> list[Person]:
+    return [Person(*row) for row in await repository.active_people(db, workspace_id)]
+
+
+async def active_person(
+    db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
+) -> Person | None:
+    rows = await repository.active_people(db, workspace_id, user_id)
+    return Person(*rows[0]) if rows else None

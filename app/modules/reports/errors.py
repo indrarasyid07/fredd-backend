@@ -117,3 +117,29 @@ class ExportExpired(AppError):
     status_code = 410
     code = "export_expired"
     message = "Berkas sudah dihapus setelah 7 hari. Buat unduhan baru."
+
+
+class AssigneeNotMember(AppError):
+    """The follow-up officer must be an approved member of this workspace (D15)."""
+
+    status_code = 422
+    code = "assignee_not_member"
+    message = "Petugas harus anggota aktif organisasi ini."
+
+    def __init__(self) -> None:
+        super().__init__(field="assignee_user_id")
+
+
+class AssignmentMissing(Conflict):
+    code = "assignment_missing"
+    message = "Laporan ini belum ditugaskan ke petugas."
+
+
+class AssignmentResolved(Conflict):
+    code = "assignment_resolved"
+    message = "Tindak lanjut laporan ini sudah ditandai ditangani."
+
+
+class ReminderTooSoon(Conflict):
+    code = "reminder_too_soon"
+    message = "Pengingat baru saja dikirim. Coba lagi setelah satu jam."
