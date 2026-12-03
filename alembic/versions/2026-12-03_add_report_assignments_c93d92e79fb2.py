@@ -1,7 +1,7 @@
 """add report assignments
 
 Revision ID: c93d92e79fb2
-Revises: 66cc7fa125dc
+Revises: 61e31636d7f6
 Create Date: 2026-12-03 12:09:05.256404
 
 """
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c93d92e79fb2"
-down_revision: str | Sequence[str] | None = "66cc7fa125dc"
+down_revision: str | Sequence[str] | None = "61e31636d7f6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -131,6 +131,7 @@ async def _compute(
         db, workspace_id, today - (LAND_DAYS - 1) * day, now
     )
     complete, reports_today = await repository.completion(db, workspace_id, today, now)
+    blurry = await repository.blurry_refused(db, workspace_id, today, now)
 
     range_start = today - (RANGE_DAYS[range_] - 1) * day
     by_condition = await repository.count_per_condition(db, workspace_id, range_start, now)
@@ -142,7 +143,9 @@ async def _compute(
     top = await repository.top_regencies(
         db, workspace_id, range_start, now, condition=None, limit=3
     )
-    form_created, has_workers, has_reports = await repository.setup_flags(db, workspace_id)
+    form_created, test_run_done, has_workers, has_reports = await repository.setup_flags(
+        db, workspace_id
+    )
 
     return DashboardSummaryOut(
         as_of=local_now,
@@ -164,7 +167,7 @@ async def _compute(
             ),
             completion=CompletionOut(
                 percent=round(complete * 100 / reports_today) if reports_today else None,
-                blurry_rejected=0,
+                blurry_rejected=blurry,
             ),
         ),
         daily=daily,
@@ -183,7 +186,10 @@ async def _compute(
         ),
         top_regions=[_region(r) for r in top],
         setup=SetupOut(
-            form_created=form_created, channel_and_worker=has_workers, has_reports=has_reports
+            form_created=form_created,
+            test_run_done=test_run_done,
+            channel_and_worker=has_workers,
+            has_reports=has_reports,
         ),
     )
 

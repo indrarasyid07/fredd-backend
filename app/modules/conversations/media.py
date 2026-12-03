@@ -2,15 +2,19 @@
 
 Runs in the worker, only for a chat with an active topic: a stranger's file is never downloaded,
 so it never lands under any organization (tenant isolation). The file is checked (size, and that
-its bytes really are the kind it claims) before it is stored.
+its bytes really are the kind it claims) before it is stored. Images are stored without their
+metadata (EXIF can hold the place and the phone), with a blur score and a thumbnail (roadmap 5.1,
+app/core/images.py).
 
 When Telegram or the storage is down the message keeps its `telegram:<file_id>` reference: the
 answer is not lost, and the bot's file id stays valid, so the copy can be made later.
 """
 
+import asyncio
 import logging
 import uuid
 
+from app.core import images
 from app.core.config import settings
 from app.core.storage import get_storage
 from app.core.time import now_utc
@@ -37,6 +41,7 @@ _ALLOWED = {
 # Why a file was refused, kept in the message payload for the reply and the activity log.
 TOO_LARGE = "too_large"
 WRONG_TYPE = "wrong_type"
+BLURRY = "blurry"  # set by the report flow, which decides whether to ask again
 
 
 def sniff(kind: str, data: bytes) -> tuple[str, str] | None:
@@ -75,11 +80,32 @@ async def store(client: BotApi, message: Message, workspace_id: uuid.UUID) -> by
         return None
     content_type, ext = found
     key = object_key(workspace_id, message, ext)
+    extra: dict[str, object] = {}
+    thumb: bytes | None = None
+    if content_type.startswith("image/"):
+        try:
+            cleaned = await asyncio.to_thread(images.clean, data, content_type)
+        except images.NotAnImage:
+            message.payload = {**message.payload, "media_refused": WRONG_TYPE}
+            return None
+        data, thumb = cleaned.data, cleaned.thumbnail
+        extra = {"blur_score": cleaned.blur_score, "thumb_key": images.thumb_key(key)}
+        threshold = settings.photo_blur_threshold
+        if message.kind == "photo" and threshold > 0 and cleaned.blur_score < threshold:
+            extra["blurry"] = True
     try:
-        await get_storage().put(key, data, content_type)
+        storage = get_storage()
+        await storage.put(key, data, content_type)
+        if thumb is not None:
+            await storage.put(images.thumb_key(key), thumb, "image/jpeg")
     except Exception:  # any storage failure: keep the Telegram reference instead
         logger.warning("media storage failed", exc_info=True)
         return None
     message.media_key = key
-    message.payload = {**message.payload, "size_bytes": len(data), "content_type": content_type}
+    message.payload = {
+        **message.payload,
+        "size_bytes": len(data),
+        "content_type": content_type,
+        **extra,
+    }
     return data

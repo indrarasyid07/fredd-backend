@@ -18,6 +18,7 @@ from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import images
 from app.core.config import settings
 from app.core.pagination import InvalidCursor
 from app.core.security import verify_password
@@ -26,6 +27,7 @@ from app.core.time import now_utc
 from app.modules.ai import extraction
 from app.modules.ai.extraction import CONFIDENT
 from app.modules.audit import service as audit
+from app.modules.events import service as events
 from app.modules.findings import service as findings
 from app.modules.forms import calc
 from app.modules.forms import service as forms
@@ -108,7 +110,9 @@ async def create_report(
     review_reasons: list[str] | tuple[str, ...] = (),
     received_at: datetime | None = None,
     voice: dict[str, Any] | None = None,
+    files: dict[str, dict[str, Any]] | None = None,
 ) -> Report:
+    """`files`: what the chat stored about each photo, by storage key (blur score, thumbnail)."""
     received = received_at or now_utc()
     tz = await repository.get_timezone(db, workspace_id)
     period = received.astimezone(tz).strftime("%y%m")
@@ -160,14 +164,35 @@ async def create_report(
         if f.type in _PHOTO_TYPES:
             for position, ref in enumerate(answers.get(f.key) or []):
                 if isinstance(ref, str) and ref:
+                    stored = (files or {}).get(ref, {})
                     db.add(
                         ReportPhoto(
-                            report_id=report.id, field_key=f.key, position=position, object_key=ref
+                            report_id=report.id,
+                            field_key=f.key,
+                            position=position,
+                            object_key=ref,
+                            blur_score=stored.get("blur_score"),
+                            thumb_key=stored.get("thumb_key"),
                         )
                     )
     db.add_all(_values(report, definition, answers))
     await db.flush()
+    events.emit(db, workspace_id, "report.created", {
+        "id": report.id, "code": report.code, "form_id": form_id, "region_id": region_id,
+        "condition": report.condition, "lat": report.latitude, "lng": report.longitude,
+        "received_at": received, "needs_review": needs_review,
+    })  # fmt: skip
+    events.emit(db, workspace_id, "worker.activity", {
+        "worker_id": extension_worker_id, "last_report_at": received,
+    })  # fmt: skip
     return report
+
+
+def _updated(db: AsyncSession, report: Report) -> None:
+    """Tell dashboards a report's review changed (roadmap 6.1)."""
+    events.emit(db, report.workspace_id, "report.updated", {
+        "id": report.id, "needs_review": report.needs_review, "status": report.review_status,
+    })  # fmt: skip
 
 
 def _values(
@@ -489,15 +514,20 @@ async def _photos(db: AsyncSession, report_id: uuid.UUID) -> list[ReportPhotoOut
     storage = get_storage()
     out: list[ReportPhotoOut] = []
     for photo in await repository.list_photos(db, report_id):
-        url = None
+        url = thumb_url = None
         if not photo.object_key.startswith("telegram:"):
             url = await storage.signed_url(photo.object_key, seconds)
+        if photo.thumb_key:
+            thumb_url = await storage.signed_url(photo.thumb_key, seconds)
+        threshold = settings.photo_blur_threshold
         out.append(
             ReportPhotoOut(
                 id=photo.id,
                 field_key=photo.field_key,
                 position=photo.position,
                 url=url,
+                thumb_url=thumb_url,
+                blurry=photo.blur_score is not None and photo.blur_score < threshold,
                 expires_at=now_utc() + timedelta(seconds=seconds) if url else None,
                 ai_note=photo.ai_note,
             )
@@ -689,6 +719,7 @@ async def correct_value(
         target=str(report.id),
         details={"field": f.key, "old": old, "new": read.value, "reason": request.reason.strip()},
     )
+    _updated(db, report)
     await db.commit()
     return await get_report_detail(db, workspace_id, report_id)
 
@@ -718,6 +749,7 @@ async def verify_report(
     report.verified_at = now_utc()
     report.verified_by_user_id = user_id
     report.review_status = "approved"
+    _updated(db, report)
     await webhooks.record(
         db, workspace_id, "report.verified", _verified_payload(report, version.definition)
     )
@@ -846,6 +878,7 @@ async def sign_report(
         report.verified_at = now
         report.verified_by_user_id = user_id
         report.review_status = "approved"
+        _updated(db, report)
         await webhooks.record(
             db, workspace_id, "report.verified", _verified_payload(report, version.definition)
         )
@@ -879,6 +912,7 @@ async def reject_report(
     report.rejected_at = now_utc()
     report.rejected_by_user_id = user_id
     report.rejection_reason = reason.strip()
+    _updated(db, report)
     await audit.record(
         db,
         workspace_id=workspace_id,
@@ -906,6 +940,7 @@ async def approve_passing(
         until=request.until,
     )
     if codes:
+        events.emit(db, workspace_id, "report.updated", {"count": len(codes), "status": "approved"})
         await audit.record(
             db,
             workspace_id=workspace_id,
@@ -1157,6 +1192,8 @@ async def expire_photos(
     for _, key in rows:
         if not key.startswith("telegram:"):  # a Telegram reference has no stored file
             await storage.delete(key)
+            if images.is_image_key(key):
+                await storage.delete(images.thumb_key(key))
     await repository.delete_photos(db, [photo_id for photo_id, _ in rows])
     return len(rows)
 

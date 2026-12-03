@@ -12,6 +12,7 @@ from app.api.v1 import (
     channels,
     conversations,
     dashboard,
+    events,
     extension_workers,
     findings,
     form_templates,
@@ -19,6 +20,7 @@ from app.api.v1 import (
     invites,
     join_codes,
     members,
+    projects,
     reference_data,
     reports,
     subjects,
@@ -41,9 +43,11 @@ router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
 router.include_router(activity.router, prefix="/activity", tags=["activity"])
 router.include_router(conversations.router, prefix="/conversations", tags=["conversations"])
 router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
+router.include_router(events.router, prefix="/events", tags=["events"])
 router.include_router(findings.router, prefix="/findings", tags=["findings"])
 router.include_router(reference_data.router, prefix="/reference-data", tags=["reference-data"])
 router.include_router(forms.router, prefix="/forms", tags=["forms"])
+router.include_router(projects.router, prefix="/projects", tags=["projects"])
 router.include_router(form_templates.router, prefix="/form-templates", tags=["forms"])
 router.include_router(join_codes.router, prefix="/forms", tags=["join-codes"])
 router.include_router(

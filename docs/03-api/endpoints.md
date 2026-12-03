@@ -13,6 +13,9 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 | 1 | POST | `/auth/login` | publik | Email + kata sandi → `MeResponse` + cookie sesi; rate limit |
 | 1 | POST | `/auth/logout` | opsional | Cabut sesi saat ini; selalu `200`, `data: null` |
 | 1 | GET | `/auth/me` | login | `MeResponse`: user + keanggotaan workspace |
+| 9.3 | GET | `/auth/sessions` | login | Sesi aktif milik sendiri, `current` menandai sesi ini |
+| 9.3 | DELETE | `/auth/sessions/{id}` | login | Keluarkan satu sesi lain; `404` bukan milik sendiri, `409 current_session` |
+| 9.3 | POST | `/auth/sessions/revoke-others` | login | Keluarkan semua sesi lain; `data.revoked` |
 | 2 | POST | `/auth/register` | publik | Email, nama, instansi, kata sandi; kirim email verifikasi |
 | 2 | POST | `/auth/verify-email` | publik | Token dari email; sukses langsung membuat sesi |
 | 2 | POST | `/auth/verify-email/resend` | publik | Selalu `200` |
@@ -43,7 +46,8 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 
 | Method | Path | Peran |
 |---|---|---|
-| GET, POST | `/forms` | reviewer / form_editor. **Ada**: daftar terbaru dulu (cursor); POST membuat form `draft` + versi 1 sebagai draf |
+| GET, POST | `/forms` | reviewer / form_editor. **Ada**: daftar terbaru dulu (cursor), filter `?project_id=` (2.8); POST membuat form `draft` + versi 1 sebagai draf, `project_id` opsional (proyek workspace ini, lain → 404 `project_not_found`) |
+| PUT | `/forms/{id}/project` | form_editor. **Ada (2.8)**: `{project_id}` memindahkan struktur ke proyek, `null` = keluar dari proyek; berlaku di semua status |
 | POST | `/forms/import` | form_editor. **Ada**: `{filename, content_base64}` (≤ 2 MB `.xlsx`/`.csv`) → isian awal (`layout` `template`/`columns`, `sheet`, `rows_read`, `fields`, `skipped[]`, `warnings[]`); tidak menyimpan apa pun; tak terbaca → 422 `import_file_invalid`. Lihat [forms.md](../06-domain-guides/forms.md#impor-dari-excel--csv) |
 | GET, PATCH | `/forms/{id}` | reviewer / form_editor (hanya draf). **Ada**: PATCH = autosave wizard (`name`, `description`, `definition`, `settings`); tanpa draf → 409 `form_not_editable` |
 | POST, DELETE | `/forms/{id}/draft` | form_editor. **Ada**: POST membuka struktur aktif untuk diubah: draf versi berikutnya, salinan versi aktif; idempoten (draf yang terbuka dikembalikan); audit `form.draft_opened`; diarsipkan → 409 `form_archived`. DELETE membuang draf itu, versi aktif tetap; audit `form.draft_discarded`; form yang belum pernah terbit → 409 `draft_is_only_version`. Lihat [forms.md](../06-domain-guides/forms.md#mengubah-struktur-yang-sudah-aktif) |
@@ -51,20 +55,28 @@ Rincian request, respons, dan error per endpoint: [auth.md](../06-domain-guides/
 | GET | `/forms/{id}/versions` | reviewer |
 | POST | `/forms/{id}/validate` | form_editor (periksa otomatis). **Ada**: selalu 200 dengan `{valid, errors[], warnings[]}`; tiap masalah punya `code`, `message`, `field` bertitik (`fields.2.question`); tanpa draf → 409 |
 | POST | `/forms/{id}/voice-test` | form_editor. **Ada (12.2)**: `{text}` (≤ 1.000 karakter, kalimat yang akan diucapkan analis) → nilai yang terbaca memakai draf yang sedang disunting (atau versi terbit bila tanpa draf): `values[]` (`key`, `label`, `value`, `display`, `confidence`, `confident`, `heard`, `doubt`) dan `missing[]` isian wajib yang belum disebut. Tidak menyimpan apa pun. Lihat [voice-lab.md](../06-domain-guides/voice-lab.md) |
-| POST | `/forms/{id}/test-runs` | form_editor (uji di akun sendiri) |
+| POST | `/forms/{id}/test-sessions` | form_editor. **Ada (3.12)**: `{messages: [{text?, button?, location?: {lat, lng}, photo?, voice?, ai_text?}]}` (maks. 40), diputar ulang dari awal tiap panggilan dengan **mesin bot** pada draf (atau versi terbit bila tanpa draf) dan pengaturan agent tersimpan. Balikan `turns`, `status`, `answers` (`{key, label, value}` seperti ringkasan bot). Tidak ada percakapan, laporan, atau pesan yang dibuat. Pesan terakhir yang mengirim laporan mencatat audit `form.test_run` (checklist 4.5). Draf belum lengkap → 422 `draft_not_testable` |
 | POST | `/forms/{id}/pilot` | admin (body: daftar extension_worker_id) |
 | POST | `/forms/{id}/publish` | admin. **Ada**: draf → versi terbit (`published_at`, `current_version_id`), status `active`, audit `form.publish`; masih ada masalah → 422 `form_has_problems`; tanpa draf → 409 `form_not_editable`; diarsipkan → 409 `form_archived` |
 | POST | `/forms/{id}/archive` | admin. **Ada**: status `archived`, audit `form.archive`, idempoten; form arsip tidak bisa diubah atau dipublikasikan |
 | GET | `/form-templates` | form_editor |
 
+## Proyek (folder struktur data, Langkah 2.8)
+
+| Method | Path | Peran |
+|---|---|---|
+| GET, POST | `/projects` | reviewer / form_editor. **Ada**: daftar menurut nama dengan `form_count`; POST `{name}` (≤ 60, spasi dirapikan, unik per workspace tanpa beda huruf → 409 `project_name_taken`), audit `project.create` |
+| PATCH, DELETE | `/projects/{id}` | form_editor. **Ada**: ganti nama (audit `project.rename`); hapus hanya foldernya, struktur di dalamnya menjadi tanpa proyek (audit `project.delete`); proyek workspace lain → 404 `project_not_found` |
+
 ## Data rujukan
 
 | Method | Path | Peran |
 |---|---|---|
-| GET, POST | `/reference-data?type=region\|commodity\|farmer_group\|unit` | reviewer / form_editor. **GET ada**: filter `parent_id`, `level`, `q` (nama/alias), `geometry=true` (GeoJSON, maks. 50 baris); data platform + milik workspace |
+| GET, POST | `/reference-data?type=region\|commodity\|farmer_group\|unit` | reviewer / form_editor. **POST ada (2.9)**: entri milik workspace `{type: commodity\|farmer_group\|unit, value, code?, aliases[]}`; nama/kode kembar (termasuk data platform) → `409 reference_item_duplicate`; wilayah tidak bisa ditambah. **GET ada**: filter `parent_id`, `level`, `q` (nama/alias), `geometry=true` (GeoJSON, maks. 50 baris); data platform + milik workspace |
 | GET | `/reference-data/locate?lat=&lng=` | reviewer. **Ada**: kecamatan, kab/kota, provinsi dari titik GPS |
-| PATCH, DELETE | `/reference-data/{id}` | form_editor |
-| POST | `/reference-data/import` | form_editor (CSV) |
+| GET | `/reference-data/summary` | reviewer. **Ada (2.9)**: jumlah baris per jenis, `platform` dan `workspace` |
+| PATCH, DELETE | `/reference-data/{id}` | form_editor. **Ada (2.9)**: hanya entri milik workspace; baris platform → `403 reference_item_read_only`, milik workspace lain → `404`. Hapus mengosongkan tautan di laporan dan penyuluh (SET NULL) |
+| POST | `/reference-data/import` | form_editor. **Ada (2.9)**: `{type, csv}` (teks CSV ≤ 256 KB, ≤ 2.000 baris; pemisah `,` `;` atau tab; kolom `nama`, `kode`, `alias` dipisah `;`). Semua atau tidak sama sekali: galat per baris di `errors[].field` = `rows.<n>.<kolom>` (n dari 1 = baris data pertama). Nama/kode milik workspace → diperbarui; nama platform → ditolak. Berkas tak terbaca → `422 reference_import_invalid` (`field: csv`) |
 
 ## Penyuluh (extension workers)
 
@@ -141,7 +153,7 @@ Admin. **Ada (fitur umum Fase 6)**: `GET/POST /webhooks`, `PATCH/DELETE /webhook
 | Method | Path | Peran |
 |---|---|---|
 | GET | `/activity` | reviewer. **Ada (6.2)**: log Aktivitas Agent, terbaru di atas, cursor (`occurred_at`, `id`); filter `type` = salah satu jenis kejadian (`report_received`, `needs_help`, `clarification_asked`, …). `clarification_asked` (B-XXX): jawaban tidak bisa dipakai dan ditanyakan lagi, `details` = `field`, `field_label`, `attempt`. Tiap baris: `type`, `status` (`done`, `needs_review`, `needs_help`), `channel`, `extension_worker {id, name}` (null untuk sistem), `conversation_id`, `details` (`form_name` + `report_id`/`code` atau `reason`/`field`/`field_label`) |
-| GET | `/events` | reviewer (SSE; `report.created`, `report.updated`, `worker.activity`, `conversation.needs_help`, `export.ready`; [dashboard.md](../06-domain-guides/dashboard.md#event-realtime-sse)) |
+| GET | `/events` | reviewer. **Ada (6.1)**: SSE `text/event-stream`; `report.created`, `report.updated`, `worker.activity`, `worker.joined`, `conversation.needs_help`, `export.ready`; `Last-Event-ID` memutar ulang ≤100 event; aliran ditutup tiap 15 menit ([dashboard.md](../06-domain-guides/dashboard.md#event-realtime-sse)) |
 | GET | `/conversations?status=needs_help` | reviewer. **Ada (6.3)**: terakhir berubah di atas, cursor (`updated_at`, `id`); `status` opsional = `needs_help` \| `taken_over`. Tiap baris: penyuluh, struktur, kanal, `step`, `last_inbound_at`, dan `help {reason, field, field_label, at}` selama `needs_help` |
 | GET | `/conversations/{id}` | reviewer. **Ada (6.3)**: baris daftar + 50 pesan terakhir (terlama dulu; `delivery_status` hanya pesan keluar, Telegram tidak pernah `read`). Workspace lain → `404 conversation_not_found` |
 | POST | `/conversations/{id}/takeover` | admin (409 `conversation_taken_over` bila sudah diambil admin lain). **Ada (6.4)**: mengembalikan detail percakapan; respons percakapan kini menyertakan `taken_over_by {id, name}`, `taken_over_at`, `whatsapp_window_expires_at` (null untuk Telegram) |

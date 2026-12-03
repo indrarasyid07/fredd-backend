@@ -8,7 +8,7 @@ from app.modules.channels.models import Channel
 from app.modules.conversations.models import Conversation, Message
 from app.modules.extension_workers.models import ChatContext, ExtensionWorker, FormAssignment
 from app.modules.findings.models import Finding, FindingCodeCounter
-from app.modules.forms.models import Form, FormTemplate, FormTemplateSector, FormVersion
+from app.modules.forms.models import Form, FormTemplate, FormTemplateSector, FormVersion, Project
 from app.modules.join_codes.models import JoinCode
 from app.modules.members.models import MemberInvite
 from app.modules.reference_data.models import ReferenceData
@@ -46,6 +46,7 @@ __all__ = [
     "Member",
     "MemberInvite",
     "Message",
+    "Project",
     "ReferenceData",
     "Report",
     "ReportApproval",

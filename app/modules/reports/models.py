@@ -130,9 +130,12 @@ class ReportPhoto(UUIDPrimaryKey, Timestamps, Base):
     # Which field the file answered, and its place in that answer.
     field_key: Mapped[str] = mapped_column(String(64))
     position: Mapped[int] = mapped_column(Integer)
-    # Storage reference from the chat (final storage arrives with roadmap 5.1).
+    # Storage key of the copy made from the chat ("telegram:<file_id>" while it could not be made).
     object_key: Mapped[str] = mapped_column(String(300))
+    # The thumbnail beside it (roadmap 5.1); null for photos stored before.
+    thumb_key: Mapped[str | None] = mapped_column(String(300))
     size_bytes: Mapped[int | None] = mapped_column(Integer)
+    # Edge variance when it arrived (app/core/images.py); lower = blurrier.
     blur_score: Mapped[float | None] = mapped_column(Float)
     ai_note: Mapped[str | None] = mapped_column(String(500))
 

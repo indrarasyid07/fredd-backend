@@ -12,7 +12,14 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal, LiteralString, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from app.modules.forms import calc
@@ -458,6 +465,8 @@ class FormSettings(_Strict):
 class CreateFormRequest(_Strict):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
+    # A project of this workspace (roadmap 2.8); null = no folder.
+    project_id: uuid.UUID | None = None
     definition: DraftFormDefinition = Field(default_factory=DraftFormDefinition)
     settings: FormSettings = Field(default_factory=FormSettings)
 
@@ -484,6 +493,7 @@ class FormOut(BaseModel):
     current_version: int | None
     published_at: datetime | None
     field_count: int
+    project_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
 
@@ -594,3 +604,30 @@ class VoiceTestOut(BaseModel):
     values: list[VoiceValueOut]
     # Required fields the sentence did not mention.
     missing: list[FieldRefOut]
+
+
+# --- Projects (roadmap 2.8) ----------------------------------------------------------------------
+
+
+def _name(value: str) -> str:
+    cleaned = " ".join(value.split())
+    if not cleaned:
+        raise ValueError("Nama proyek wajib diisi.")
+    return cleaned
+
+
+class ProjectIn(_Strict):
+    name: Annotated[str, AfterValidator(_name)] = Field(max_length=60)
+
+
+class ProjectOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    form_count: int
+    created_at: datetime
+
+
+class FormProjectIn(_Strict):
+    """Move a form into a project, or out of any (null)."""
+
+    project_id: uuid.UUID | None

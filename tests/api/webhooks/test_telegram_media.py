@@ -9,17 +9,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.redis import redis
+from app.modules.agent.rules_schemas import suggested_rules
 from app.modules.conversations import jobs, media, service
 from app.modules.conversations.engine import copy
 from app.modules.conversations.models import Message
 from app.modules.reports.models import ReportPhoto
 from app.modules.workspaces.models import Workspace
+from tests import images
 from tests.api.webhooks.test_telegram_report_flow import Worker, _conversation, _joined
 from tests.conftest import MemoryStorage
 from tests.telegram_fixtures import FakeTelegram, telegram_update
 
-JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 60
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 60
+JPEG = images.sharp()
+PNG = images.sharp("PNG")
 
 
 class PhotoChat(Worker):
@@ -77,9 +79,14 @@ async def test_photo_answer_is_stored_under_the_organization(
     assert message.media_key is not None
     assert message.media_key.startswith(f"workspaces/{organization.id}/messages/")
     assert message.media_key.endswith(f"{message.id}.jpg")
-    assert media_store.objects[message.media_key] == (JPEG, "image/jpeg")
+    stored, content_type = media_store.objects[message.media_key]
+    assert content_type == "image/jpeg" and stored.startswith(b"\xff\xd8\xff")
+    assert images.PLACE not in stored and images.PHONE.encode() not in stored  # EXIF/XMP gone
+    thumb = message.media_key.removesuffix(".jpg") + ".thumb.jpg"
+    assert media_store.objects[thumb][1] == "image/jpeg"
     photo = await db.scalar(select(ReportPhoto))
     assert photo is not None and photo.object_key == message.media_key
+    assert photo.thumb_key == thumb and photo.blur_score is not None and photo.blur_score > 20
 
 
 async def test_photo_before_start_begins_the_report(
@@ -116,6 +123,8 @@ async def test_large_or_fake_photo_is_refused(
     assert bot.downloads == []  # refused from the size Telegram announced
     bot.files["fake"] = b"<html>not a photo</html>"
     assert await chat.photo("fake") == [copy.MEDIA_WRONG_TYPE]
+    bot.files["broken"] = b"\xff\xd8\xff\xe0" + b"\x00" * 60  # starts like a JPEG, is not one
+    assert await chat.photo("broken") == [copy.MEDIA_WRONG_TYPE]
     assert "photos" not in (await _conversation(db)).state["answers"]
 
 
@@ -132,8 +141,8 @@ async def test_failed_download_keeps_the_telegram_reference(
 @pytest.mark.parametrize(
     ("kind", "data", "found"),
     [
-        ("photo", JPEG, ("image/jpeg", ".jpg")),
-        ("photo", PNG, ("image/png", ".png")),
+        ("photo", b"\xff\xd8\xff\xe0", ("image/jpeg", ".jpg")),
+        ("photo", b"\x89PNG\r\n\x1a\n", ("image/png", ".png")),
         ("photo", b"RIFF\x00\x00\x00\x00WEBPVP8 ", ("image/webp", ".webp")),
         ("photo", b"%PDF-1.7", None),
         ("document", b"%PDF-1.7", ("application/pdf", ".pdf")),
@@ -211,3 +220,53 @@ async def test_chat_waits_while_an_album_is_arriving(
     monkeypatch.setattr(service, "ALBUM_QUIET_SECONDS", 30.0)
     assert 25.0 < await service.album_wait(db, channel_id, chat_id) <= 30.0
     await redis.delete(key)
+
+
+async def test_blurry_photo_is_asked_again_once_then_kept(
+    chat: PhotoChat, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    await _joined(chat, db, organization)
+    await _to_photo_question(chat)
+    bot.files.update({"b1": images.blurry(), "b2": images.blurry()})
+
+    assert await chat.photo("b1") == [copy.PHOTO_BLURRY]
+    assert "photos" not in (await _conversation(db)).state["answers"]
+    assert await chat.photo("b2") != [copy.PHOTO_BLURRY]  # they could not do better: kept
+    await chat.tap("done")
+    await chat.tap("submit")
+
+    first, second = await _photos(db)
+    assert first.payload["media_refused"] == "blurry" and first.payload["blurry"] is True
+    assert "media_refused" not in second.payload
+    photo = await db.scalar(select(ReportPhoto))
+    assert photo is not None and photo.object_key == second.media_key
+    assert photo.blur_score is not None and photo.blur_score < 20
+
+
+async def test_blurry_photos_in_a_row_hand_the_chat_to_an_admin(
+    chat: PhotoChat, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    rules = [r.model_dump(mode="json") for r in suggested_rules()]
+    for rule in rules:
+        rule["enabled"] = rule["id"] == "blurry-photos"  # three in a row → admin
+    organization.settings = {**organization.settings, "agent_rules": {"rules": rules}}
+    await db.commit()
+    await _joined(chat, db, organization)
+    await _to_photo_question(chat)
+    bot.files.update({f"b{i}": images.blurry() for i in range(3)})
+
+    assert await chat.photo("b0") == [copy.PHOTO_BLURRY]
+    await chat.photo("b1")  # kept
+    assert await chat.photo("b2") == [copy.HELP_SENT]
+    assert (await _conversation(db)).status == "needs_help"
+
+
+async def test_blurry_photo_in_an_album_is_not_asked_again(
+    chat: PhotoChat, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    await _joined(chat, db, organization)
+    await _to_photo_question(chat)
+    bot.files.update({"p1": images.blurry(), "p2": JPEG})
+    for f in ("p1", "p2"):
+        assert copy.PHOTO_BLURRY not in await chat.photo(f, group="album-3")
+    assert len((await _conversation(db)).state["answers"]["photos"]) == 2

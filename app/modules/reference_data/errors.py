@@ -1,4 +1,4 @@
-from app.core.errors import AppError, NotFound
+from app.core.errors import AppError, Conflict, Forbidden, NotFound
 
 
 class ReferenceItemNotFound(NotFound):
@@ -32,3 +32,28 @@ class UnknownRegion(AppError):
     status_code = 422
     code = "unknown_region"
     message = "Wilayah tidak dikenal atau tidak berada di provinsi yang dipilih."
+
+
+class PlatformItemReadOnly(Forbidden):
+    """Kemendagri regions and the standard commodity and unit lists are shared by everyone."""
+
+    code = "reference_item_read_only"
+    message = "Data rujukan bawaan platform tidak bisa diubah. Tambahkan entri milik workspace."
+
+
+class DuplicateReferenceItem(Conflict):
+    code = "reference_item_duplicate"
+    message = "Nama atau kode ini sudah ada di data rujukan."
+
+    def __init__(self, field: str = "value") -> None:
+        super().__init__(field=field)
+
+
+class ImportFileInvalid(AppError):
+    """A CSV the import cannot read at all (size, no header, no name column, too many rows)."""
+
+    status_code = 422
+    code = "reference_import_invalid"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, field="csv")
