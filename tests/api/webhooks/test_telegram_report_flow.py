@@ -110,6 +110,13 @@ async def test_full_report_is_stored_with_its_code(
     assert report.conversation_id == conversation.id
     assert report.form_version_id == conversation.form_version_id
 
+    # A thank-you gets a reaction on that message, not a message back.
+    before = len(chat.bot.sent)
+    assert await chat.say("makasih ya") == []
+    ((reacted_chat, _, emoji),) = chat.bot.reactions
+    assert emoji == copy.THUMBS_UP and len(chat.bot.sent) == before
+    assert reacted_chat == chat.bot.sent[-1][0]
+
     # The old summary's button does not make a second report.
     await chat.tap("submit")
     assert await _count(db, Report) == 1

@@ -11,8 +11,10 @@ from hypothesis import strategies as st
 
 from app.modules.conversations.engine.parsers import (
     Choice,
+    is_thanks,
     parse_choice,
     parse_date,
+    parse_greeting,
     parse_multi_choice,
     parse_number,
     parse_yes_no,
@@ -245,3 +247,42 @@ def test_no(text: str) -> None:
 @pytest.mark.parametrize("text", ["", "mungkin", "ya tidak", "nanti"])
 def test_neither(text: str) -> None:
     assert parse_yes_no(text) is None
+
+
+# --- Small talk ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("pagi", "Pagi"),
+        ("Selamat siang, Pak!", "Siang"),
+        ("met malam min", "Malam"),
+        ("Assalamualaikum wr. wb.", "Waalaikumsalam"),
+        ("assalamu'alaikum pagi", "Waalaikumsalam"),
+        ("pagi ini hujan deras", None),  # a sentence that only starts like a greeting
+        ("besok pagi", None),
+        ("pak", None),
+        ("", None),
+    ],
+)
+def test_parse_greeting(text: str, reply: str | None) -> None:
+    assert parse_greeting(text) == reply
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("terima kasih", True),
+        ("Makasih ya, Pak!", True),
+        ("ok", True),
+        ("siap 👍", True),
+        ("hatur nuhun", True),
+        ("ya", False),  # a bare filler says nothing
+        ("ok tapi fotonya belum masuk", False),
+        ("terima kasih, besok saya lapor lagi soal hama", False),
+        ("", False),
+    ],
+)
+def test_is_thanks(text: str, expected: bool) -> None:
+    assert is_thanks(text) is expected

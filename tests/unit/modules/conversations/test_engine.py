@@ -268,10 +268,33 @@ def test_chatter_after_a_sent_report_does_not_ask_again(sim: Simulator) -> None:
     sim.tap("opt:healthy")
     sim.tap("skip")
     sim.tap("submit")
-    assert [r.text for r in sim.say("terima kasih")] == [copy.ALREADY_SAVED]
-    assert sim.say("ok") == [] and sim.tap("submit") == []  # told once, then quiet
+    # A thank-you gets one reaction on the worker's message, no sentence; the next one nothing.
+    (thumb,) = sim.say("terima kasih ya")
+    assert thumb.reaction == copy.THUMBS_UP and thumb.text == copy.THUMBS_UP
+    assert sim.say("ok") == []
+    # Anything else is told once how to report again, then the bot stays quiet.
+    assert [r.text for r in sim.tap("submit")] == [copy.ALREADY_SAVED]
+    assert sim.say("gimana ya") == [] and sim.tap("submit") == []
     assert sim.state.status == "submitted" and len(sim.reports) == 1
     assert "1/5" in sim.say("mulai")[0].text and sim.state.answers == {}
+
+
+def test_greeting_after_a_sent_report_is_answered_in_kind(sim: Simulator) -> None:
+    _join_and_answer_to_condition(sim)
+    sim.tap("opt:healthy")
+    sim.tap("skip")
+    sim.tap("submit")
+    (reply,) = sim.say("selamat pagi pak")
+    assert reply.text == "Pagi, Pak Budi. Mau lapor lagi? Ketik *mulai* ya."
+    assert sim.say("Assalamualaikum wr wb")[0].text.startswith("Waalaikumsalam, Pak Budi.")
+    assert sim.state.status == "submitted" and len(sim.reports) == 1  # no new report opened
+
+
+def test_report_opens_with_the_workers_own_greeting(sim: Simulator) -> None:
+    sim.say(CODE)
+    sim.state = ConversationState(topic_id=sim.state.topic_id)  # joined, nothing open
+    opening = sim.say("sore")[0].text
+    assert opening.startswith("Sore Pak Budi! Kita isi laporan") and "1/5" in opening
 
 
 # --- Several topics, takeover, persistence ------------------------------------------------------

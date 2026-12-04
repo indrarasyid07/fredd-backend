@@ -26,6 +26,93 @@ def normalize(text: str) -> str:
     return text.strip(" .!?;:\"'")
 
 
+# --- Small talk ---------------------------------------------------------------------------------
+
+_TIME_OF_DAY = {"pagi": "Pagi", "siang": "Siang", "sore": "Sore", "malam": "Malam"}
+_SALAM = {"assalamualaikum", "assalamuallaikum", "asalamualaikum", "assalamu", "aslm", "ass"}
+# Words that may stand around a greeting or a thank-you without making it anything else.
+_FILLERS = {
+    "selamat",
+    "met",
+    "pak",
+    "bu",
+    "ibu",
+    "bapak",
+    "kak",
+    "mas",
+    "mbak",
+    "min",
+    "admin",
+    "ya",
+    "yah",
+    "banyak",
+    "alaikum",
+    "wr",
+    "wb",
+    "warahmatullahi",
+    "wabarakatuh",
+}
+_THANKS = {
+    "terima",
+    "kasih",
+    "terimakasih",
+    "makasih",
+    "makasi",
+    "mksh",
+    "trims",
+    "thanks",
+    "thx",
+    "tq",
+    "nuhun",
+    "hatur",
+    "matur",
+    "nuwun",
+    "suwun",
+    "ok",
+    "oke",
+    "okay",
+    "okey",
+    "sip",
+    "siap",
+    "baik",
+    "mantap",
+    "👍",
+    "🙏",
+}
+_SMALL_TALK_MAX_WORDS = 5
+
+
+def _small_talk_words(text: str) -> list[str]:
+    cleaned = re.sub(r"[.,!?;:'\"’]", " ", text.lower())
+    return cleaned.split()
+
+
+def parse_greeting(text: str) -> str | None:
+    """The greeting to answer with when `text` is only a greeting ("pagi pak", "selamat sore",
+    "assalamualaikum wr wb"): the same time of day, or the reply to a salam. None for anything
+    else, so "pagi ini hujan" is never taken for one."""
+    words = _small_talk_words(text)
+    if not words or len(words) > _SMALL_TALK_MAX_WORDS:
+        return None
+    reply = None
+    for word in words:
+        if word in _SALAM:
+            reply = "Waalaikumsalam"
+        elif word in _TIME_OF_DAY:
+            reply = reply or _TIME_OF_DAY[word]
+        elif word not in _FILLERS:
+            return None
+    return reply
+
+
+def is_thanks(text: str) -> bool:
+    """`text` is only a thank-you or an "ok" ("makasih ya pak", "siap", "oke terima kasih")."""
+    words = _small_talk_words(text)
+    if not words or len(words) > _SMALL_TALK_MAX_WORDS:
+        return False
+    return any(w in _THANKS for w in words) and all(w in _THANKS or w in _FILLERS for w in words)
+
+
 # --- Numbers ------------------------------------------------------------------------------------
 
 

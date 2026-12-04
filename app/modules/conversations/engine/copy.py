@@ -39,6 +39,8 @@ AGENT_PAUSED = (
 THREE_FAILS = "Saya masih belum paham jawabannya. Pilih salah satu di bawah ya."
 TYPE_INSTEAD = "Untuk yang ini, tolong diketik saja jawabannya ya."
 VOICE_LATER = "Pesan suaranya belum bisa saya baca untuk yang ini. Tolong diketik saja ya."
+# Put on a thank-you after a report as a reaction, not sent as a message (Outbound.reaction).
+THUMBS_UP = "👍"
 ALREADY_SAVED = "Laporannya sudah saya simpan. Kalau mau lapor lagi, ketik *mulai*."
 SUBMIT_FIRST = "Laporannya sudah siap dikirim. Tekan *Kirim sekarang* atau *Ubah jawaban*."
 CONFIRM_FIRST = "Jawab *Ya* atau *Ubah* dulu ya."
@@ -146,12 +148,28 @@ MEDIA_WORD = {
 }
 
 
-def greet(salutation: str, topic: str, first: str, style: AgentStyle = "friendly") -> str:
-    """The first message of a report, in the agent's style (Pengaturan agent)."""
+def greeting_back(hello: str, salutation: str, style: AgentStyle = "friendly") -> str:
+    """The answer to a bare greeting once a report is in: greet back in kind ("Pagi", the reply
+    to a salam), then how to report again."""
+    if style == "brief":
+        return f"{hello}. {_START_TYPED}"
+    to = f", {salutation}" if salutation else ""
+    return f"{hello}{to}. Mau lapor lagi? Ketik *mulai* ya."
+
+
+def greet(
+    salutation: str,
+    topic: str,
+    first: str,
+    style: AgentStyle = "friendly",
+    hello: str | None = None,
+) -> str:
+    """The first message of a report, in the agent's style (Pengaturan agent). `hello` is the
+    greeting to answer with when the worker opened with one ("Pagi"); "Halo" otherwise."""
     if style == "brief":
         return f"Laporan *{topic}*.\n\n{first}"
-    hello = f"Halo {salutation}!" if salutation else "Halo!"
-    return f"{hello} Kita isi laporan *{topic}* ya.\n\n{first}"
+    opening = f"{hello or 'Halo'} {salutation}!" if salutation else f"{hello or 'Halo'}!"
+    return f"{opening} Kita isi laporan *{topic}* ya.\n\n{first}"
 
 
 def wrong_unit(unit: str) -> str:

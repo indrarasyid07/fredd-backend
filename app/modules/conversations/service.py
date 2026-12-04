@@ -163,7 +163,9 @@ async def process_chat(
     chat = joining.Chat(channel_id, chat_id)
     # The report flow shows "typing…" through this while a language model reads a message.
     db.info[reporting.TYPING] = functools.partial(client.typing, chat_id)
-    replies: list[tuple[Outbound, Owner]] = []
+    # Each reply with the chat's owner and the Telegram id of the message it answers (a
+    # reaction is put on that message).
+    replies: list[tuple[Outbound, Owner, object]] = []
     album: str | None = None
     for message in messages:
         if message.kind == "button" and (callback_id := message.payload.get("callback_id")):
@@ -201,7 +203,7 @@ async def process_chat(
         for reply in answer:
             # A burst of messages from a stranger gets one answer, not one per message.
             if not replies or replies[-1][0] != reply:
-                replies.append((reply, owner))
+                replies.append((reply, owner, message.payload.get("message_id")))
         message.processed_at = now_utc()
 
     outbound = [
@@ -213,10 +215,10 @@ async def process_chat(
             direction="out",
             kind="text",
             body=reply.text,
-            payload=_payload(reply),
+            payload=_payload(reply, answers),
             delivery_status="pending",
         )  # fmt: skip
-        for reply, owner in replies
+        for reply, owner, answers in replies
     ]
     db.info.pop(reporting.TYPING, None)
     db.add_all(outbound)
@@ -297,12 +299,17 @@ async def _owner(db: AsyncSession, chat: joining.Chat) -> Owner:
     return assignment.workspace_id, conversation.id if conversation is not None else None
 
 
-def _payload(reply: Outbound) -> dict[str, object]:
-    return {
+def _payload(reply: Outbound, answers: object = None) -> dict[str, object]:
+    payload: dict[str, object] = {
         "buttons": [{"label": b.label, "value": b.value} for b in reply.buttons],
         "ask_location": reply.ask_location,
         "purpose": reply.purpose,
     }
+    if reply.reaction:
+        # A reaction on the worker's message (`react_to`: its Telegram id), not a new message.
+        payload["reaction"] = reply.reaction
+        payload["react_to"] = answers
+    return payload
 
 
 def _outbound(message: Message) -> Outbound:
@@ -336,14 +343,23 @@ async def deliver(db: AsyncSession, client: BotApi, message_id: uuid.UUID) -> No
     # sweep sends) but `uncertain`, never sent again because it may have arrived (3.9a).
     message.delivery_status = "uncertain"
     await db.commit()
+    reaction = message.payload.get("reaction")
     try:
-        external_id = await client.send(message.chat_id, _outbound(message))
+        if reaction:
+            react_to = message.payload.get("react_to")
+            if not isinstance(react_to, int):
+                raise TelegramError(None, "no message to react to")
+            await client.react(message.chat_id, react_to, str(reaction))
+            external_id = f"reaction-{react_to}"
+        else:
+            external_id = await client.send(message.chat_id, _outbound(message))
     except TelegramError as exc:
         message.delivery_status = "uncertain" if exc.timed_out else "failed"
         message.error = f"{exc.status}: {exc.description}"[:300]
         if exc.status == 403:  # blocked by the user
             await repository.mark_unreachable(db, message.chat_id, now_utc())
-        if _retryable(exc) and message.attempts <= len(RETRY_BACKOFF):
+        # A reaction is a nicety: if it did not go through, the bot simply stays quiet.
+        if not reaction and _retryable(exc) and message.attempts <= len(RETRY_BACKOFF):
             message.retry_at = now_utc() + RETRY_BACKOFF[message.attempts - 1]
     else:
         message.delivery_status = "sent"

@@ -195,6 +195,7 @@ class BotApi(Protocol):
 
     async def send(self, chat_id: str, out: Outbound) -> str: ...
     async def typing(self, chat_id: str) -> None: ...
+    async def react(self, chat_id: str, message_id: int, emoji: str) -> None: ...
     async def answer_callback(self, callback_id: str) -> None: ...
     async def leave_chat(self, chat_id: str) -> None: ...
     async def download_file(self, file_id: str, max_bytes: int) -> bytes: ...
@@ -244,6 +245,16 @@ class TelegramClient:
             await self.call("sendChatAction", chat_id=chat_id, action="typing")
         except TelegramError as exc:
             logger.info("sendChatAction failed: %s", exc.status)
+
+    async def react(self, chat_id: str, message_id: int, emoji: str) -> None:
+        """Put one emoji reaction on a message in the chat (Telegram allows bots one per
+        message, from its fixed list of reaction emoji)."""
+        await self.call(
+            "setMessageReaction",
+            chat_id=chat_id,
+            message_id=message_id,
+            reaction=[{"type": "emoji", "emoji": emoji}],
+        )
 
     async def get_updates(self, offset: int | None, wait_seconds: int) -> list[dict[str, Any]]:
         """Long polling for development bots (no public URL needed)."""
