@@ -258,10 +258,16 @@ class OpenAIAnswerReader:
     name = "openai"
 
     def __init__(
-        self, client: openai.AsyncOpenAI, model: str, reasoning_effort: str | None = None
+        self,
+        client: openai.AsyncOpenAI,
+        model: str,
+        reasoning_effort: str | None = None,
+        photo_model: str | None = None,
     ) -> None:
         self._client = client
         self._model = model
+        # Receipts and slips can go to a different (image-capable) model than typed answers.
+        self._photo_model = photo_model or model
         # Only reasoning models (gpt-5 family and later) accept it; empty = not sent.
         self._reasoning_effort = reasoning_effort or None
 
@@ -321,7 +327,12 @@ class OpenAIAnswerReader:
             {"type": "image_url", "image_url": {"url": data_url, "detail": "high"}},
         ]
         result = await self._complete(
-            PHOTO_PROMPT, content, "photo_fields", sentence_schema(fields), "photo"
+            PHOTO_PROMPT,
+            content,
+            "photo_fields",
+            sentence_schema(fields),
+            "photo",
+            model=self._photo_model,
         )
         if not isinstance(result, dict):
             return None
@@ -339,6 +350,8 @@ class OpenAIAnswerReader:
         name: str,
         schema: dict[str, Any],
         what: str,
+        *,
+        model: str | None = None,
     ) -> Any:
         """The model's JSON reply under `schema`; None on any failure."""
         extra: dict[str, Any] = {}
@@ -346,7 +359,7 @@ class OpenAIAnswerReader:
             extra["reasoning_effort"] = self._reasoning_effort
         try:
             response = await self._client.chat.completions.create(
-                model=self._model,
+                model=model or self._model,
                 messages=[
                     {"role": "system", "content": system},
                     ChatCompletionUserMessageParam(role="user", content=user),
@@ -426,7 +439,12 @@ def get_answer_reader() -> AnswerReader | None:
     if settings.llm_provider != "openai" or client is None:
         return None
     if _reader is None:
-        _reader = OpenAIAnswerReader(client, settings.llm_model, settings.llm_reasoning_effort)
+        _reader = OpenAIAnswerReader(
+            client,
+            settings.llm_model,
+            settings.llm_reasoning_effort,
+            settings.llm_photo_model,
+        )
     return _reader
 
 

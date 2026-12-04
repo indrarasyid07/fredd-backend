@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     # in a chat with an active topic, so a spoken answer counts like a typed one.
     stt_provider: Literal["fake", "openai"] = "fake"
     stt_model: str = "gpt-4o-mini-transcribe"
+    # Empty = the OPENAI_* values below. Set both to send voice notes to another
+    # OpenAI-compatible transcription endpoint (Groq Whisper, for example).
+    stt_api_key: str = ""
+    stt_base_url: str = ""
 
     # Language model (roadmap 12.7, D7) for reading chat answers the parsers cannot, and for
     # checking report photos. "off" keeps the bot fully deterministic; "openai" calls the OpenAI
@@ -91,6 +95,11 @@ class Settings(BaseSettings):
     # Empty = api.openai.com; set for Azure OpenAI or another OpenAI-compatible endpoint.
     openai_base_url: str = ""
     llm_model: str = "gpt-5.4-mini"
+    # Per-job models, so each job can use the cheapest model that does it well. Empty = LLM_MODEL.
+    # Both must accept images: the first reads receipts and slips (small print), the second
+    # only judges a report photo (blurry, dark, off topic).
+    llm_photo_model: str = ""
+    llm_photo_check_model: str = ""
     # Sent only when set; reasoning models (gpt-5 family) accept it, others reject it.
     llm_reasoning_effort: str = "low"
     # The call runs inside the chat's transaction: keep it short; on timeout the bot falls back

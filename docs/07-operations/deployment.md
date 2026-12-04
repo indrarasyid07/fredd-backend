@@ -49,10 +49,12 @@ Satu image dipakai untuk `api` dan `migrate` (dan `worker` nanti) dengan command
 | `OPENAI_API_KEY` | Rahasia; hanya di env server. Dipakai bersama oleh `LLM_PROVIDER` dan `STT_PROVIDER` |
 | `OPENAI_BASE_URL` | Kosong = api.openai.com; isi untuk Azure OpenAI atau endpoint lain yang kompatibel |
 | `LLM_MODEL` | Bawaan `gpt-5.4-mini`; harus menerima gambar (catatan foto) |
+| `LLM_PHOTO_MODEL`, `LLM_PHOTO_CHECK_MODEL` | Opsional; kosong = `LLM_MODEL`. Model (harus menerima gambar) untuk membaca struk/slip dan untuk catatan foto laporan, supaya tiap pekerjaan bisa memakai model termurah yang cukup baik |
 | `LLM_REASONING_EFFORT` | Bawaan `low`; hanya dikirim bila diisi (model penalaran menerimanya, model lain menolak). Kosongkan untuk model non-penalaran |
 | `LLM_TIMEOUT_SECONDS` | Bawaan 15; lewat batas = bot bertanya ulang seperti tanpa AI |
 | `STT_PROVIDER` | `fake` (bawaan: hanya pengembangan, tes, dan topik Voice Lab) / `openai`: mentranskripsi setiap pesan suara di chat |
 | `STT_MODEL` | Bawaan `gpt-4o-mini-transcribe` |
+| `STT_API_KEY`, `STT_BASE_URL` | Opsional; kosong = `OPENAI_API_KEY` / `OPENAI_BASE_URL`. Isi keduanya untuk mengirim pesan suara ke endpoint transkripsi lain yang kompatibel dengan OpenAI (mis. Groq Whisper). `STT_API_KEY` adalah rahasia |
 | `ENVIRONMENT` | `development` / `staging` / `production` |
 
 **Env var baru:** tambahkan ke tabel ini dan ke `.env.example`. Untuk server development, tambahkan juga ke `/opt/fluctuz/.env` di server **sebelum** PR di-merge. Compose server membaca seluruh file itu (`env_file`), jadi tidak perlu PR ke fredd-infra. Cara deploy otomatis cabang `development` (workflow `deploy-development.yml`, image GHCR `fredd-api`) dijelaskan di [fredd-infra deployment](https://github.com/indrarasyid07/fredd-infra/blob/development/docs/07-operations/deployment.md#server-development).
