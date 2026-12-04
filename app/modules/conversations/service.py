@@ -6,6 +6,7 @@ replies as `pending` outbound rows in the same transaction; `deliver` sends each
 `sent`, `uncertain` (timeout: maybe delivered, never resent automatically) or `failed`.
 """
 
+import functools
 import logging
 import uuid
 from dataclasses import dataclass, field
@@ -160,6 +161,8 @@ async def process_chat(
     if not messages:
         return []
     chat = joining.Chat(channel_id, chat_id)
+    # The report flow shows "typing…" through this while a language model reads a message.
+    db.info[reporting.TYPING] = functools.partial(client.typing, chat_id)
     replies: list[tuple[Outbound, Owner]] = []
     album: str | None = None
     for message in messages:
@@ -215,6 +218,7 @@ async def process_chat(
         )  # fmt: skip
         for reply, owner in replies
     ]
+    db.info.pop(reporting.TYPING, None)
     db.add_all(outbound)
     await db.commit()
     await _after_reports(db, db.info.pop(reporting.NEW_REPORTS, []))
@@ -252,12 +256,14 @@ async def _store_media(
     if message.kind == "voice" and data is not None:
         form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
         if (form.settings or {}).get("input_mode") == "voice":
+            await client.typing(chat.chat_id)  # transcribing takes a few seconds
             await _transcribe(message, data)
         elif speech.transcribes_every_voice_note():
             # Any other topic: the voice note answers the open question like typed text, when
             # the organization lets its agent take voice notes (Pengaturan agent).
             agent = await agent_settings.get_settings(db, assignment.workspace_id)
             if agent.voice_and_photos:
+                await client.typing(chat.chat_id)
                 await _transcribe(message, data, as_answer=True)
 
 

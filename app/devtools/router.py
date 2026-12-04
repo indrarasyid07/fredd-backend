@@ -44,6 +44,9 @@ class DevtoolsTelegram:
     async def send(self, chat_id: str, out: Outbound) -> str:
         return f"dev-{uuid.uuid4().hex[:12]}"
 
+    async def typing(self, chat_id: str) -> None:
+        return None
+
     async def answer_callback(self, callback_id: str) -> None:
         return None
 

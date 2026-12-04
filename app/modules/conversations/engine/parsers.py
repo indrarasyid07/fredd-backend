@@ -3,7 +3,7 @@
 Pure functions, no I/O: the engine passes the field's options, unit aliases from reference data
 and "today" in the workspace's time zone. Each parser returns None when it cannot read the answer
 with confidence; the engine then asks again with an example instead of guessing. Fuzzy choice
-matches are flagged `needs_confirmation` ("Maksud Anda Padi?").
+matches are flagged `needs_confirmation` ("Maksudnya Padi, ya?").
 """
 
 import datetime as dt

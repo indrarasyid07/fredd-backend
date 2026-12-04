@@ -102,7 +102,7 @@ async def test_start_link_joins_and_asks_to_confirm(
 ) -> None:
     code = await _topic(db, organization)
     (reply,) = await chat.say(f"/start {code.code}")
-    assert reply.startswith("Halo Budi! Anda bergabung di *")
+    assert reply.startswith("Halo Budi! Kode ini untuk *")
     assert f"{organization.name} · Survei Tanaman" in reply
     assert "pengendali data" in reply
     assert chat.buttons() == ["join:keep", "join:change"]
@@ -214,7 +214,7 @@ async def test_same_topic_again(chat: Chat, db: AsyncSession, organization: Work
     await chat.say(_dashed(code))
     await chat.tap("join:keep")
     (reply,) = await chat.say(_dashed(code))
-    assert reply.startswith("Anda sudah tergabung di")
+    assert reply.startswith("Sudah tergabung di")
     await db.refresh(code)
     assert code.use_count == 1
 

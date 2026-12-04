@@ -122,10 +122,11 @@ async def test_three_failures_offer_help(
     await chat.say("mulai")
     await chat.share_location()
     await chat.say("Pak Slamet")
-    for _ in range(2):
-        # The reason with an example, then the question again.
+    for attempt in range(2):
+        # The reason with an example (in other words the second time), then the question again.
         reason, question = await chat.say("banyak")
-        assert reason == copy.NOT_A_NUMBER and "3/5" in question
+        assert reason == copy.vary(copy.NOT_A_NUMBER, attempt) and "3/5" in question
+    assert copy.vary(copy.NOT_A_NUMBER, 1) != copy.NOT_A_NUMBER
     replies = await chat.say("luas sekali")
     assert any(r.startswith(copy.THREE_FAILS) for r in replies)
     assert "help" in chat.buttons()

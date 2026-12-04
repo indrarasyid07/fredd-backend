@@ -11,6 +11,7 @@ from app.modules.conversations.engine.simulator import SimTopic, Simulator
 from app.modules.conversations.engine.types import Inbound, Media, Step
 from app.modules.forms.schemas import FormDefinition
 from tests.form_definitions import crop_survey
+from tests.wording import confirms
 
 
 def _at_land_area() -> Simulator:
@@ -44,7 +45,7 @@ def test_model_reading_is_confirmed_before_it_is_saved() -> None:
     sim = _at_land_area()
     step = _send(sim, Inbound(text="kira2 setengah hektar lebih dikit", ai_text="0,5"))
     assert step.unread is None
-    assert step.replies[0].text == copy.confirm_value("0,5 ha")
+    assert confirms(step.replies[0].text, "0,5 ha")
     assert "land_area" not in step.state.answers
     sim.state = step.state
     sim.tap("yes")
@@ -99,7 +100,7 @@ def test_untranscribed_voice_note_asks_to_type() -> None:
 def test_spoken_number_is_confirmed_before_saving() -> None:
     sim = _at_land_area()
     step = _send(sim, _voice("1,5 hektar."))
-    assert step.replies[0].text == copy.confirm_value("1,5 ha")
+    assert confirms(step.replies[0].text, "1,5 ha")
     assert "land_area" not in step.state.answers
     sim.state = step.state
     sim.tap("yes")
@@ -111,14 +112,14 @@ def test_spoken_name_is_confirmed_too() -> None:
     sim.state.step = "farmer_name"
     sim.state.answers.pop("farmer_name", None)
     step = _send(sim, _voice("Pak Slamet Riyadi"))
-    assert step.replies[0].text == copy.confirm_value("Pak Slamet Riyadi")
+    assert confirms(step.replies[0].text, "Pak Slamet Riyadi")
 
 
 def test_misheard_number_goes_to_the_language_model() -> None:
     sim = _at_land_area()
     assert _send(sim, _voice("satu hektar seperempat")).unread == "land_area"
     step = _send(sim, _voice("satu hektar seperempat", ai_text="1,25"))
-    assert step.replies[0].text == copy.confirm_value("1,25 ha")
+    assert confirms(step.replies[0].text, "1,25 ha")
 
 
 def test_spoken_skip_command_works() -> None:
@@ -173,12 +174,12 @@ def test_model_values_are_confirmed_one_by_one() -> None:
     assert heard.text.startswith("Tercatat: Nomor sampel *S-7*.")
     assert "Sepertinya juga: pH *6,8* · Suhu *25 °C*" in heard.text
     assert "Perlu dipastikan" not in heard.text  # the doubtful pH has the model's reading now
-    assert confirm.text == copy.confirm_value("6,8")
+    assert confirms(confirm.text, "6,8")
     assert "ph" not in step.state.answers  # never kept before "Ya"
 
     sim.state = step.state
     (suhu,) = sim.tap("yes")
-    assert suhu.text == copy.confirm_value("25 °C")
+    assert confirms(suhu.text, "25 °C")
     (volume,) = sim.tap("yes")
     assert "Berapa volume?" in volume.text  # optional and not said: asked as usual
     assert sim.state.answers == {"nomor_sampel": "S-7", "ph": "6.8", "suhu": "25"}

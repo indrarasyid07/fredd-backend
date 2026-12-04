@@ -148,7 +148,7 @@ class Topic:
     label: str
 
 
-AgentStyle = Literal["friendly", "formal", "brief"]
+AgentStyle = Literal["friendly", "brief"]
 
 
 @dataclass(frozen=True)
@@ -214,6 +214,8 @@ class ConversationState:
     pause_notified: str | None = None
     # Voice Lab: what the sentence that filled the report was (see SubmitReport.voice).
     voice: dict[str, Any] | None = None
+    # After the report was sent: the worker was already told how to start the next one.
+    saved_told: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items()}

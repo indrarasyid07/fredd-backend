@@ -18,7 +18,7 @@ class AgentSettings(BaseModel):
 
     # Shown when the agent introduces itself ("Saya Fluctuz, ...").
     name: str = Field(default="Fluctuz", min_length=1, max_length=40)
-    # friendly (Ramah), formal (Formal), brief (Singkat): the opening and closing lines.
+    # friendly (Ramah) or brief (Singkat): how much the agent says around each question.
     style: AgentStyle = "friendly"
     # Sent once a worker has joined; null = the default greeting for the style.
     greeting: str | None = Field(default=None, max_length=200)
@@ -26,6 +26,13 @@ class AgentSettings(BaseModel):
     voice_and_photos: bool = True
     # Answers the rules cannot read are read by a language model, then confirmed.
     read_free_answers: bool = True
+
+    @field_validator("style", mode="before")
+    @classmethod
+    def _style(cls, value: object) -> object:
+        # The formal style was removed (agent-persona.md); organizations that saved it keep
+        # their name and greeting and speak in the default style.
+        return "friendly" if value == "formal" else value
 
     @field_validator("name")
     @classmethod

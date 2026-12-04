@@ -32,12 +32,17 @@ class FakeTelegram:
     # file_id → bytes "downloaded" for it; a missing id fails like Telegram would.
     files: dict[str, bytes] = field(default_factory=dict)
     downloads: list[str] = field(default_factory=list)
+    # Chats shown "typing…", in order.
+    typed: list[str] = field(default_factory=list)
 
     async def send(self, chat_id: str, out: Outbound) -> str:
         if self.fail_with:
             raise self.fail_with
         self.sent.append((chat_id, out))
         return str(100 + len(self.sent))
+
+    async def typing(self, chat_id: str) -> None:
+        self.typed.append(chat_id)
 
     async def answer_callback(self, callback_id: str) -> None:
         self.answered.append(callback_id)

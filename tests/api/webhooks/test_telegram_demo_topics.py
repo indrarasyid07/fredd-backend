@@ -139,7 +139,7 @@ async def test_pindah_leaves_the_old_structure_and_its_draft(
     statuses = sorted(a.status for a in (await db.scalars(select(FormAssignment))).all())
     assert statuses == ["active", "left"]
     (only,) = await chat.say("topik")
-    assert only.startswith("Anda hanya tergabung di") and LAB in only
+    assert only.startswith("Saat ini hanya tergabung di") and LAB in only
 
 
 async def test_typed_bare_code_of_a_joined_topic_goes_back_too(

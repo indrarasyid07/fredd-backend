@@ -13,30 +13,34 @@ from app.modules.forms.schemas import FormDefinition
 from tests.form_definitions import crop_survey
 
 
-def test_defaults_keep_the_original_wording() -> None:
+def test_default_wording() -> None:
     assert copy.AFTER_KEEP == (
-        "Siap. Saya Fluctuz, asisten yang membantu mencatat laporan lapangan. "
+        "Siap. Saya Fluctuz, asisten yang bantu mencatat laporan lapangan. "
         "Ketik *mulai* untuk melapor."
     )
     assert copy.AFTER_KEEP_VOICE == (
-        "Siap. Saya Fluctuz, asisten yang mencatat hasil kerja Anda. "
+        "Siap. Saya Fluctuz, asisten yang bantu mencatat hasil kerja. "
         "Kirim *pesan suara* berisi hasilnya, atau ketik *mulai*."
     )
     assert (
-        copy.greet("Budi", "Survei", "1/5 Lokasi?") == "Halo Budi! Laporan *Survei*.\n\n1/5 Lokasi?"
+        copy.greet("Budi", "Survei", "1/5 Lokasi?")
+        == "Halo Budi! Kita isi laporan *Survei* ya.\n\n1/5 Lokasi?"
     )
-    assert copy.report_saved("LP-1", "Budi") == "Laporan *LP-1* tersimpan. Terima kasih, Budi."
+    assert copy.greet("", "Survei", "Q").startswith("Halo! Kita isi")  # no salutation known
+    assert copy.report_saved("LP-1", "Budi") == (
+        "Sudah masuk, Budi. Nomor laporannya *LP-1*. Terima kasih ya."
+    )
+    assert copy.report_saved("LP-1", "").startswith("Sudah masuk. Nomor")
     assert voice_of(AgentSettings()) == AgentVoice()
 
 
 @pytest.mark.parametrize(
     ("style", "start", "saved"),
     [
-        ("friendly", "Halo Budi! Laporan *S*.", "Laporan *LP-1* tersimpan. Terima kasih, Budi."),
         (
-            "formal",
-            "Selamat datang, Budi. Berikut laporan *S*.",
-            "Laporan *LP-1* telah tersimpan. Terima kasih atas laporan Anda, Budi.",
+            "friendly",
+            "Halo Budi! Kita isi laporan *S* ya.",
+            "Sudah masuk, Budi. Nomor laporannya *LP-1*. Terima kasih ya.",
         ),
         ("brief", "Laporan *S*.", "Tersimpan: *LP-1*."),
     ],
@@ -47,8 +51,8 @@ def test_styles(style: str, start: str, saved: str) -> None:
 
 
 def test_custom_greeting_and_name() -> None:
-    assert copy.after_keep("Tani Bot", "formal") == (
-        "Terima kasih. Saya Tani Bot, asisten yang membantu mencatat laporan lapangan. "
+    assert copy.after_keep("Tani Bot") == (
+        "Siap. Saya Tani Bot, asisten yang bantu mencatat laporan lapangan. "
         "Ketik *mulai* untuk melapor."
     )
     assert copy.after_keep("Tani Bot", "brief", "Halo, kirim laporan Anda.", voice_mode=True) == (
@@ -64,6 +68,9 @@ def test_settings_are_cleaned_and_validated() -> None:
         AgentSettings(name="   ")
     with pytest.raises(ValidationError):
         AgentSettings(style="casual")  # type: ignore[arg-type]
+    # The removed formal style still loads, as the default one, so saved settings survive.
+    saved = AgentSettings.model_validate({"name": "Tani Bot", "style": "formal"})
+    assert (saved.name, saved.style) == ("Tani Bot", "friendly")
     with pytest.raises(ValidationError):
         AgentSettings.model_validate({"name": "x", "unknown": 1})
 
@@ -86,6 +93,6 @@ def test_engine_uses_the_agent_style() -> None:
 
 
 def test_preview_names_the_structure_being_edited() -> None:
-    lines = preview(AgentSettings(style="formal"), topic="Dinas · Survei Hama")
-    assert lines.report_opening == "Selamat datang, Budi. Berikut laporan *Dinas · Survei Hama*."
+    lines = preview(AgentSettings(), topic="Dinas · Survei Hama")
+    assert lines.report_opening == "Halo Budi! Kita isi laporan *Dinas · Survei Hama* ya."
     assert lines.report_start.startswith(lines.report_opening + "\n\n")

@@ -26,6 +26,7 @@ from tests.api.webhooks.test_telegram_media import JPEG, PhotoChat
 from tests.api.webhooks.test_telegram_report_flow import Worker
 from tests.conftest import MemoryStorage
 from tests.telegram_fixtures import FakeTelegram, telegram_update
+from tests.wording import confirms
 
 LAB = {
     "fields": [
@@ -91,7 +92,7 @@ async def test_voice_note_fills_the_report(
     replies = await chat.voice("v1")
     assert replies[0].startswith("Tercatat: Nomor sampel *S-2041*")
     assert "Suhu *25 °C*" in replies[0]
-    assert replies[-1].startswith("Ringkasan laporan")  # nothing left to ask
+    assert replies[-1].startswith("Ini laporannya")  # nothing left to ask
     await chat.tap("submit")
 
     report = await db.scalar(select(Report))
@@ -219,10 +220,12 @@ async def test_loose_voice_note_is_read_by_the_model_and_confirmed(
     said = "sampel S-7, pH-nya kira-kira enam koma delapan, suhunya dua puluh lima"
     bot.files["v1"] = fake_voice_note(said)
     heard, confirm = await chat.voice("v1")
+    assert bot.typed  # "typing…" while the note is transcribed and read
     assert model.asked == [("ph", "suhu", "volume")]
     assert "Sepertinya juga: pH *6,8* · Suhu *25 °C*" in heard
-    assert confirm == copy.confirm_value("6,8")
-    assert await chat.tap("yes") == [copy.confirm_value("25 °C")]
+    assert confirms(confirm, "6,8")
+    (suhu,) = await chat.tap("yes")
+    assert confirms(suhu, "25 °C")
     (volume,) = await chat.tap("yes")
     assert "Berapa volume?" in volume
     (photo,) = await chat.tap("skip")

@@ -13602,7 +13602,6 @@
             "type": "string",
             "enum": [
               "friendly",
-              "formal",
               "brief"
             ],
             "title": "Style",
@@ -13649,7 +13648,6 @@
             "type": "string",
             "enum": [
               "friendly",
-              "formal",
               "brief"
             ],
             "title": "Style",

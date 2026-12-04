@@ -167,7 +167,7 @@ Satu pengaturan per organisasi, dipakai bot untuk semua struktur data. Lihat [co
 
 | Method | Path | Peran |
 |---|---|---|
-| GET | `/agent/settings` | reviewer. **Ada**: `name`, `style` (`friendly`/`formal`/`brief`), `greeting` (null = sapaan bawaan gaya), `read_free_answers`, `voice_and_photos`, `updated_at`, plus `ai_available` / `voice_available` (server punya penyedia LLM / STT OpenAI). Belum pernah disimpan → nilai bawaan |
+| GET | `/agent/settings` | reviewer. **Ada**: `name`, `style` (`friendly`/`brief`), `greeting` (null = sapaan bawaan gaya), `read_free_answers`, `voice_and_photos`, `updated_at`, plus `ai_available` / `voice_available` (server punya penyedia LLM / STT OpenAI). Belum pernah disimpan → nilai bawaan |
 | PUT | `/agent/settings` | admin. **Ada**: body = lima kolom di atas (`name` 1–40 karakter, `greeting` ≤ 200; spasi dirapikan; kolom lain → 422). Disimpan di `workspaces.settings["agent"]`, berlaku mulai pesan berikutnya; audit `agent.settings_updated` dengan daftar kolom yang berubah |
 | GET | `/agent/rules` | reviewer. **Ada (6.7)**: `rules[]` (`id`, `name`, `enabled`, `trigger` = `keyword {keywords}` \| `blurry_photo {times}` \| `condition {equals: attention\|infected}` \| `no_reply {hours}`, `action` = `handover`\|`notify`, `priority` = `normal`\|`urgent`), `updated_at`, `available_triggers` (tanpa `blurry_photo` sampai 5.1). Belum pernah disimpan → empat aturan contoh, semuanya mati |
 | PUT | `/agent/rules` | admin. **Ada (6.7)**: ganti seluruh daftar (maks 20, id unik; `condition` hanya `notify` → selain itu 422). Audit `agent.rules_updated` |
