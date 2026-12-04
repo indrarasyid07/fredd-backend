@@ -56,7 +56,7 @@ Aturan `extract` tetap yang pertama membaca. Bila ada isian **wajib** yang tidak
 
 - Nilai yang sudah terbaca pasti oleh aturan **tidak pernah** diganti model.
 - Nilai dari model dibaca ulang dengan aturan yang sama (`read_value`: rentang, satuan, opsi); yang tidak lolos dibuang dan isiannya ditanyakan seperti biasa.
-- Yang lolos disimpan di `ConversationState.ai_suggested` dan **dikonfirmasi satu per satu**: balasan "Sepertinya juga: pH *6,8* · Suhu *25 °C*. Saya pastikan satu per satu ya.", lalu saat bot sampai di isian itu ia bertanya "Dicatat *6,8*. Benar?" [Ya] [Ubah] alih-alih pertanyaan biasa. "Ubah" → pertanyaan biasa.
+- Yang lolos disimpan di `ConversationState.ai_suggested` dan **dikonfirmasi satu per satu**: balasan "Sepertinya juga: pH *6,8* · Suhu *25 °C*. Saya pastikan satu-satu ya.", lalu saat bot sampai di isian itu ia bertanya "Saya catat *6,8* ya, betul?" [Ya] [Ubah] alih-alih pertanyaan biasa. "Ubah" → pertanyaan biasa.
 - Kalimat yang jelas ("sampel S-2041, pH 6,8, suhu 25 derajat") tidak memanggil model. Isian opsional yang memang tidak disebut tidak memicu panggilan.
 - Hanya bila `LLM_PROVIDER=openai` dan Pengaturan agent `read_free_answers` menyala (bawaan). Gagal/mati = perilaku tanpa AI.
 - Contoh uji nyata (gpt-5.4-mini): "sampel S-7, pH-nya kira-kira enam koma delapan, suhunya dua puluh lima" → aturan: sampel; model: pH 6,8, suhu 25. "pH tujuh, suhu tiga puluh fahrenheit" → model tidak mengonversi satuan, suhu ditanyakan.

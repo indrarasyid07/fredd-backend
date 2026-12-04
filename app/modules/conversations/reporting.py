@@ -66,6 +66,8 @@ RESUME = "resume"
 TOPIC_PREFIX = "topic:"
 # Session `info` key: (workspace id, report id) of reports created in this transaction.
 NEW_REPORTS = "conversations.new_reports"
+# `db.info` key: how to show "typing…" in this chat (set by the service per run).
+TYPING = "conversations.typing"
 
 _STOP = {"berhenti", "/berhenti", "stop", "/stop", "keluar"}
 _CANCEL = {"batal", "/batal", "batalkan"}
@@ -416,18 +418,30 @@ async def _engine(
     ctx = await _context(run)
     step = machine.handle(current, inbound, ctx)
     if step.unread is not None and inbound.text and run.agent.read_free_answers:
+        await _show_typing(run.db)
         rewrite = await _ai_reading(ctx, step.unread, inbound.text)
         if rewrite is not None:
             step = machine.handle(current, replace(inbound, ai_text=rewrite), ctx)
     elif step.unread_voice and inbound.text and run.agent.read_free_answers:
+        await _show_typing(run.db)
         values = await _ai_sentence(ctx, step.unread_voice, inbound.text)
         if values:
             step = machine.handle(current, replace(inbound, ai_values=values), ctx)
     elif step.read_photo and run.agent.voice_and_photos:
+        await _show_typing(run.db)
         photo_values = await _ai_photo(ctx, step.read_photo, step.read_keys)
         if photo_values is not None:  # {} = read, nothing found: the engine says so
             step = machine.handle(current, replace(inbound, ai_values=photo_values), ctx)
     return await _apply(run, step, ctx)
+
+
+async def _show_typing(db: AsyncSession) -> None:
+    """Show "typing…" in the chat while a language model reads the message: that takes seconds,
+    and a silent bot looks stuck. The service leaves how in `db.info[TYPING]`; without it (the
+    wizard's test chat, tests) nothing is shown."""
+    show = db.info.get(TYPING)
+    if show is not None:
+        await show()
 
 
 async def _ai_reading(ctx: EngineContext, field_key: str, said: str) -> str | None:

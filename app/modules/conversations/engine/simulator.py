@@ -114,7 +114,7 @@ class Simulator:
         if isinstance(effect, ClaimCode):
             topic = next((t for t in self.topics if t.code == effect.code), None)
             if topic is None:
-                self.channel.send(Outbound("Kode tidak dikenali."))
+                self.channel.send(Outbound("Kodenya belum cocok."))
                 return  # the report in progress, if any, carries on
             if topic.id not in self.bound:
                 self.bound.append(topic.id)

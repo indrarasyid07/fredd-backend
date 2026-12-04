@@ -37,7 +37,11 @@ async def process_chat_job(channel_id: str, chat_id: str) -> None:
                 to_send = await service.process_chat(
                     db, telegram.get_client(), uuid.UUID(channel_id), chat_id
                 )
-                for message_id in to_send:
+                for index, message_id in enumerate(to_send):
+                    if index:
+                        # Between two bubbles of one answer (the per-chat send limit spaces
+                        # them about a second apart), so the pause reads as writing.
+                        await telegram.get_client().typing(chat_id)
                     await service.deliver(db, telegram.get_client(), message_id)
         finally:
             if await redis.get(key) == token:

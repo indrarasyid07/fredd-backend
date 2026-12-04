@@ -10,7 +10,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ai import answers
-from app.modules.conversations.engine import copy
 from app.modules.forms.schemas import FormDefinition
 from app.modules.reports.models import Report
 from app.modules.workspaces.models import Workspace
@@ -20,6 +19,7 @@ from tests.api.webhooks.test_telegram_media import JPEG, PhotoChat
 from tests.api.webhooks.test_telegram_voice_lab import _lab_topic
 from tests.conftest import MemoryStorage
 from tests.telegram_fixtures import FakeTelegram
+from tests.wording import confirms
 
 FIXTURE = json.loads((demo_structures.FIXTURES / "demo" / "structures.json").read_text())
 SALES = next(s for s in FIXTURE["structures"] if s["name"] == "Catatan Penjualan Hasil Panen")
@@ -79,18 +79,21 @@ async def test_receipt_photo_fills_the_report_after_confirmation(
     assert image in [data for data, _ in media_store.objects.values()] and image != JPEG
     assert keys[:3] == ("sale_date", "buyer", "commodity")
     assert "Photo question: Kirim foto nota" in context
-    assert note.startswith("Dari foto, sepertinya: Tanggal jual *27/11/2026*")
+    assert note.startswith("Dari fotonya, sepertinya: Tanggal jual *27/11/2026*")
     assert "Kirim lagi" in received
 
-    assert await chat.tap("done") == [copy.confirm_value("27/11/2026")]
-    assert await chat.tap("yes") == [copy.confirm_value("UD Tani Makmur")]
+    (sale_date,) = await chat.tap("done")
+    assert confirms(sale_date, "27/11/2026")
+    (buyer,) = await chat.tap("yes")
+    assert confirms(buyer, "UD Tani Makmur")
     (commodity,) = await chat.tap("yes")
     assert "Komoditas apa" in commodity  # not on the receipt: asked as usual
     (weight,) = await chat.tap(chat.button("Padi"))
-    assert weight == copy.confirm_value("125,5 kg")
+    assert confirms(weight, "125,5 kg")
     (price,) = await chat.tap("yes")
     assert "harga per kilogram" in price  # not read either
-    assert await chat.tap("skip") == [copy.confirm_value("1250000 Rp")]
+    (total,) = await chat.tap("skip")
+    assert confirms(total, "1250000 Rp")
 
 
 async def test_failed_reading_asks_as_usual(

@@ -8,6 +8,7 @@ from app.modules.conversations.engine.simulator import SimTopic, Simulator
 from app.modules.conversations.engine.types import ConversationState, EngineContext, Inbound
 from app.modules.forms.schemas import FormDefinition
 from tests.form_definitions import crop_survey
+from tests.wording import confirms
 
 CODE = "K7M29QXA"
 
@@ -66,32 +67,39 @@ def test_unknown_code_does_not_bind(sim: Simulator) -> None:
 
 def test_full_report(sim: Simulator) -> None:
     first = sim.say("GABUNG K7M2-9QXA")
-    assert first[0].text.startswith("Halo Pak Budi! Laporan *Dinas Pertanian · Survei*.")
+    opening = "Halo Pak Budi! Kita isi laporan *Dinas Pertanian · Survei* ya."
+    assert first[0].text.startswith(opening)
     assert "1/5 Di mana lahan" in first[0].text and first[0].ask_location
 
-    assert sim.share_location(-6.9, 107.6, 8)[0].text.startswith("2/5 Siapa nama petani")
-    assert sim.say("Pak Slamet")[0].text.startswith("3/5 Berapa luas")
+    # Each accepted answer gets a short "got it" in front of the next question.
+    second = sim.share_location(-6.9, 107.6, 8)[0].text
+    assert second.endswith("2/5 Siapa nama petani?") or "\n\n2/5 Siapa nama petani" in second
+    assert second.split("\n\n")[0] in ("Siap.", "Baik.", "Oke, tercatat.")
+    assert "\n\n3/5 Berapa luas" in sim.say("Pak Slamet")[0].text
 
     # Number in words: confirm what was understood.
     confirm = sim.say("satu setengah hektar")
-    assert confirm[0].text == "Dicatat *1,5 ha*. Benar?"
+    assert confirms(confirm[0].text, "1,5 ha")
     question = sim.tap("yes")[0]
+    # A tapped button gets no "got it": the next question is answer enough.
     assert question.text.startswith("4/5 Bagaimana kondisi")
     assert [b.label for b in question.buttons] == ["Sehat", "Perlu perhatian", "Terserang"]
 
     # "Terserang" makes the optional photos required (rule) — no skip offered.
     photos = sim.say("terserang hama")[0]
-    assert photos.text.startswith("5/5 Boleh kirim") and copy.OPTIONAL_HINT not in photos.text
+    assert "\n\n5/5 Boleh kirim" in photos.text and copy.OPTIONAL_HINT not in photos.text
     received = sim.send_media("photo", "media/1.jpg")[0]
-    assert received.text.startswith("Foto ke-1 diterima") and received.buttons[0].value == "done"
+    assert received.text.startswith("Foto ke-1 sudah masuk") and received.buttons[0].value == "done"
 
     summary = sim.tap("done")[0]
-    assert summary.text.startswith("Ringkasan laporan:")
+    assert summary.text.startswith("Ini laporannya:")
     assert "• Luas lahan: *1,5 ha*" in summary.text and "• Foto lahan: *1 foto*" in summary.text
     assert [b.value for b in summary.buttons] == ["submit", "edit"]
 
     saved = sim.tap("submit")
-    assert saved[-1].text == "Laporan *LP-2611-0001* tersimpan. Terima kasih, Pak Budi."
+    assert saved[-1].text == (
+        "Sudah masuk, Pak Budi. Nomor laporannya *LP-2611-0001*. Terima kasih ya."
+    )
     [report] = sim.reports
     assert report["answers"] == {
         "location": {"lat": -6.9, "lng": 107.6, "accuracy_m": 8},
@@ -134,7 +142,7 @@ def test_wrong_number_explains_with_an_example(sim: Simulator) -> None:
     sim.say("Pak Slamet")
     replies = sim.say("banyak")
     assert replies[0].text == copy.NOT_A_NUMBER and replies[1].text.startswith("3/5")
-    assert sim.say("900")[0].text == "Angka harus antara 0 dan 500 ha."
+    assert sim.say("900")[0].text == "Angkanya harus antara 0 dan 500 ha."
     assert sim.say("2 kg")[0].text.startswith("Tulis dalam ha")
 
 
@@ -156,14 +164,14 @@ def test_three_failures_offer_help(sim: Simulator) -> None:
 def test_inaccurate_location_is_asked_again(sim: Simulator) -> None:
     sim.say(CODE)
     replies = sim.share_location(-6.9, 107.6, 400)
-    assert replies[0].text.startswith("Lokasi kurang akurat (lebih dari 50 m)")
+    assert replies[0].text.startswith("Lokasinya kurang pas (meleset lebih dari 50 m)")
     assert sim.state.step == "location"
 
 
 def test_typo_in_a_choice_is_confirmed(sim: Simulator) -> None:
     _join_and_answer_to_condition(sim)
     ask = sim.say("sehta")[0]
-    assert ask.text == "Maksud Anda *Sehat*?"
+    assert ask.text == "Maksudnya *Sehat*, ya?"
     again = sim.tap("no")[0]
     assert again.text.startswith("4/5") and "condition" not in sim.state.answers
     sim.say("sehta")
@@ -212,7 +220,7 @@ def test_edit_an_answer_from_the_summary(sim: Simulator) -> None:
     question = sim.tap("edit:farmer_name")[0]
     assert "Siapa nama petani" in question.text
     summary = sim.say("Bu Ani")[0]
-    assert summary.text.startswith("Ringkasan") and "*Bu Ani*" in summary.text
+    assert summary.text.startswith("Ini laporannya") and "*Bu Ani*" in summary.text
     sim.tap("submit")
     assert sim.reports[0]["answers"]["farmer_name"] == "Bu Ani"
 
@@ -243,6 +251,27 @@ def test_new_report_after_submitting(sim: Simulator) -> None:
     sim.tap("submit")
     again = sim.say("mulai")[0]
     assert "1/5" in again.text and sim.state.answers == {}
+
+
+def test_got_it_only_for_typed_answers(sim: Simulator) -> None:
+    sim.say(CODE)
+    sim.share_location(-6.9, 107.6, 8)
+    sim.say("Pak Slamet")
+    typed = sim.say("1,5")[0].text
+    # A typed number is shown as it was understood, in front of the next question.
+    assert "*1,5 ha*" in typed.split("\n\n")[0] and "4/5" in typed
+    assert sim.tap("opt:healthy")[0].text.startswith("5/5")  # tapped: straight on
+
+
+def test_chatter_after_a_sent_report_does_not_ask_again(sim: Simulator) -> None:
+    _join_and_answer_to_condition(sim)
+    sim.tap("opt:healthy")
+    sim.tap("skip")
+    sim.tap("submit")
+    assert [r.text for r in sim.say("terima kasih")] == [copy.ALREADY_SAVED]
+    assert sim.say("ok") == [] and sim.tap("submit") == []  # told once, then quiet
+    assert sim.state.status == "submitted" and len(sim.reports) == 1
+    assert "1/5" in sim.say("mulai")[0].text and sim.state.answers == {}
 
 
 # --- Several topics, takeover, persistence ------------------------------------------------------
@@ -285,7 +314,7 @@ def test_unknown_code_mid_report_keeps_the_progress(sim: Simulator) -> None:
     sim.say(CODE)
     sim.share_location(-6.9, 107.6, 8)
     replies = sim.say("ZZZZ-ZZZZ")
-    assert replies[0].text == "Kode tidak dikenali."
+    assert replies[0].text == "Kodenya belum cocok."
     assert (sim.state.status, sim.state.step) == ("asking", "farmer_name")
     assert "location" in sim.state.answers
 
@@ -423,7 +452,7 @@ def test_voice_note_starts_a_report_without_mulai(lab: Simulator) -> None:
 def test_nothing_recognised_is_explained(lab: Simulator) -> None:
     lab.say(CODE)
     (reply,) = lab.speak("selamat pagi")
-    assert reply.text.startswith("Belum ada isian yang saya kenali")
+    assert reply.text.startswith("Belum ada isian yang saya tangkap")
     assert lab.state.step == "__voice__" and lab.state.failed_attempts == 1
 
 

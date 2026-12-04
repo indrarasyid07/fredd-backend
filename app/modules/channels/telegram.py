@@ -194,6 +194,7 @@ class BotApi(Protocol):
     test fake."""
 
     async def send(self, chat_id: str, out: Outbound) -> str: ...
+    async def typing(self, chat_id: str) -> None: ...
     async def answer_callback(self, callback_id: str) -> None: ...
     async def leave_chat(self, chat_id: str) -> None: ...
     async def download_file(self, file_id: str, max_bytes: int) -> bytes: ...
@@ -235,6 +236,14 @@ class TelegramClient:
             params["reply_markup"] = markup
         result = await self.call("sendMessage", **params)
         return str(result["message_id"])
+
+    async def typing(self, chat_id: str) -> None:
+        """Show "typing…" in the chat: for about 5 seconds, or until the next message arrives.
+        A nicety while the bot is working on its reply, so a failure is never raised."""
+        try:
+            await self.call("sendChatAction", chat_id=chat_id, action="typing")
+        except TelegramError as exc:
+            logger.info("sendChatAction failed: %s", exc.status)
 
     async def get_updates(self, offset: int | None, wait_seconds: int) -> list[dict[str, Any]]:
         """Long polling for development bots (no public URL needed)."""

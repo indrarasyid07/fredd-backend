@@ -11,6 +11,7 @@ from app.modules.conversations.engine.machine import handle
 from app.modules.conversations.engine.simulator import SimTopic, Simulator
 from app.modules.conversations.engine.types import Inbound, Media, Step
 from app.modules.forms.schemas import FormDefinition
+from tests.wording import confirms
 
 _FIXTURE = json.loads(
     (Path(__file__).parents[4] / "fixtures" / "demo" / "structures.json").read_text("utf-8")
@@ -64,10 +65,10 @@ def test_read_values_are_confirmed_one_by_one() -> None:
     assert "sale_date" not in step.state.answers  # nothing kept before "Ya"
 
     sim.state = step.state
-    assert sim.tap("done")[0].text == copy.confirm_value("27/11/2026")
-    assert sim.tap("yes")[0].text == copy.confirm_value("UD Tani Makmur")
-    assert sim.tap("yes")[0].text == copy.did_you_mean("Padi")
-    assert sim.tap("yes")[0].text == copy.confirm_value("125,5 kg")
+    assert confirms(sim.tap("done")[0].text, "27/11/2026")
+    assert confirms(sim.tap("yes")[0].text, "UD Tani Makmur")
+    assert sim.tap("yes")[0].text.endswith(copy.did_you_mean("Padi"))
+    assert confirms(sim.tap("yes")[0].text, "125,5 kg")
     (price,) = sim.tap("yes")
     assert "harga per kilogram" in price.text  # not on the receipt: asked as usual
     sim.tap("skip")
@@ -130,8 +131,8 @@ def test_receipt_sent_before_mulai_is_read_too() -> None:
     assert step.read_photo == "workspaces/w/messages/nota.jpg" and step.read_keys == ALL_KEYS
     step = handle(sim.state, replace(photo, ai_values=READ), sim._context())
     note, greeting = step.replies[-2:]
-    assert note.text.startswith("Dari foto, sepertinya: Tanggal jual *27/11/2026*")
-    assert copy.confirm_value("27/11/2026") in greeting.text  # the first question is a check
+    assert note.text.startswith("Dari fotonya, sepertinya: Tanggal jual *27/11/2026*")
+    assert confirms(greeting.text, "27/11/2026")  # the first question is a check
 
 
 def replace_field(field, **changes):  # noqa: ANN001, ANN201

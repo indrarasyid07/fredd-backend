@@ -151,7 +151,14 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
         return _asking(s, message, ctx, ctx.definition)
     if s.status == "confirming_summary" and ctx.definition is not None:
         return _summary_step(s, message, ctx, ctx.definition)
-    # idle, identifying, submitted, joining: begin a (new) report.
+    if s.status == "submitted" and text not in _START:
+        # The report is in. "Terima kasih", "ok" or a second tap on "Kirim sekarang" is not a
+        # new report: say once how to start one, then stay quiet.
+        if s.saved_told:
+            return Step(s)
+        s.saved_told = True
+        return Step(s, replies=(Outbound(copy.ALREADY_SAVED),))
+    # idle, identifying, joining, or "mulai" after a report: begin a (new) report.
     return _begin(s, ctx, message)
 
 
@@ -482,7 +489,7 @@ def _asking(
         if not isinstance(guessed, str):
             value, display, _ = guessed
             s.pending = {"field": current.key, "value": value, "display": display}
-            return Step(s, replies=(_confirm_question(current, display),))
+            return Step(s, replies=(_confirm_question(current, display, len(s.answers)),))
         if not _unreadable(current, rewritten, guessed):
             outcome = guessed  # understood, but out of range or the like: say that instead
     if isinstance(outcome, str):
@@ -494,9 +501,24 @@ def _asking(
     if needs_confirm or _heard(message):
         # A spoken answer may be misheard: say what was understood before saving it.
         s.pending = {"field": current.key, "value": value, "display": display}
-        return Step(s, replies=(_confirm_question(current, display),))
+        return Step(s, replies=(_confirm_question(current, display, len(s.answers)),))
     s.answers[current.key] = value
-    return _committed(s, ctx, definition)
+    return _committed(s, ctx, definition, ack=_ack(s, message, current, display))
+
+
+def _ack(
+    s: ConversationState,
+    message: Inbound,
+    f: FieldDefinition | None = None,
+    display: str | None = None,
+) -> str | None:
+    """The short "got it" for an answer that was just saved. A tapped button gets none: the
+    worker saw exactly what they chose, and the next question is answer enough. Typed numbers
+    and dates are parsed, so their "got it" shows how they were understood."""
+    if message.button:
+        return None
+    shown = display if f is not None and f.type in ("number", "datetime") else None
+    return copy.ack(len(s.answers), shown)
 
 
 def _resolve_pending(
@@ -519,14 +541,14 @@ def _resolve_pending(
             s,
             replies=(
                 Outbound(copy.CONFIRM_FIRST, purpose="clarify"),
-                _confirm_question(current, pending["display"]),
+                _confirm_question(current, pending["display"], len(s.answers)),
             ),
         )
     s.pending = None
     if not answer:
         return Step(s, replies=(_question(s, definition, current),))
     s.answers[current.key] = pending["value"]
-    return _committed(s, ctx, definition)
+    return _committed(s, ctx, definition, ack=_ack(s, message))
 
 
 def _media(
@@ -673,11 +695,21 @@ def _failed(
             Outbound(copy.THREE_FAILS, tuple(buttons), purpose="escalate"),
         )
     else:
-        replies = (Outbound(reason, purpose="clarify"), _question(s, definition, current))
+        # A second miss on the same question gets other words than the first (copy.vary).
+        said = copy.vary(reason, s.failed_attempts - 1)
+        replies = (Outbound(said, purpose="clarify"), _question(s, definition, current))
     return Step(s, replies=replies, effects=(AskedAgain(current.key, s.failed_attempts),))
 
 
-def _committed(s: ConversationState, ctx: EngineContext, definition: FormDefinition) -> Step:
+def _committed(
+    s: ConversationState,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    ack: str | None = None,
+) -> Step:
+    """The open field has its answer: apply the rules, then ask the next field or show the
+    summary. `ack` is a short "got it" put in front of the next question (not in the brief
+    style, and not before the summary, which already lists every answer)."""
     s.failed_attempts = 0
     answered = s.step
     _evaluate_rules(s, definition)
@@ -686,6 +718,11 @@ def _committed(s: ConversationState, ctx: EngineContext, definition: FormDefinit
         step = _show_summary(s, definition, ctx)
     else:
         step = _advance(s, ctx, definition)
+        if ack and ctx.agent.style != "brief" and s.status == "asking" and step.replies:
+            first = step.replies[0]
+            step = replace(
+                step, replies=(replace(first, text=f"{ack}\n\n{first.text}"), *step.replies[1:])
+            )
     note = _spec_note(definition, s, answered)
     return replace(step, replies=(note, *step.replies)) if note else step
 
@@ -717,7 +754,7 @@ def _ask(s: ConversationState, definition: FormDefinition, f: FieldDefinition) -
     if suggestion is None:
         return _question(s, definition, f)
     s.pending = {"field": f.key, **suggestion}
-    return _confirm_question(f, suggestion["display"])
+    return _confirm_question(f, suggestion["display"], len(s.answers))
 
 
 def _next_field(s: ConversationState, definition: FormDefinition) -> FieldDefinition | None:
@@ -805,7 +842,7 @@ def _question(s: ConversationState, definition: FormDefinition, f: FieldDefiniti
     return Outbound(text, tuple(buttons), ask_location=f.type == "location", purpose="collect")
 
 
-def _confirm_question(f: FieldDefinition, display: str) -> Outbound:
+def _confirm_question(f: FieldDefinition, display: str, turn: int = 0) -> Outbound:
     if f.type in ("single_choice", "multi_choice"):
         return Outbound(
             copy.did_you_mean(display),
@@ -813,7 +850,7 @@ def _confirm_question(f: FieldDefinition, display: str) -> Outbound:
             purpose="clarify",
         )
     return Outbound(
-        copy.confirm_value(display),
+        copy.confirm_value(display, turn),
         (Button(copy.YES, "yes"), Button(copy.CHANGE, "no")),
         purpose="clarify",
     )
