@@ -34,6 +34,8 @@ class FakeTelegram:
     downloads: list[str] = field(default_factory=list)
     # Chats shown "typing…", in order.
     typed: list[str] = field(default_factory=list)
+    # (chat id, message id, emoji) of every reaction set.
+    reactions: list[tuple[str, int, str]] = field(default_factory=list)
 
     async def send(self, chat_id: str, out: Outbound) -> str:
         if self.fail_with:
@@ -43,6 +45,11 @@ class FakeTelegram:
 
     async def typing(self, chat_id: str) -> None:
         self.typed.append(chat_id)
+
+    async def react(self, chat_id: str, message_id: int, emoji: str) -> None:
+        if self.fail_with:
+            raise self.fail_with
+        self.reactions.append((chat_id, message_id, emoji))
 
     async def answer_callback(self, callback_id: str) -> None:
         self.answered.append(callback_id)

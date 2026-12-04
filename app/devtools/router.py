@@ -47,6 +47,9 @@ class DevtoolsTelegram:
     async def typing(self, chat_id: str) -> None:
         return None
 
+    async def react(self, chat_id: str, message_id: int, emoji: str) -> None:
+        return None
+
     async def answer_callback(self, callback_id: str) -> None:
         return None
 

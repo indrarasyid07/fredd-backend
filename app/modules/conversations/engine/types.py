@@ -89,6 +89,10 @@ class Outbound:
     progress: bool = False
     # What the message does, for "Apa yang dikerjakan agent" (`messages.payload["purpose"]`).
     purpose: Purpose = "other"
+    # Put this emoji on the worker's message instead of sending a message (a thank-you needs no
+    # sentence back). `text` holds the same emoji: it is what the chat previews and the inbox
+    # show, and what a channel without reactions would send.
+    reaction: str | None = None
 
 
 @dataclass(frozen=True)
@@ -214,8 +218,10 @@ class ConversationState:
     pause_notified: str | None = None
     # Voice Lab: what the sentence that filled the report was (see SubmitReport.voice).
     voice: dict[str, Any] | None = None
-    # After the report was sent: the worker was already told how to start the next one.
+    # After the report was sent: the worker was already told how to start the next one, and
+    # their thank-you already got its reaction (one is enough; after that the bot stays quiet).
     saved_told: bool = False
+    thanked: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items()}

@@ -93,6 +93,8 @@ Yang membuat bot terasa seperti orang bukan hanya kalimatnya:
 
 - **"Sedang mengetik…"** muncul selama bot membaca pesan suara, membaca foto, atau meminta model bahasa membaca jawaban (beberapa detik), dan di antara dua balon balasan. Hanya di Telegram untuk saat ini.
 - **Jeda antarbalon** sekitar satu detik, dari batas kirim per chat yang sudah ada.
+- **Reaksi, bukan kalimat.** Ucapan terima kasih atau "ok" sesudah laporan terkirim dijawab dengan 👍 pada pesan pekerja, satu kali. Bila Telegram menolak reaksinya, bot diam saja.
+- **Sapaan dibalas sapaan.** "Pagi pak" dijawab "Pagi", salam dijawab "Waalaikumsalam". Pekerja yang membuka dengan "sore" disambut "Sore Pak Budi! Kita isi laporan …", bukan "Halo".
 
 Arah ini mengikuti pola asisten berbasis pesan seperti agent contoh Linq dan Poke (balon pendek, tanda mengetik, tidak mengulang ucapan pengguna, diam bila tidak perlu), tanpa meniru gaya gaul mereka.
 

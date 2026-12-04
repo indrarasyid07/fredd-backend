@@ -22,9 +22,11 @@ from app.modules.conversations.engine import copy
 from app.modules.conversations.engine.parsers import (
     DEFAULT_UNITS,
     Choice,
+    is_thanks,
     normalize,
     parse_choice,
     parse_date,
+    parse_greeting,
     parse_multi_choice,
     parse_number,
     parse_yes_no,
@@ -152,8 +154,18 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
     if s.status == "confirming_summary" and ctx.definition is not None:
         return _summary_step(s, message, ctx, ctx.definition)
     if s.status == "submitted" and text not in _START:
-        # The report is in. "Terima kasih", "ok" or a second tap on "Kirim sekarang" is not a
-        # new report: say once how to start one, then stay quiet.
+        # The report is in. A greeting is answered in kind; a thank-you or an "ok" gets one
+        # reaction and no sentence; anything else (a second tap on "Kirim sekarang") is not a
+        # new report either: say once how to start one, then stay quiet.
+        hello = parse_greeting(message.text or "")
+        if hello is not None:
+            said = copy.greeting_back(hello, ctx.salutation, ctx.agent.style)
+            return Step(s, replies=(Outbound(said),))
+        if is_thanks(message.text or ""):
+            if s.thanked:
+                return Step(s)
+            s.thanked = True
+            return Step(s, replies=(Outbound(copy.THUMBS_UP, reaction=copy.THUMBS_UP),))
         if s.saved_told:
             return Step(s)
         s.saved_told = True
@@ -178,7 +190,9 @@ def start(state: ConversationState, ctx: EngineContext, message: Inbound | None 
     if ref is not None and target is not None and target.key in s.answers:
         read_notes, keys = _photo_values(s, message, ctx, definition, target)
         notes = (*notes, *read_notes)
-    step = _first_step(s, ctx, definition, notes)
+    # A worker who opened with "pagi" is greeted with "Pagi", not "Halo".
+    hello = parse_greeting(message.text or "") if message is not None else None
+    step = _first_step(s, ctx, definition, notes, hello)
     return replace(step, read_photo=ref, read_keys=keys) if keys else step
 
 
@@ -187,11 +201,12 @@ def _first_step(
     ctx: EngineContext,
     definition: FormDefinition,
     notes: tuple[Outbound, ...],
+    hello: str | None = None,
 ) -> Step:
     if ctx.voice_mode and not s.answers:
         s.step = VOICE_STEP
         prompt = copy.voice_prompt(_voice_example(definition))
-        greeting = copy.greet(ctx.salutation, ctx.topic_label, prompt, ctx.agent.style)
+        greeting = copy.greet(ctx.salutation, ctx.topic_label, prompt, ctx.agent.style, hello)
         return Step(s, replies=(*notes, Outbound(greeting, purpose="collect")))
     first = _next_field(s, definition)
     if first is None:
@@ -199,9 +214,8 @@ def _first_step(
         return Step(summary.state, replies=(*notes, *summary.replies))
     s.step = first.key
     question = _ask(s, definition, first)
-    greeting = replace(
-        question, text=copy.greet(ctx.salutation, ctx.topic_label, question.text, ctx.agent.style)
-    )
+    opening = copy.greet(ctx.salutation, ctx.topic_label, question.text, ctx.agent.style, hello)
+    greeting = replace(question, text=opening)
     return Step(s, replies=(*notes, greeting))
 
 
