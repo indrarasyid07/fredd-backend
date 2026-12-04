@@ -1,4 +1,5 @@
-"""The one OpenAI client the ai module shares: answer reading, speech to text, photo checks.
+"""The OpenAI clients the ai module shares: one for answer reading and photo checks, one for
+speech to text (the same endpoint unless `STT_API_KEY` / `STT_BASE_URL` point elsewhere).
 
 The settings decide which features call it (`LLM_PROVIDER`, `STT_PROVIDER`); this only builds
 the client once per process from `OPENAI_API_KEY` (and `OPENAI_BASE_URL` for Azure or another
@@ -10,6 +11,7 @@ import openai
 from app.core.config import settings
 
 _client: openai.AsyncOpenAI | None = None
+_stt_client: openai.AsyncOpenAI | None = None
 
 
 def get_client() -> openai.AsyncOpenAI | None:
@@ -25,3 +27,19 @@ def get_client() -> openai.AsyncOpenAI | None:
             max_retries=1,
         )
     return _client
+
+
+def get_stt_client() -> openai.AsyncOpenAI | None:
+    """The client for speech to text: its own endpoint when `STT_API_KEY` is set, otherwise the
+    shared client. None when neither key is set."""
+    global _stt_client
+    if not settings.stt_api_key:
+        return get_client()
+    if _stt_client is None:
+        _stt_client = openai.AsyncOpenAI(
+            api_key=settings.stt_api_key,
+            base_url=settings.stt_base_url or None,
+            timeout=settings.llm_timeout_seconds,
+            max_retries=1,
+        )
+    return _stt_client

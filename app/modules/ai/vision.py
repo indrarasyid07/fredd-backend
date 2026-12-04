@@ -202,4 +202,8 @@ def get_photo_checker() -> PhotoChecker | None:
     client = openai_client.get_client()
     if settings.llm_provider != "openai" or client is None:
         return None
-    return OpenAIPhotoChecker(client, settings.llm_model, settings.llm_reasoning_effort)
+    return OpenAIPhotoChecker(
+        client,
+        settings.llm_photo_check_model or settings.llm_model,
+        settings.llm_reasoning_effort,
+    )

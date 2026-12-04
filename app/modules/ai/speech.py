@@ -96,7 +96,7 @@ def get_speech_to_text() -> SpeechToText:
         return override
     if settings.stt_provider == "fake":
         return FakeSpeechToText()
-    client = openai_client.get_client()
+    client = openai_client.get_stt_client()
     if settings.stt_provider == "openai" and client is not None:
         return OpenAISpeechToText(client, settings.stt_model)
     raise SpeechUnavailable()
@@ -106,5 +106,5 @@ def transcribes_every_voice_note() -> bool:
     """A real provider is set up: voice notes answer any question, not only in Voice Lab. The
     fake provider would turn real audio into noise, so it stays limited to voice-mode topics."""
     return override is not None or (
-        settings.stt_provider == "openai" and openai_client.get_client() is not None
+        settings.stt_provider == "openai" and openai_client.get_stt_client() is not None
     )

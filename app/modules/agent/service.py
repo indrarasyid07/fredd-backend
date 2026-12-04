@@ -101,7 +101,7 @@ async def get_settings_out(db: AsyncSession, workspace_id: uuid.UUID) -> AgentSe
         ai_available=app_settings.llm_provider == "openai"
         and openai_client.get_client() is not None,
         voice_available=app_settings.stt_provider == "openai"
-        and openai_client.get_client() is not None,
+        and openai_client.get_stt_client() is not None,
     )
 
 
