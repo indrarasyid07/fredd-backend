@@ -82,8 +82,35 @@ _THANKS = {
 _SMALL_TALK_MAX_WORDS = 5
 
 
+# Emoji, including skin tones and joiners, so "1,5 👍" still reads as 1,5.
+_EMOJI = re.compile(
+    "[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u200d\U0001f3fb-\U0001f3ff]+"
+)
+# Emoji a worker may use that the bot can send back without changing what it says.
+_MIRRORED = ("\U0001f44d", "\U0001f64f", "\U0001f60a", "\U0001f642", "\U0001f601",
+             "\U0001f44c", "\U0001f4aa", "\u2705")  # fmt: skip
+_WAIT = {"bentar", "sebentar", "tunggu", "tunggu dulu", "nanti dulu", "otw", "lagi di jalan",
+         "masih di jalan", "lagi nyari", "lagi dicari", "sebentar lagi", "bentar lagi"}  # fmt: skip
+_QUESTION_WORDS = ("kenapa", "mengapa", "knp", "gimana", "bagaimana", "gmn", "apa", "apakah",
+                   "maksudnya", "maksud", "untuk apa", "buat apa", "emang", "memang")  # fmt: skip
+_SAME = {"sama", "sama aja", "sama saja", "sama kayak tadi", "sama seperti tadi",
+         "sama kayak kemarin", "sama seperti kemarin", "sama dengan tadi", "yang tadi",
+         "yg tadi", "seperti tadi", "kayak tadi"}  # fmt: skip
+
+
+def strip_emoji(text: str) -> str:
+    """`text` without emoji, so an answer with a thumbs-up still reads as the answer."""
+    return _SPACES.sub(" ", _EMOJI.sub(" ", text)).strip()
+
+
+def mirrored_emoji(text: str) -> str:
+    """The first emoji in `text` that the bot may send back, or ""."""
+    return next((e for e in _MIRRORED if e in text), "")
+
+
 def _small_talk_words(text: str) -> list[str]:
-    cleaned = re.sub(r"[.,!?;:'\"’]", " ", text.lower())
+    spaced = _EMOJI.sub(lambda m: f" {m.group(0)} ", text.lower())
+    cleaned = re.sub(r"[.,!?;:'\"’]", " ", spaced)
     return cleaned.split()
 
 
@@ -100,7 +127,7 @@ def parse_greeting(text: str) -> str | None:
             reply = "Waalaikumsalam"
         elif word in _TIME_OF_DAY:
             reply = reply or _TIME_OF_DAY[word]
-        elif word not in _FILLERS:
+        elif word not in _FILLERS and not _EMOJI.fullmatch(word):
             return None
     return reply
 
@@ -110,7 +137,47 @@ def is_thanks(text: str) -> bool:
     words = _small_talk_words(text)
     if not words or len(words) > _SMALL_TALK_MAX_WORDS:
         return False
-    return any(w in _THANKS for w in words) and all(w in _THANKS or w in _FILLERS for w in words)
+    return any(w in _THANKS for w in words) and all(
+        w in _THANKS or w in _FILLERS or _EMOJI.fullmatch(w) for w in words
+    )
+
+
+_AGREEING = {"ok", "oke", "okay", "okey", "sip", "siap", "baik", "mantap", "👍"}
+
+
+def says_thank_you(text: str) -> bool:
+    """A thank-you with a word of thanks in it ("makasih", "🙏"), not only an "ok" or "baik",
+    which on a choice or yes/no question may be the answer."""
+    return is_thanks(text) and any(
+        w in _THANKS and w not in _AGREEING for w in _small_talk_words(text)
+    )
+
+
+def is_wait(text: str) -> bool:
+    """The worker asks the bot to wait ("bentar ya", "tunggu dulu pak", "otw")."""
+    words = [w for w in _small_talk_words(text) if w not in _FILLERS and not _EMOJI.fullmatch(w)]
+    return 0 < len(words) <= 3 and " ".join(words) in _WAIT
+
+
+def is_same_as_before(text: str) -> bool:
+    """The worker says the answer is the same as in their last report ("sama kayak tadi")."""
+    words = [w for w in _small_talk_words(text) if w not in _FILLERS]
+    return " ".join(words) in _SAME
+
+
+def starts_like_a_question(text: str) -> bool:
+    """`text` opens with a question word ("kenapa harus foto", "maksudnya apa")."""
+    cleaned = " ".join(_small_talk_words(text))
+    return any(cleaned == w or cleaned.startswith(w + " ") for w in _QUESTION_WORDS)
+
+
+def is_question(text: str) -> bool:
+    """`text` asks something instead of answering: a question word first, or a question mark
+    at the end of more than a bare value ("1,5?" is an unsure answer, not a question)."""
+    stripped = strip_emoji(text)
+    if starts_like_a_question(stripped):
+        return True
+    return stripped.endswith("?") and len(stripped.split()) >= 3
 
 
 # --- Numbers ------------------------------------------------------------------------------------

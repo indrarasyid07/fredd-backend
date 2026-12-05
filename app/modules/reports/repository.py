@@ -548,3 +548,53 @@ async def get_assignment(
     if for_update:
         query = query.with_for_update()
     return await db.scalar(query)
+
+
+async def last_answers(
+    db: AsyncSession, workspace_id: uuid.UUID, worker_id: uuid.UUID, form_id: uuid.UUID
+) -> dict[str, Any]:
+    """Answers of the worker's latest report on a structure; {} when there is none."""
+    answers = await db.scalar(
+        select(Report.answers)
+        .where(
+            Report.workspace_id == workspace_id,
+            Report.extension_worker_id == worker_id,
+            Report.form_id == form_id,
+        )
+        .order_by(Report.received_at.desc())
+        .limit(1)
+    )
+    return dict(answers or {})
+
+
+@dataclass(frozen=True)
+class WorkerProgress:
+    week: int
+    today: int
+    waiting: int
+
+
+async def worker_progress(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    worker_id: uuid.UUID,
+    week_start: datetime,
+    day_start: datetime,
+) -> WorkerProgress:
+    """A worker's own reports since `week_start` (rejected ones left out): how many, how many
+    since `day_start`, and how many still wait for a reviewer."""
+    row = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(Report.received_at >= day_start),
+                func.count().filter(Report.review_status == "needs_review"),
+            ).where(
+                Report.workspace_id == workspace_id,
+                Report.extension_worker_id == worker_id,
+                Report.received_at >= week_start,
+                Report.review_status != "rejected",
+            )
+        )
+    ).one()
+    return WorkerProgress(week=row[0], today=row[1], waiting=row[2])

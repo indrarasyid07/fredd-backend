@@ -75,6 +75,7 @@ _TOPIC = {"topik", "/topik", "ganti topik"}
 _RESTART = {"mulai ulang", "/ulang", "ulang dari awal"}
 _HELP_LIST = {"bantuan", "/bantuan", "help", "/help"}
 _START = {"mulai", "/mulai", "/start", "start", "lapor", "laporan baru"}
+_PROGRESS = {"rekap", "/rekap", "progres", "progress", "laporan saya", "rekap laporan"}
 _DRAFT = ("asking", "confirming_summary")
 
 
@@ -317,6 +318,8 @@ async def _command(run: _Run, inbound: Inbound) -> list[Outbound] | None:
 
     if text in _HELP_LIST:
         return [Outbound(copy.HELP_TEXT, (Button(copy.HELP, "help"),))]
+    if text in _PROGRESS:
+        return [Outbound(await _progress(run, state))]
     if text in _TOPIC:
         if len(run.topics) < 2:
             current = _label(run, run.assignment)
@@ -325,6 +328,17 @@ async def _command(run: _Run, inbound: Inbound) -> list[Outbound] | None:
     if button.startswith(TOPIC_PREFIX):
         return await _switch(run, button.removeprefix(TOPIC_PREFIX))
     return None
+
+
+async def _progress(run: _Run, state: ConversationState) -> str:
+    """ "rekap": the worker's own reports this week on this organization, and the open draft."""
+    workspace_id = run.conversation.workspace_id
+    tz = ZoneInfo(await repository.get_timezone_name(run.db, workspace_id))
+    counts = await reports.worker_progress(
+        run.db, workspace_id, run.worker.id, dt.datetime.now(tz).date(), tz
+    )
+    open_topic = _label(run, run.assignment)[1] if state.status in _DRAFT else None
+    return copy.progress(counts.week, counts.today, counts.waiting, open_topic)
 
 
 def _confirm(text: str, yes: str, yes_value: str, no_value: str) -> Outbound:
@@ -427,6 +441,11 @@ async def _engine(
         values = await _ai_sentence(ctx, step.unread_voice, inbound.text)
         if values:
             step = machine.handle(current, replace(inbound, ai_values=values), ctx)
+    elif step.off_script and inbound.text and run.agent.read_free_answers:
+        await _show_typing(run.db)
+        reply = await _ai_explain(ctx, step.off_script, inbound.text, run.agent.name)
+        if reply is not None:
+            step = machine.handle(current, replace(inbound, ai_reply=reply), ctx)
     elif step.read_photo and run.agent.voice_and_photos:
         await _show_typing(run.db)
         photo_values = await _ai_photo(ctx, step.read_photo, step.read_keys)
@@ -452,6 +471,16 @@ async def _ai_reading(ctx: EngineContext, field_key: str, said: str) -> str | No
     if reader is None or f is None:
         return None
     return await reader.read(f, said, today=ctx.today)
+
+
+async def _ai_explain(ctx: EngineContext, field_key: str, said: str, name: str) -> str | None:
+    """A language model's short answer to a question the worker asked about the open question;
+    None when it is off or had no answer from the form (the engine's fixed line stays)."""
+    explainer = answers.get_explainer()
+    f = ctx.definition.field(field_key) if ctx.definition is not None else None
+    if explainer is None or f is None:
+        return None
+    return await explainer.explain(f, said, topic=ctx.topic_label, agent_name=name)
 
 
 async def _ai_sentence(ctx: EngineContext, keys: tuple[str, ...], said: str) -> dict[str, str]:
@@ -525,6 +554,9 @@ async def _context(run: _Run) -> EngineContext:
         units=await reference_data.unit_aliases(run.db, run.conversation.workspace_id),
         voice_mode=run.voice_mode,
         agent=agent_settings.voice_of(run.agent),
+        last_answers=await reports.last_answers(
+            run.db, run.conversation.workspace_id, run.worker.id, run.assignment.form_id
+        ),
     )
 
 

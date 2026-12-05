@@ -96,6 +96,14 @@ class Simulator:
             definition=active.definition if active else None,
             topic_label=active.label if active else "",
             voice_mode=bool(active and active.voice_mode),
+            last_answers=next(
+                (
+                    r["answers"]
+                    for r in reversed(self.reports)
+                    if active and r["topic_id"] == active.id
+                ),
+                {},
+            ),
         )
 
     def _receive(self, message: Inbound) -> list[Outbound]:

@@ -129,14 +129,16 @@ def vary(text: str, attempt: int) -> str:
     return options[attempt % len(options)]
 
 
-def ack(turn: int, shown: str | None = None) -> str:
+def ack(turn: int, shown: str | None = None, emoji: str = "") -> str:
     """A short "got it" before the next question, with the value as it was understood when that
-    is worth showing (numbers, dates). `turn` rotates the wording."""
+    is worth showing (numbers, dates). `turn` rotates the wording; `emoji` is the worker's own,
+    sent back."""
     if shown:
         options = (f"Siap, *{shown}*.", f"Oke, *{shown}* tercatat.", f"*{shown}*, tercatat.")
     else:
         options = ("Siap.", "Baik.", "Oke, tercatat.")
-    return options[turn % len(options)]
+    chosen = options[turn % len(options)]
+    return f"{chosen[:-1]} {emoji}" if emoji else chosen
 
 
 MEDIA_WORD = {
@@ -148,13 +150,61 @@ MEDIA_WORD = {
 }
 
 
-def greeting_back(hello: str, salutation: str, style: AgentStyle = "friendly") -> str:
+def greeting_back(
+    hello: str, salutation: str, style: AgentStyle = "friendly", emoji: str = ""
+) -> str:
     """The answer to a bare greeting once a report is in: greet back in kind ("Pagi", the reply
-    to a salam), then how to report again."""
+    to a salam), then how to report again. `emoji` is the worker's own, sent back."""
     if style == "brief":
         return f"{hello}. {_START_TYPED}"
     to = f", {salutation}" if salutation else ""
-    return f"{hello}{to}. Mau lapor lagi? Ketik *mulai* ya."
+    return f"{hello}{to}{_with(emoji)}. Mau lapor lagi? Ketik *mulai* ya."
+
+
+def greeting_mid(hello: str, emoji: str = "") -> str:
+    """A greeting in the middle of a report: greet back, then the open question follows."""
+    back = "Waalaikumsalam" if hello == "Waalaikumsalam" else f"{hello} juga"
+    return f"{back} {emoji} Kita lanjut ya." if emoji else f"{back}. Kita lanjut ya."
+
+
+def _with(emoji: str) -> str:
+    return f" {emoji}" if emoji else ""
+
+
+# The worker asked the bot to wait ("bentar ya"): no question again, no error.
+WAIT_OK = "Siap, saya tunggu. Kalau sudah, langsung kirim jawabannya saja."
+# A question the bot cannot answer itself (no language model, or it had no answer).
+QUESTION_FALLBACK = (
+    "Itu belum bisa saya jawab di sini. Kalau perlu, ketik *bantuan* untuk tanya admin."
+)
+SAME_WORDS = "Sama"
+
+
+def same_button(value: str) -> str:
+    """Label of the button that repeats the last report's answer."""
+    shown = value
+    if len(value) > 24:
+        cut = value[:23].rsplit(" ", 1)[0] if " " in value[:23] else value[:23]
+        shown = cut.rstrip(" ,.") + "…"
+    return f"{SAME_WORDS}: {shown}"
+
+
+def progress(week: int, today: int, waiting: int, open_topic: str | None) -> str:
+    """The worker's own progress ("rekap"): reports this week and today, how many still wait
+    for a reviewer, and the open draft."""
+    if week == 0:
+        lines = ["Minggu ini belum ada laporan masuk."]
+    else:
+        lines = [f"Minggu ini sudah *{week}* laporan masuk, *{today}* di antaranya hari ini."]
+    if waiting:
+        lines.append(f"{waiting} masih menunggu dicek petugas.")
+    if open_topic:
+        lines.append(
+            f"Ada laporan *{open_topic}* yang belum selesai. Ketik *lanjut* untuk meneruskan."
+        )
+    elif week == 0:
+        lines.append("Ketik *mulai* untuk melapor.")
+    return "\n".join(lines)
 
 
 def greet(
@@ -462,6 +512,7 @@ HELP_TEXT = (
     "• *lanjut*: ulangi pertanyaan terakhir\n"
     "• *mulai ulang*: isi ulang dari awal\n"
     "• *topik*: pilih topik lain\n"
+    "• *rekap*: lihat laporan minggu ini\n"
     "• *batal*: batalkan laporan yang sedang diisi\n"
     "• *berhenti*: berhenti menerima pesan"
 )

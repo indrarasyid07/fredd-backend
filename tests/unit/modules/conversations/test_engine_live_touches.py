@@ -1,0 +1,195 @@
+"""Mid-report chatter, the last report's answers, and the worker's own emoji (roadmap 12.7)."""
+
+import pytest
+
+from app.modules.conversations.engine import copy
+from app.modules.conversations.engine.machine import handle
+from app.modules.conversations.engine.parsers import (
+    is_question,
+    is_same_as_before,
+    is_wait,
+    mirrored_emoji,
+    parse_greeting,
+    says_thank_you,
+    strip_emoji,
+)
+from app.modules.conversations.engine.simulator import SimTopic, Simulator
+from app.modules.conversations.engine.types import Inbound
+from app.modules.forms.schemas import FormDefinition
+from tests.form_definitions import crop_survey
+
+CODE = "K7M29QXA"
+NAME_Q = "2/5 Siapa nama petani pemilik lahan?"
+
+
+@pytest.fixture
+def sim() -> Simulator:
+    topic = SimTopic(
+        "t1", "Dinas Pertanian · Survei", FormDefinition.model_validate(crop_survey()), CODE
+    )
+    s = Simulator(topics=[topic])
+    s.say(CODE)
+    s.share_location(-6.9, 107.6, 8)  # now on the farmer's name (short text)
+    return s
+
+
+def _send_one(sim: Simulator) -> None:
+    sim.say("Pak Slamet")
+    sim.say("1,5")
+    sim.tap("opt:healthy")
+    sim.tap("skip")
+    sim.tap("submit")
+
+
+# --- Recognisers --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("bentar ya pak", True),
+        ("tunggu dulu", True),
+        ("otw 🙏", True),
+        ("bentar lagi saya kirim fotonya", False),
+        ("Pak Slamet", False),
+    ],
+)
+def test_is_wait(text: str, expected: bool) -> None:
+    assert is_wait(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("sama kayak tadi", True),
+        ("sama aja pak", True),
+        ("yang tadi", True),
+        ("Samadi", False),
+        ("sama sekali belum panen", False),
+    ],
+)
+def test_is_same_as_before(text: str, expected: bool) -> None:
+    assert is_same_as_before(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("kenapa harus foto?", True),
+        ("maksudnya luas apa ya", True),
+        ("ini diisi apa pak?", True),
+        ("1,5?", False),  # a hesitant answer, not a question
+        ("Pak Slamet", False),
+    ],
+)
+def test_is_question(text: str, expected: bool) -> None:
+    assert is_question(text) is expected
+
+
+def test_emoji_is_mirrored_and_stripped() -> None:
+    assert parse_greeting("pagi 🙏") == "Pagi"
+    assert mirrored_emoji("siap pak 💪") == "💪"
+    assert mirrored_emoji("siap pak 🔥") == ""  # only friendly ones are echoed
+    assert strip_emoji("1,5 👍") == "1,5"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("makasih pak", True), ("🙏", True), ("ok", False), ("baik pak", False)],
+)
+def test_says_thank_you(text: str, expected: bool) -> None:
+    assert says_thank_you(text) is expected
+
+
+# --- Chatter in the middle of a report ------------------------------------------------------------
+
+
+def test_greeting_mid_report_is_greeted_back_then_asked_again(sim: Simulator) -> None:
+    replies = sim.say("pagi 🙏")
+    assert [r.text for r in replies] == ["Pagi juga 🙏 Kita lanjut ya.", NAME_Q]
+    assert sim.say("assalamualaikum")[0].text == "Waalaikumsalam. Kita lanjut ya."
+    assert sim.state.failed_attempts == 0 and "farmer_name" not in sim.state.answers
+
+
+def test_thanks_mid_report_gets_a_reaction_only(sim: Simulator) -> None:
+    (thumb,) = sim.say("makasih pak")
+    assert thumb.reaction == copy.THUMBS_UP
+    assert sim.state.step == "farmer_name" and "farmer_name" not in sim.state.answers
+
+
+def test_ok_on_a_choice_question_is_read_as_an_answer_not_thanks(sim: Simulator) -> None:
+    sim.say("Pak Slamet")
+    sim.say("1,5")
+    replies = sim.say("ok")
+    assert all(r.reaction is None for r in replies)
+    assert sim.state.failed_attempts == 1  # read, and not one of the options
+    assert sim.say("makasih")[0].reaction == copy.THUMBS_UP
+
+
+def test_wait_is_acknowledged_without_asking_again(sim: Simulator) -> None:
+    assert [r.text for r in sim.say("bentar ya")] == [copy.WAIT_OK]
+    assert sim.state.failed_attempts == 0
+
+
+def test_question_without_a_model_gets_the_fixed_line_then_the_question(sim: Simulator) -> None:
+    step = handle(sim.state, Inbound(text="kenapa harus nama petani?"), sim._context())
+    assert step.off_script == "farmer_name"  # the service may ask a model
+    assert [r.text for r in step.replies] == [copy.QUESTION_FALLBACK, NAME_Q]
+    assert step.state.failed_attempts == 0 and "farmer_name" not in step.state.answers
+
+
+def test_question_on_a_number_question_is_not_a_failed_attempt(sim: Simulator) -> None:
+    sim.say("Pak Slamet")
+    replies = sim.say("maksudnya luas apa ya?")
+    assert replies[0].text == copy.QUESTION_FALLBACK
+    assert sim.state.failed_attempts == 0
+
+
+def test_question_with_the_models_answer(sim: Simulator) -> None:
+    said = "kenapa harus nama petani?"
+    step = handle(
+        sim.state, Inbound(text=said, ai_reply="Biar petugas tahu lahan siapa."), sim._context()
+    )
+    assert step.off_script is None
+    assert [r.text for r in step.replies] == ["Biar petugas tahu lahan siapa.", NAME_Q]
+
+
+def test_emoji_in_an_answer_is_ignored_and_echoed(sim: Simulator) -> None:
+    sim.say("Pak Slamet 👍")
+    assert sim.state.answers["farmer_name"] == "Pak Slamet"
+    typed = sim.say("1,5 💪")[0].text
+    assert typed.startswith("Siap, *1,5 ha* 💪")
+    assert sim.state.answers["land_area"] == "1.5"
+
+
+# --- The last report's answers ------------------------------------------------------------------
+
+
+def test_same_button_repeats_the_last_reports_short_answer(sim: Simulator) -> None:
+    _send_one(sim)
+    sim.say("mulai")
+    question = sim.share_location(-6.9, 107.6, 8)[-1]
+    assert [b.label for b in question.buttons] == ["Sama: Pak Slamet"]
+    assert sim.tap("same")[0].text.startswith("3/5")  # tapped: straight on
+    assert sim.state.answers["farmer_name"] == "Pak Slamet"
+
+
+def test_typed_same_repeats_it_too(sim: Simulator) -> None:
+    _send_one(sim)
+    sim.say("mulai")
+    sim.share_location(-6.9, 107.6, 8)
+    assert "*Pak Slamet*" in sim.say("sama kayak tadi")[0].text
+    assert sim.state.answers["farmer_name"] == "Pak Slamet"
+
+
+def test_no_same_button_on_a_first_report(sim: Simulator) -> None:
+    sim.say("mulai ulang")
+    question = sim.share_location(-6.9, 107.6, 8)[-1]
+    assert question.buttons == ()
+    sim.say("sama kayak tadi")  # nothing to repeat: taken as the name
+    assert sim.state.answers["farmer_name"] == "sama kayak tadi"
+
+
+def test_same_button_label_is_kept_short() -> None:
+    assert copy.same_button("Bapak Slamet Riyadi Wibowo") == "Sama: Bapak Slamet Riyadi…"
+    assert len(copy.same_button("x" * 60)) <= 30
