@@ -12,9 +12,10 @@ import hashlib
 import math
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1201,3 +1202,19 @@ async def expire_photos(
 async def photo_keys_in_use(db: AsyncSession, keys: list[str]) -> set[str]:
     """Which of these stored files are report photos (retention keeps them, 7.4)."""
     return await repository.photo_keys_in_use(db, keys) if keys else set()
+
+
+async def last_answers(
+    db: AsyncSession, workspace_id: uuid.UUID, worker_id: uuid.UUID, form_id: uuid.UUID
+) -> dict[str, Any]:
+    """Answers of the worker's latest report on a structure, for the chat to offer again."""
+    return await repository.last_answers(db, workspace_id, worker_id, form_id)
+
+
+async def worker_progress(
+    db: AsyncSession, workspace_id: uuid.UUID, worker_id: uuid.UUID, today: date, tz: ZoneInfo
+) -> repository.WorkerProgress:
+    """The worker's reports this week (from Monday) and today, in the workspace's time zone."""
+    day_start = datetime.combine(today, time.min, tzinfo=tz)
+    week_start = day_start - timedelta(days=today.weekday())
+    return await repository.worker_progress(db, workspace_id, worker_id, week_start, day_start)

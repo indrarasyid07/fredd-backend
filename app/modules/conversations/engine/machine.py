@@ -13,6 +13,7 @@ of stored references, a skipped optional field as null.
 
 import datetime as dt
 import re
+from collections.abc import Mapping
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
@@ -22,7 +23,11 @@ from app.modules.conversations.engine import copy
 from app.modules.conversations.engine.parsers import (
     DEFAULT_UNITS,
     Choice,
+    is_question,
+    is_same_as_before,
     is_thanks,
+    is_wait,
+    mirrored_emoji,
     normalize,
     parse_choice,
     parse_date,
@@ -30,6 +35,9 @@ from app.modules.conversations.engine.parsers import (
     parse_multi_choice,
     parse_number,
     parse_yes_no,
+    says_thank_you,
+    starts_like_a_question,
+    strip_emoji,
 )
 from app.modules.conversations.engine.types import (
     AskedAgain,
@@ -159,7 +167,9 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
         # new report either: say once how to start one, then stay quiet.
         hello = parse_greeting(message.text or "")
         if hello is not None:
-            said = copy.greeting_back(hello, ctx.salutation, ctx.agent.style)
+            said = copy.greeting_back(
+                hello, ctx.salutation, ctx.agent.style, mirrored_emoji(message.text or "")
+            )
             return Step(s, replies=(Outbound(said),))
         if is_thanks(message.text or ""):
             if s.thanked:
@@ -183,6 +193,7 @@ def start(state: ConversationState, ctx: EngineContext, message: Inbound | None 
     if definition is None:
         s.held_media, s.media_group = list(state.held_media), state.media_group
         return Step(s)
+    s.remembered = _remembered(definition, ctx.last_answers)
     notes = _use_held_media(s, state, definition)
     target = _first_photo_field(definition)
     keys: tuple[str, ...] = ()
@@ -488,6 +499,18 @@ def _asking(
         s.answers[current.key] = None
         return _committed(s, ctx, definition)
 
+    said = message.text or ""
+    if current.key in s.remembered and (
+        message.button == "same" or (said and not message.media and is_same_as_before(said))
+    ):
+        # The same answer as in the last report ("Sama: Pak Slamet").
+        s.answers[current.key] = s.remembered[current.key]
+        typed = None if message.button else copy.ack(len(s.answers), s.remembered[current.key])
+        return _committed(s, ctx, definition, ack=typed)
+    chatter = _small_talk(s, message, ctx, definition, current)
+    if chatter is not None:
+        return chatter
+
     if current.type in _MEDIA_TYPES:
         return _media(s, message, ctx, definition, current)
     if message.media is not None and message.media.kind != "voice":
@@ -506,6 +529,8 @@ def _asking(
             return Step(s, replies=(_confirm_question(current, display, len(s.answers)),))
         if not _unreadable(current, rewritten, guessed):
             outcome = guessed  # understood, but out of range or the like: say that instead
+    if isinstance(outcome, str) and said and message.media is None and is_question(said):
+        return _off_script(s, message, definition, current)
     if isinstance(outcome, str):
         failed = _failed(s, definition, current, outcome)
         if message.ai_text is None and _unreadable(current, message, outcome):
@@ -520,6 +545,67 @@ def _asking(
     return _committed(s, ctx, definition, ack=_ack(s, message, current, display))
 
 
+# Questions an "ok", "siap" or "baik" may answer: there only a real thank-you is small talk.
+_AGREEABLE = ("single_choice", "multi_choice", "yes_no")
+
+
+def _small_talk(
+    s: ConversationState,
+    message: Inbound,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    current: FieldDefinition,
+) -> Step | None:
+    """Mid-report chatter is not a wrong answer. A greeting is greeted back, a thank-you or an
+    "ok" gets a reaction, "bentar ya" is waited for, and a question gets an answer (see
+    `_off_script`); none of them counts as a failed attempt. Long notes are left alone: there
+    "ok" may be the answer."""
+    said = message.text or ""
+    if not said or message.media is not None or message.button or current.type == "long_text":
+        return None
+    if current.type in ("single_choice", "multi_choice") and not isinstance(
+        _read(current, message, ctx), str
+    ):
+        return None  # "baik" may be one of the options: then it is the answer
+    hello = parse_greeting(said)
+    if hello is not None:
+        reply = Outbound(copy.greeting_mid(hello, mirrored_emoji(said)), purpose="clarify")
+        return Step(s, replies=(reply, _question(s, definition, current)))
+    if is_thanks(said) and (current.type not in _AGREEABLE or says_thank_you(said)):
+        # The question is still right above: a reaction is enough.
+        return Step(s, replies=(Outbound(copy.THUMBS_UP, reaction=copy.THUMBS_UP),))
+    if is_wait(said):
+        return Step(s, replies=(Outbound(copy.WAIT_OK, purpose="clarify"),))
+    if current.type == "short_text" and starts_like_a_question(said):
+        # A free-text answer always "reads", so a question is caught before reading it.
+        return _off_script(s, message, definition, current)
+    return None
+
+
+def _off_script(
+    s: ConversationState, message: Inbound, definition: FormDefinition, current: FieldDefinition
+) -> Step:
+    """The worker asked something instead of answering. With a language model's short answer
+    (`Inbound.ai_reply`) that goes first; otherwise a fixed line and the service may ask the
+    model (`Step.off_script`). Then the question again. Not a failed attempt."""
+    question = _question(s, definition, current)
+    if message.ai_reply:
+        return Step(s, replies=(Outbound(message.ai_reply, purpose="clarify"), question))
+    fallback = Outbound(copy.QUESTION_FALLBACK, purpose="clarify")
+    return Step(s, replies=(fallback, question), off_script=current.key)
+
+
+def _remembered(definition: FormDefinition, last: Mapping[str, Any]) -> dict[str, str]:
+    """Short-text answers of the last report worth offering again: who and where, not values
+    that are measured each time (numbers, choices, photos)."""
+    remembered: dict[str, str] = {}
+    for f in definition.fields:
+        value = last.get(f.key)
+        if f.type == "short_text" and f.asked and isinstance(value, str) and value.strip():
+            remembered[f.key] = value.strip()
+    return remembered
+
+
 def _ack(
     s: ConversationState,
     message: Inbound,
@@ -532,7 +618,7 @@ def _ack(
     if message.button:
         return None
     shown = display if f is not None and f.type in ("number", "datetime") else None
-    return copy.ack(len(s.answers), shown)
+    return copy.ack(len(s.answers), shown, mirrored_emoji(message.text or ""))
 
 
 def _resolve_pending(
@@ -609,7 +695,7 @@ def _read(f: FieldDefinition, message: Inbound, ctx: EngineContext) -> tuple[Any
     if message.media and message.media.kind == "voice" and f.type != "voice":
         if not _heard(message):
             return copy.VOICE_LATER  # not transcribed: no speech provider, or it failed
-    raw = message.text or ""
+    raw = strip_emoji(message.text or "")
     if f.type in ("short_text", "long_text"):
         cleaned = raw.strip()
         return (cleaned, cleaned, False) if cleaned else copy.EMPTY_TEXT
@@ -850,6 +936,8 @@ def _question(s: ConversationState, definition: FormDefinition, f: FieldDefiniti
     elif f.type in ("single_choice", "multi_choice"):
         listed = "\n".join(f"{i}. {o.label}" for i, o in enumerate(f.options, 1))
         text = f"{text}\n{listed}"
+    if f.key in s.remembered and f.key not in s.answers:
+        buttons.append(Button(copy.same_button(s.remembered[f.key]), "same"))
     if not _is_required(s, f):
         text = f"{text} {copy.OPTIONAL_HINT}"
         buttons.append(Button(copy.SKIP, "skip"))

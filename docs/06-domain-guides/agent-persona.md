@@ -95,6 +95,10 @@ Yang membuat bot terasa seperti orang bukan hanya kalimatnya:
 - **Jeda antarbalon** sekitar satu detik, dari batas kirim per chat yang sudah ada.
 - **Reaksi, bukan kalimat.** Ucapan terima kasih atau "ok" sesudah laporan terkirim dijawab dengan 👍 pada pesan pekerja, satu kali. Bila Telegram menolak reaksinya, bot diam saja.
 - **Sapaan dibalas sapaan.** "Pagi pak" dijawab "Pagi", salam dijawab "Waalaikumsalam". Pekerja yang membuka dengan "sore" disambut "Sore Pak Budi! Kita isi laporan …", bukan "Halo".
+- **Obrolan di tengah laporan bukan jawaban salah.** Sapaan dibalas ("Pagi juga. Kita lanjut ya.") lalu pertanyaan diulang; terima kasih atau "ok" diberi 👍; "bentar ya" dijawab "Siap, saya tunggu."; pertanyaan ("kenapa harus foto?") dijawab model bahasa dalam persona ini (paling banyak dua kalimat, hanya dari isi struktur), atau kalimat tetap bila model mati atau tidak tahu, lalu pertanyaan diulang. Tidak satu pun dihitung gagal. Di pertanyaan pilihan dan ya/tidak, "ok" atau "baik" bisa jadi jawaban, jadi hanya ucapan terima kasih sungguhan ("makasih", 🙏) yang diberi reaksi.
+- **Ingat jawaban kemarin.** Isian teks singkat yang sama dengan laporan terakhir pekerja di topik itu diberi tombol "Sama: Pak Slamet"; mengetik "sama kayak tadi" juga bisa.
+- **Ikut emoji pekerja.** Emoji ramah yang dipakai pekerja (👍 🙏 😊 🙂 😁 👌 💪 ✅) dipakai lagi di tanda terima dan sapaan balasan, dan tidak mengganggu pembacaan jawaban ("1,5 👍" tetap 1,5). Bot tidak pernah memulai emoji sendiri.
+- **Rekap.** "rekap" menampilkan laporan pekerja minggu ini, berapa yang hari ini, berapa yang masih menunggu dicek, dan draf yang belum selesai.
 
 Arah ini mengikuti pola asisten berbasis pesan seperti agent contoh Linq dan Poke (balon pendek, tanda mengetik, tidak mengulang ucapan pengguna, diam bila tidak perlu), tanpa meniru gaya gaul mereka.
 

@@ -65,6 +65,9 @@ class Inbound:
     # or of a photo (after `Step.read_photo`): field key → the value, rewritten for the parsers.
     # Each value is read with the same rules and confirmed by the worker before it is kept.
     ai_values: Mapping[str, str] | None = None
+    # A language model's short answer to a question the worker asked instead of answering
+    # (after `Step.off_script`), sent before the question is asked again.
+    ai_reply: str | None = None
 
 
 # --- Out ----------------------------------------------------------------------------------------
@@ -182,6 +185,8 @@ class EngineContext:
     # The topic's structure is in voice mode (Voice Lab, roadmap 12.3): one message, many fields.
     voice_mode: bool = False
     agent: AgentVoice = field(default_factory=AgentVoice)
+    # Answers of this worker's last report on the topic, offered again ("Sama: Pak Slamet").
+    last_answers: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -222,6 +227,8 @@ class ConversationState:
     # their thank-you already got its reaction (one is enough; after that the bot stays quiet).
     saved_told: bool = False
     thanked: bool = False
+    # Short-text answers of the last report, offered as a "Sama: …" button (set at the start).
+    remembered: dict[str, str] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items()}
@@ -249,3 +256,7 @@ class Step:
     # fields in `read_keys`, then run the message again with `Inbound.ai_values`.
     read_photo: str | None = None
     read_keys: tuple[str, ...] = ()
+    # Key of the open field the worker asked a question about instead of answering: the service
+    # may ask a language model for a short answer and run the message again with
+    # `Inbound.ai_reply`. The step's own replies are the fixed-text fallback.
+    off_script: str | None = None
