@@ -3424,6 +3424,115 @@
         }
       }
     },
+    "/api/v1/analytics/pilot": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Analytics Pilot",
+        "description": "Pilot results for one structure: completion, time to first report, weekly retention and\nwhere unfinished drafts stopped. `start` defaults to the day the first worker joined.",
+        "operationId": "analytics_pilot_api_v1_analytics_pilot_get",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Form Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PilotResultsOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/v1/activity": {
       "get": {
         "tags": [
@@ -10419,6 +10528,108 @@
         }
       }
     },
+    "/api/v1/reports/exports/columns": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Export Columns",
+        "description": "The columns a download of this structure can use in `columns`, with default headers.",
+        "operationId": "export_columns_api_v1_reports_exports_columns_get",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Form Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_ExportColumnOptionOut__"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/exports/{export_id}": {
       "get": {
         "tags": [
@@ -15900,6 +16111,54 @@
         ],
         "title": "ApiResponse[NoneType]"
       },
+      "ApiResponse_PilotResultsOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PilotResultsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[PilotResultsOut]"
+      },
       "ApiResponse_ProjectOut_": {
         "properties": {
           "success": {
@@ -17127,6 +17386,58 @@
           "meta"
         ],
         "title": "ApiResponse[list[DeliveryOut]]"
+      },
+      "ApiResponse_list_ExportColumnOptionOut__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExportColumnOptionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[list[ExportColumnOptionOut]]"
       },
       "ApiResponse_list_ExtensionWorkerOut__": {
         "properties": {
@@ -19382,6 +19693,14 @@
             "type": "boolean",
             "title": "Anonymize Farmers",
             "default": false
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ExportColumn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Columns"
           }
         },
         "type": "object",
@@ -20297,6 +20616,47 @@
           "available_triggers"
         ],
         "title": "EscalationRulesOut"
+      },
+      "ExportColumn": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Source"
+          },
+          "header": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Header"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "header"
+        ],
+        "title": "ExportColumn",
+        "description": "One column of a mapped export: a fixed report value or one field's answer (`field:<key>`),\nunder the header the client's own format uses."
+      },
+      "ExportColumnOptionOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "label"
+        ],
+        "title": "ExportColumnOptionOut"
       },
       "ExportInclude": {
         "properties": {
@@ -23601,6 +23961,166 @@
           "has_more"
         ],
         "title": "Pagination"
+      },
+      "PilotDropOffOut": {
+        "properties": {
+          "field_key": {
+            "type": "string",
+            "title": "Field Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "drafts": {
+            "type": "integer",
+            "title": "Drafts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field_key",
+          "label",
+          "drafts"
+        ],
+        "title": "PilotDropOffOut"
+      },
+      "PilotResultsOut": {
+        "properties": {
+          "form_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Form Id"
+          },
+          "form_name": {
+            "type": "string",
+            "title": "Form Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "joined": {
+            "type": "integer",
+            "title": "Joined"
+          },
+          "reporting": {
+            "type": "integer",
+            "title": "Reporting"
+          },
+          "reports": {
+            "type": "integer",
+            "title": "Reports"
+          },
+          "abandoned": {
+            "type": "integer",
+            "title": "Abandoned"
+          },
+          "completion_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Percent"
+          },
+          "median_minutes_to_first_report": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Minutes To First Report"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/PilotWeekOut"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "drop_off": {
+            "items": {
+              "$ref": "#/components/schemas/PilotDropOffOut"
+            },
+            "type": "array",
+            "title": "Drop Off"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form_id",
+          "form_name",
+          "timezone",
+          "start",
+          "as_of",
+          "joined",
+          "reporting",
+          "reports",
+          "abandoned",
+          "completion_percent",
+          "median_minutes_to_first_report",
+          "weeks",
+          "drop_off"
+        ],
+        "title": "PilotResultsOut"
+      },
+      "PilotWeekOut": {
+        "properties": {
+          "week": {
+            "type": "integer",
+            "title": "Week"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "joined": {
+            "type": "integer",
+            "title": "Joined"
+          },
+          "reporting": {
+            "type": "integer",
+            "title": "Reporting"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "start",
+          "joined",
+          "reporting",
+          "percent"
+        ],
+        "title": "PilotWeekOut"
       },
       "ProjectIn": {
         "properties": {

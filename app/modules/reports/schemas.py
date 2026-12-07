@@ -283,6 +283,22 @@ class ExportInclude(BaseModel):
     gps: bool = True
 
 
+class ExportColumn(BaseModel):
+    """One column of a mapped export: a fixed report value or one field's answer (`field:<key>`),
+    under the header the client's own format uses."""
+
+    source: str = Field(min_length=1, max_length=80)
+    """`code`, `worker`, `received_at`, `region`, `complete`, `needs_review`, `latitude`,
+    `longitude`, `accuracy_m`, `photo_count`, or `field:<key>` for a field of the structure."""
+    header: str = Field(min_length=1, max_length=100)
+
+
+class ExportColumnOptionOut(BaseModel):
+    source: str
+    label: str
+    """The default header: Fluctuz's own column title."""
+
+
 class CreateExportRequest(BaseModel):
     format: ReportExportFormat
     range: ExportRange
@@ -293,6 +309,9 @@ class CreateExportRequest(BaseModel):
     include: ExportInclude = Field(default_factory=ExportInclude)
     # Needs a field role marking people's names (Domain 2); refused until then.
     anonymize_farmers: bool = False
+    # The client's column layout: only these columns, in this order, under these headers. Needs
+    # one structure (form_id). Empty = Fluctuz's own layout.
+    columns: list[ExportColumn] = Field(default_factory=list, max_length=200)
 
 
 class ReportExportOut(BaseModel):

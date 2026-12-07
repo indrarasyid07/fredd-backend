@@ -24,6 +24,18 @@ Modul `app/modules/analytics/` (hanya membaca) melayani layar `/app/analytics` (
 | Peta panas | **Selalu 8 minggu terakhir** (blok 7 hari yang berakhir hari ini), 6 wilayah teratas. Baris = kabupaten/kota; bila `region_id` diisi, baris = kecamatan di dalamnya (laporan tanpa kecamatan tidak ikut) |
 | Peringkat penyuluh | Urut kepatuhan, lalu jumlah laporan, lalu nama; `completeness_percent` = laporan lengkap ÷ laporan penyuluh itu |
 
+## Hasil pilot (`/analytics/pilot`, B-XXX)
+
+Angka untuk menilai pilot 60 hari pada satu struktur data. Mulai = `start`, atau hari penyuluh pertama bergabung (zona waktu workspace).
+
+- **Bergabung**: penugasan struktur (`form_assignments`), termasuk yang sudah keluar: mereka tetap bagian dari pilot.
+- **Selesai**: laporan ÷ (laporan + draf ditinggal) sejak mulai. Draf ditinggal = kejadian `draft_archived` (pengingat habis).
+- **Waktu ke laporan pertama**: median menit dari penugasan sampai laporan pertama, hanya penyuluh yang sudah melapor.
+- **Retensi per minggu**: dari penyuluh yang sudah bergabung sampai akhir minggu ke-N, berapa yang melapor di minggu itu. Minggu = tujuh hari sejak mulai, maks. 26.
+- **Titik putus**: draf ditinggal dikelompokkan menurut isian yang sedang ditanyakan (`details.step` pada `draft_archived`, dicatat sejak fitur ini; kejadian lama tampil "Tidak diketahui").
+
+Laporan ditolak tidak dihitung. Layar: blok "Hasil pilot" di Laporan & Analitik, muncul setelah satu struktur data dipilih.
+
 ## Belum ada
 
 - Wawasan AI (Langkah 11.4) dan laporan terjadwal/riwayat (11.2): layar menampilkan "Segera hadir".

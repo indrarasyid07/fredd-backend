@@ -5,7 +5,7 @@ Perintah: `uv run python -m scripts.seed <set>`, membaca data dari `fixtures/`. 
 | Set | Isi | Lingkungan |
 |---|---|---|
 | `reference` | Wilayah **seluruh Indonesia**: 38 provinsi, 514 kab/kota, 7.285 kecamatan dengan kode Kemendagri, centroid, dan batas (MultiPolygon); 25 komoditas dengan alias lokal ("pari" → padi, "sampeu" → ubi kayu); 11 satuan (ha, kg, kuintal, ...). Berkas: `fixtures/reference/` | semua |
-| `templates` | Katalog template wizard: 8 sektor (pertanian, peternakan, perikanan, kehutanan, infrastruktur, kesehatan, keuangan, riset) dengan pilihan cepat per sektor, 25 template. Berkas: `fixtures/templates/form_templates.json`; `python -m scripts.seed templates` | semua |
+| `templates` | Katalog template wizard: 9 sektor (pertanian, peternakan, perikanan, kehutanan, infrastruktur, kesehatan, keuangan, riset, agribisnis) dengan pilihan cepat per sektor, 37 template. Berkas: `fixtures/templates/form_templates.json`; `python -m scripts.seed templates` | semua |
 | `demo` | Workspace "Fluctuz Indonesia", 4 anggota (satu per peran), 12 penyuluh di 6 kabupaten, ~150 laporan 14 hari terakhir dengan foto contoh | development, staging |
 | `structures` | Hanya dua struktur siap pakai untuk bot di "Fluctuz Indonesia" (lihat di bawah), tanpa menyentuh akun atau data lapangan. Butuh `demo` lebih dulu | development |
 

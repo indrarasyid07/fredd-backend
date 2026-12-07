@@ -158,6 +158,7 @@ Tabel **Laporan masuk** (`/app/incoming-reports`) memakai endpoint yang sama den
 - **CSV** mengabaikan `include.map` dan `include.photos` (server menolak `true` untuk keduanya dengan `422`). **`anonymize_farmers`** mengganti nama petani dengan inisial di ketiga format.
 - **PDF:** ringkasan, grafik, peta statis, dan tabel; **Excel:** satu lembar per struktur data, kolom mengikuti isiannya.
 - Tiap permintaan ekspor dan tiap unduhan dicatat di `audit_logs` (siapa, filter, jumlah baris). Berkas tidak berisi nomor HP penyuluh.
+- **Kolom sesuai format klien (B-XXX):** `columns: [{source, header}]` (maks. 200) membuat berkas berisi hanya kolom itu, dengan urutan dan judul itu, agar bisa langsung diimpor ke sistem klien. Wajib `form_id`. `source` = nilai tetap (`code`, `worker`, `received_at`, `region`, `complete`, `needs_review`, `latitude`, `longitude`, `accuracy_m`, `photo_count`) atau `field:<key>`; isian harus ada di versi terkini (`422 invalid_export` di `columns.N.source`). Pilihan dan judul bawaannya: `GET /reports/exports/columns?form_id=`. Dengan `columns`, `include.gps`/`include.photos` tidak berlaku: klien memilih sendiri. Isian yang hilang di versi lama laporan menjadi sel kosong. Susunan terakhir per struktur diingat di peramban (bukan di server).
 - Ekspor terjadwal ("Jadwalkan berkala") ditunda ke Fase 6; belum ada endpoint.
 
 ## Event realtime (SSE)

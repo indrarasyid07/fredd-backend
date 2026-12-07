@@ -22,6 +22,7 @@ from app.modules.reports.schemas import (
     ConditionFilter,
     CorrectValueRequest,
     CreateExportRequest,
+    ExportColumnOptionOut,
     ExportSpan,
     RejectReportRequest,
     ReportCountOut,
@@ -202,6 +203,16 @@ async def create_export(body: CreateExportRequest, member: EditorMember, db: DB)
     if out.status == "queued":
         out = await report_exports.get_export(db, member, out.id)  # inline jobs already ran
     return ok(out, message="Berkas sedang dibuat.")
+
+
+@router.get(
+    "/exports/columns",
+    response_model=ApiResponse[list[ExportColumnOptionOut]],
+    responses={**_GUARDS, 404: _ERR},
+)
+async def export_columns(form_id: uuid.UUID, member: EditorMember, db: DB):
+    """The columns a download of this structure can use in `columns`, with default headers."""
+    return ok(await report_exports.column_options(db, member.workspace_id, form_id))
 
 
 @router.get("/exports/{export_id}", response_model=ApiResponse[ReportExportOut], responses=_GUARDS)
