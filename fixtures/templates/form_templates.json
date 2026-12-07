@@ -4451,6 +4451,451 @@
           ]
         }
       ]
+    },
+    {
+      "code": "agribusiness",
+      "name": "Agribisnis",
+      "heading": "Agribisnis & Perkebunan Perusahaan (Agribusiness)",
+      "chips_label": "Komoditas utama",
+      "chips": [
+        {
+          "label": "Padi",
+          "default_on": true
+        },
+        {
+          "label": "Jagung",
+          "default_on": true
+        },
+        {
+          "label": "Cabai",
+          "default_on": true
+        },
+        {
+          "label": "Sawit",
+          "default_on": false
+        },
+        {
+          "label": "Tebu",
+          "default_on": false
+        },
+        {
+          "label": "+ Tambah",
+          "default_on": false
+        }
+      ],
+      "templates": [
+        {
+          "code": "80",
+          "title": "Kunjungan Lapangan Petugas",
+          "name": "Kunjungan Lapangan Petugas",
+          "description": "Bukti kunjungan dengan lokasi dan foto, petani mitra, tujuan, kondisi tanaman, rekomendasi, kunjungan berikutnya.",
+          "minutes": 3,
+          "fields": [
+            {
+              "key": "lokasi_kunjungan",
+              "type": "location",
+              "label": "Lokasi kunjungan",
+              "question": "Halo Kak! Kirim lokasi kunjungan hari ini, ya.",
+              "required": true
+            },
+            {
+              "key": "nama_petani",
+              "type": "short_text",
+              "label": "Nama petani mitra",
+              "question": "Siapa nama petani atau mitra yang dikunjungi?",
+              "required": true
+            },
+            {
+              "key": "tujuan_kunjungan",
+              "type": "single_choice",
+              "label": "Tujuan kunjungan",
+              "question": "Apa tujuan kunjungannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "pendampingan",
+                  "label": "Pendampingan budidaya",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "promosi",
+                  "label": "Promosi produk",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cek_lahan",
+                  "label": "Pengecekan lahan",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "keluhan",
+                  "label": "Penanganan keluhan",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "komoditas",
+              "type": "single_choice",
+              "label": "Komoditas",
+              "question": "Komoditas apa yang ditanam?",
+              "required": true,
+              "options": [
+                {
+                  "value": "padi",
+                  "label": "Padi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jagung",
+                  "label": "Jagung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cabai",
+                  "label": "Cabai",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "kondisi_tanaman",
+              "type": "single_choice",
+              "label": "Kondisi tanaman",
+              "question": "Bagaimana kondisi tanamannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "healthy",
+                  "label": "Sehat",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "attention",
+                  "label": "Perlu perhatian",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "infected",
+                  "label": "Terserang",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "condition"
+            },
+            {
+              "key": "rekomendasi",
+              "type": "short_text",
+              "label": "Rekomendasi",
+              "question": "Rekomendasi apa yang diberikan ke petani?",
+              "required": false
+            },
+            {
+              "key": "foto_kunjungan",
+              "type": "photo",
+              "label": "Foto kunjungan",
+              "question": "Kirim 1 sampai 3 foto kunjungannya, ya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "kunjungan_berikutnya",
+              "type": "datetime",
+              "label": "Kunjungan berikutnya",
+              "question": "Kapan rencana kunjungan berikutnya?",
+              "required": false
+            }
+          ],
+          "chip_field": "komoditas"
+        },
+        {
+          "code": "81",
+          "title": "Demplot & Uji Produk",
+          "name": "Demplot & Uji Produk",
+          "description": "Lokasi demplot, petani, produk yang diuji, fase tumbuh, kondisi, hasil ubinan, perbandingan dengan petak pembanding, foto.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "lokasi_demplot",
+              "type": "location",
+              "label": "Lokasi demplot",
+              "question": "Di mana lokasi demplotnya?",
+              "required": true
+            },
+            {
+              "key": "nama_petani",
+              "type": "short_text",
+              "label": "Nama petani",
+              "question": "Siapa petani pemilik lahan demplot?",
+              "required": true
+            },
+            {
+              "key": "komoditas",
+              "type": "single_choice",
+              "label": "Komoditas",
+              "question": "Komoditas apa yang ditanam?",
+              "required": true,
+              "options": [
+                {
+                  "value": "padi",
+                  "label": "Padi",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "jagung",
+                  "label": "Jagung",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "cabai",
+                  "label": "Cabai",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "produk_diuji",
+              "type": "short_text",
+              "label": "Produk yang diuji",
+              "question": "Produk apa yang diuji? Sebut jenis dan mereknya (benih, pupuk, atau pestisida).",
+              "required": true
+            },
+            {
+              "key": "fase_tumbuh",
+              "type": "single_choice",
+              "label": "Fase tumbuh",
+              "question": "Tanamannya sedang di fase apa?",
+              "required": true,
+              "options": [
+                {
+                  "value": "persemaian",
+                  "label": "Persemaian",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "vegetatif",
+                  "label": "Vegetatif",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "generatif",
+                  "label": "Generatif",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "siap_panen",
+                  "label": "Siap panen",
+                  "color": "#D4382C"
+                }
+              ],
+              "role": "status"
+            },
+            {
+              "key": "kondisi_tanaman",
+              "type": "single_choice",
+              "label": "Kondisi tanaman",
+              "question": "Bagaimana kondisi tanamannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "healthy",
+                  "label": "Sehat",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "attention",
+                  "label": "Perlu perhatian",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "infected",
+                  "label": "Terserang",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "condition"
+            },
+            {
+              "key": "hasil_ubinan",
+              "type": "number",
+              "label": "Hasil ubinan",
+              "question": "Kalau sudah panen, berapa hasil ubinannya? Lewati kalau belum.",
+              "required": false,
+              "unit": "kg",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "dibanding_pembanding",
+              "type": "single_choice",
+              "label": "Dibanding petak pembanding",
+              "question": "Dibanding petak pembanding, hasilnya bagaimana?",
+              "required": true,
+              "options": [
+                {
+                  "value": "lebih_baik",
+                  "label": "Lebih baik",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "sama",
+                  "label": "Sama saja",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "lebih_buruk",
+                  "label": "Lebih buruk",
+                  "color": "#F26A1B"
+                }
+              ]
+            },
+            {
+              "key": "foto_demplot",
+              "type": "photo",
+              "label": "Foto demplot",
+              "question": "Kirim 1 sampai 3 foto demplotnya, ya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": "komoditas"
+        },
+        {
+          "code": "82",
+          "title": "Taksasi Produksi Kebun",
+          "name": "Taksasi Produksi Kebun",
+          "description": "Lokasi dan nama blok, komoditas, luas, jumlah pokok produktif, perkiraan produksi, kondisi tanaman, foto.",
+          "minutes": 4,
+          "fields": [
+            {
+              "key": "lokasi_blok",
+              "type": "location",
+              "label": "Lokasi blok",
+              "question": "Kirim lokasi blok kebun yang ditaksasi, ya.",
+              "required": true
+            },
+            {
+              "key": "nama_blok",
+              "type": "short_text",
+              "label": "Kebun / blok",
+              "question": "Nama kebun atau nomor bloknya apa?",
+              "required": true
+            },
+            {
+              "key": "komoditas",
+              "type": "single_choice",
+              "label": "Komoditas",
+              "question": "Komoditas apa di blok ini?",
+              "required": true,
+              "options": [
+                {
+                  "value": "sawit",
+                  "label": "Sawit",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "tebu",
+                  "label": "Tebu",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "kopi",
+                  "label": "Kopi",
+                  "color": "#F26A1B"
+                },
+                {
+                  "value": "kakao",
+                  "label": "Kakao",
+                  "color": "#D4382C"
+                }
+              ]
+            },
+            {
+              "key": "luas_blok",
+              "type": "number",
+              "label": "Luas blok",
+              "question": "Berapa luas bloknya?",
+              "required": true,
+              "unit": "ha",
+              "role": "area",
+              "min": 0,
+              "review_above": 500
+            },
+            {
+              "key": "pokok_produktif",
+              "type": "number",
+              "label": "Pokok produktif",
+              "question": "Berapa jumlah pokok yang produktif?",
+              "required": false,
+              "unit": "pokok",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "taksasi_produksi",
+              "type": "number",
+              "label": "Taksasi produksi",
+              "question": "Berapa perkiraan produksi blok ini?",
+              "required": true,
+              "unit": "ton",
+              "role": "measure",
+              "min": 0
+            },
+            {
+              "key": "kondisi_tanaman",
+              "type": "single_choice",
+              "label": "Kondisi tanaman",
+              "question": "Bagaimana kondisi tanamannya?",
+              "required": true,
+              "options": [
+                {
+                  "value": "healthy",
+                  "label": "Sehat",
+                  "color": "#1F8A5B"
+                },
+                {
+                  "value": "attention",
+                  "label": "Perlu perhatian",
+                  "color": "#E0A100"
+                },
+                {
+                  "value": "infected",
+                  "label": "Terserang",
+                  "color": "#F26A1B"
+                }
+              ],
+              "role": "condition"
+            },
+            {
+              "key": "foto_blok",
+              "type": "photo",
+              "label": "Foto blok",
+              "question": "Kirim 1 sampai 3 foto bloknya, ya.",
+              "required": true,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "catatan",
+              "type": "long_text",
+              "label": "Catatan",
+              "question": "Ada catatan tambahan?",
+              "required": false
+            }
+          ],
+          "chip_field": null
+        }
+      ]
     }
   ]
 }

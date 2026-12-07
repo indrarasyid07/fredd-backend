@@ -144,6 +144,66 @@ async def test_csv_is_one_structure_without_gps(
     assert row[0] == report.code and row[2] == "2026-11-18 12:00"
 
 
+async def test_columns_follow_the_clients_layout(
+    admin: AsyncClient, db: AsyncSession, topic: Topic
+) -> None:
+    topic.form.current_version_id = topic.version.id
+    report = await topic.report(db, received_at=NOON)
+    columns = [
+        {"source": "field:farmer_name", "header": "NAMA_PETANI"},
+        {"source": "code", "header": "ID_LAPORAN"},
+        {"source": "field:land_area", "header": "LUAS_HA"},
+        {"source": "received_at", "header": "TGL"},
+    ]
+    data = await _done(admin, format="csv", form_id=str(topic.form.id), columns=columns)
+    body = (await admin.get(f"{EXPORTS}/{data['id']}/download")).content
+    head, row = list(csv.reader(io.StringIO(body.decode("utf-8-sig"))))
+    assert head == ["NAMA_PETANI", "ID_LAPORAN", "LUAS_HA", "TGL"]
+    assert row[0] == ANSWERS["farmer_name"] and row[1] == report.code
+    assert row[3] == "2026-11-18 12:00"
+
+
+@pytest.mark.parametrize(
+    ("columns", "field"),
+    [
+        ([{"source": "nope", "header": "X"}], "columns.0.source"),
+        (
+            [{"source": "code", "header": "A"}, {"source": "field:", "header": "B"}],
+            "columns.1.source",
+        ),
+        ([{"source": "field:missing", "header": "X"}], "columns.0.source"),
+    ],
+)
+async def test_mapped_columns_are_checked(
+    admin: AsyncClient, topic: Topic, columns: list[dict[str, str]], field: str
+) -> None:
+    topic.form.current_version_id = topic.version.id
+    response = await admin.post(
+        EXPORTS, json=_body(format="csv", form_id=str(topic.form.id), columns=columns)
+    )
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == field
+
+
+async def test_mapped_columns_need_one_structure(admin: AsyncClient, topic: Topic) -> None:
+    response = await admin.post(EXPORTS, json=_body(columns=[{"source": "code", "header": "ID"}]))
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == "form_id"
+
+
+async def test_column_options_list_fixed_values_then_fields(
+    admin: AsyncClient, topic: Topic
+) -> None:
+    topic.form.current_version_id = topic.version.id
+    response = await admin.get(f"{EXPORTS}/columns", params={"form_id": str(topic.form.id)})
+    assert response.status_code == 200, response.text
+    sources = [o["source"] for o in response.json()["data"]]
+    assert sources[:2] == ["code", "worker"] and "photo_count" in sources
+    assert "field:farmer_name" in sources and "field:land_area" in sources
+    labels = {o["source"]: o["label"] for o in response.json()["data"]}
+    assert labels["code"] == "Nomor"
+
+
 async def test_empty_download_still_has_columns(admin: AsyncClient, topic: Topic) -> None:
     topic.form.current_version_id = topic.version.id
     data = await _done(admin, format="csv", form_id=str(topic.form.id))

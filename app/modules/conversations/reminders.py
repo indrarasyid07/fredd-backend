@@ -205,17 +205,19 @@ async def _remind(
 
 async def _archive(db: AsyncSession, conversation: Conversation, state: ConversationState) -> None:
     answered = len([v for v in state.answers.values() if v is not None])
+    # The field being asked when the draft was dropped: pilot results group drop-off by it.
+    step = state.step or conversation.step or ""
     fresh = ConversationState(topic_id=state.topic_id)
     conversation.state = fresh.to_json()
     conversation.status, conversation.step, conversation.failed_attempts = fresh.status, None, 0
     conversation.next_reminder_at = None
     form = await db.get(Form, conversation.form_id)
-    await _event(db, conversation, "draft_archived", form, answered=answered)
+    await _event(db, conversation, "draft_archived", form, answered=answered, step=step)
     logger.info("draft of conversation %s archived", conversation.id)
 
 
 async def _event(
-    db: AsyncSession, conversation: Conversation, type: str, form: Form | None, **details: int
+    db: AsyncSession, conversation: Conversation, type: str, form: Form | None, **details: int | str
 ) -> None:
     channel = await db.get(Channel, conversation.channel_id)
     await activity.record(

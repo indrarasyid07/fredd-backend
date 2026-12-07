@@ -217,3 +217,66 @@ def report_filename(scope: str | None, day: datetime, fmt: ExportFormat) -> str:
     ascii_name = unicodedata.normalize("NFKD", scope or "").encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:60] or "semua"
     return f"laporan-{slug}-{day:%Y%m%d}.{fmt}"
+
+
+FIXED_SOURCES = (
+    "code",
+    "worker",
+    "received_at",
+    "region",
+    "complete",
+    "needs_review",
+    "latitude",
+    "longitude",
+    "accuracy_m",
+    "photo_count",
+)
+FIELD_PREFIX = "field:"
+FIXED_LABELS = dict(
+    zip(FIXED_SOURCES, [*_REPORT_HEADERS, *_GPS_HEADERS, "Jumlah foto"], strict=True)
+)
+
+
+def _fixed(source: str, r: ReportSheetRow) -> Cell:
+    match source:
+        case "code":
+            return r.code
+        case "worker":
+            return r.worker
+        case "received_at":
+            return r.received_at
+        case "region":
+            return r.region
+        case "complete":
+            return "Ya" if r.complete else "Tidak"
+        case "needs_review":
+            return "Ya" if r.needs_review else "Tidak"
+        case "latitude":
+            return _number(r.lat)
+        case "longitude":
+            return _number(r.lng)
+        case "accuracy_m":
+            return _number(r.accuracy_m)
+        case "photo_count":
+            return _number(r.photo_count)
+    raise ValueError(source)
+
+
+def mapped_table(
+    mapping: list[tuple[str, str]], fields: list[FieldDefinition], rows: list[ReportSheetRow]
+) -> list[list[Cell]]:
+    """The client's layout: (source, header) pairs in order. A field the structure no longer has
+    stays an empty column, so the file keeps the shape the client's system expects."""
+    by_key = {f.key: f for f in fields}
+    out: list[list[Cell]] = [[header for _, header in mapping]]
+    for r in rows:
+        line: list[Cell] = []
+        for source, _ in mapping:
+            if source.startswith(FIELD_PREFIX):
+                key = source.removeprefix(FIELD_PREFIX)
+                f = by_key.get(key)
+                line.append(cell(f, r.answers.get(key)) if f is not None else None)
+            else:
+                line.append(_fixed(source, r))
+        out.append(line)
+    return out

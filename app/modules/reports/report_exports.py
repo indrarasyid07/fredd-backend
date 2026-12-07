@@ -21,6 +21,7 @@ from app.core.time import now_utc
 from app.modules.audit import service as audit
 from app.modules.events import service as events
 from app.modules.forms import service as forms
+from app.modules.forms.schemas import FieldDefinition
 from app.modules.reports import exports, repository
 from app.modules.reports.errors import (
     ExportExpired,
@@ -34,6 +35,7 @@ from app.modules.reports.models import ReportExport
 from app.modules.reports.schemas import (
     ConditionFilter,
     CreateExportRequest,
+    ExportColumnOptionOut,
     ExportSpan,
     ReportExportOut,
 )
@@ -125,6 +127,62 @@ def _check(body: CreateExportRequest) -> None:
             raise InvalidExport("Foto tidak bisa disertakan di CSV.", field="include.photos")
         if body.form_id is None:
             raise InvalidExport("Pilih satu struktur data untuk CSV.", field="form_id")
+    if body.columns:
+        if body.form_id is None:
+            raise InvalidExport(
+                "Pilih satu struktur data untuk memakai kolom sendiri.", field="form_id"
+            )
+        for i, c in enumerate(body.columns):
+            if c.source not in exports.FIXED_SOURCES and not (
+                c.source.startswith(exports.FIELD_PREFIX)
+                and len(c.source) > len(exports.FIELD_PREFIX)
+            ):
+                raise InvalidExport("Sumber kolom tidak dikenal.", field=f"columns.{i}.source")
+
+
+async def _current_fields(
+    db: AsyncSession, workspace_id: uuid.UUID, version_id: uuid.UUID | None
+) -> list[FieldDefinition]:
+    if version_id is None:
+        return []
+    current = await forms.get_version_definition(db, workspace_id, version_id, published_only=False)
+    return list(current.definition.fields)
+
+
+async def column_options(
+    db: AsyncSession, workspace_id: uuid.UUID, form_id: uuid.UUID
+) -> list[ExportColumnOptionOut]:
+    """What a mapped export of this structure can hold: the fixed report values, then the fields
+    of its current version, each with Fluctuz's own header as the default."""
+    form = await forms.get_form(db, workspace_id, form_id)
+    fixed = [
+        ExportColumnOptionOut(source=s, label=exports.FIXED_LABELS[s])
+        for s in exports.FIXED_SOURCES
+    ]
+    fields = await _current_fields(db, workspace_id, form.current_version_id)
+    return fixed + [
+        ExportColumnOptionOut(source=f"{exports.FIELD_PREFIX}{f.key}", label=exports.header(f))
+        for f in fields
+    ]
+
+
+async def _check_fields(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    version_id: uuid.UUID | None,
+    body: CreateExportRequest,
+) -> None:
+    """Mapped fields must exist in the structure's current version (a typo would silently give
+    an empty column)."""
+    keys = {f.key for f in await _current_fields(db, workspace_id, version_id)}
+    for i, c in enumerate(body.columns):
+        if (
+            c.source.startswith(exports.FIELD_PREFIX)
+            and c.source.removeprefix(exports.FIELD_PREFIX) not in keys
+        ):
+            raise InvalidExport(
+                "Isian ini tidak ada di struktur data.", field=f"columns.{i}.source"
+            )
 
 
 def _out(row: ReportExport) -> ReportExportOut:
@@ -148,7 +206,9 @@ async def create_export(
     _check(body)
     workspace_id = member.workspace_id
     if body.form_id is not None:
-        await forms.get_form(db, workspace_id, body.form_id)  # 404 for another workspace's
+        form = await forms.get_form(db, workspace_id, body.form_id)  # 404 for another workspace's
+        if body.columns:
+            await _check_fields(db, workspace_id, form.current_version_id, body)
     tz = await repository.get_timezone(db, workspace_id)
     since, until = resolve_range(body.range.type, body.range.from_, body.range.to, tz, now_utc())
     if await repository.count_open_exports(db, workspace_id) >= MAX_OPEN_EXPORTS:
@@ -308,7 +368,13 @@ async def _write(db: AsyncSession, row: ReportExport) -> None:
             )
             for r in form_rows
         ]
-        table = exports.report_table(fields, lines, gps=gps, photos=photos)
+        mapping = [(c["source"], c["header"]) for c in p.get("columns") or []]
+        table = (
+            # The client chose each column: location answers stay even without GPS columns.
+            exports.mapped_table(mapping, exports.columns([v.definition for v in versions]), lines)
+            if mapping
+            else exports.report_table(fields, lines, gps=gps, photos=photos)
+        )
         sheets.append((exports.sheet_title(names[form_id], used), table))
     if not sheets:  # nothing in range and no structure chosen: headers only
         sheets.append(("Laporan", exports.report_table([], [], gps=gps, photos=photos)))

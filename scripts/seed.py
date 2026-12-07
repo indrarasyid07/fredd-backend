@@ -96,7 +96,7 @@ async def seed_reference() -> None:
 
 
 async def seed_templates() -> None:
-    """The wizard's template catalogue: 8 sectors, 32 templates (ROADMAP 2.3)."""
+    """The wizard's template catalogue: 9 sectors, 37 templates (ROADMAP 2.3)."""
     data = json.loads((FIXTURES / "templates" / "form_templates.json").read_text(encoding="utf-8"))
     async with SessionLocal() as db:
         count = await forms_service.seed_template_catalogue(db, data["sectors"])

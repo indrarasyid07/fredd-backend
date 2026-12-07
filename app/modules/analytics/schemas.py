@@ -138,3 +138,43 @@ class AnalyticsWorkersOut(BaseModel):
     period: AnalyticsPeriod
     active_total: int
     items: list[WorkerRankOut]
+
+
+class PilotWeekOut(BaseModel):
+    week: int
+    """1 = the first seven local days from the pilot start."""
+    start: date
+    joined: int
+    """Workers on the structure by the end of the week."""
+    reporting: int
+    """Of them, workers with at least one report that week."""
+    percent: int | None
+
+
+class PilotDropOffOut(BaseModel):
+    field_key: str
+    label: str
+    drafts: int
+    """Drafts archived unfinished while this field was being asked."""
+
+
+class PilotResultsOut(BaseModel):
+    form_id: uuid.UUID
+    form_name: str
+    timezone: str
+    start: date
+    """The pilot's first day: the given start, else the day the first worker joined."""
+    as_of: datetime
+    joined: int
+    """Workers who joined the structure (left ones included: they count against the pilot)."""
+    reporting: int
+    """Workers with at least one report since the start."""
+    reports: int
+    abandoned: int
+    """Drafts archived after the reminders ran out, since the start."""
+    completion_percent: int | None
+    """reports / (reports + abandoned)."""
+    median_minutes_to_first_report: int | None
+    """From joining the structure to the worker's first report, for workers who reported."""
+    weeks: list[PilotWeekOut]
+    drop_off: list[PilotDropOffOut]

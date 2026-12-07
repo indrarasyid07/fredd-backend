@@ -141,3 +141,18 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Konteks:** Klien menilai kalimat bot kaku dan terasa seperti mesin. Semua pesan ke pekerja lapangan adalah teks tetap di `engine/copy.py`; model bahasa hanya membaca jawaban. Cara bicara tidak boleh bergantung pada model, karena model bisa diganti.
 - **Keputusan (user, 4 Desember 2026):** Persona ditulis di [agent-persona.md](../06-domain-guides/agent-persona.md) dan diterapkan di teks tetap: bahasa sehari-hari yang sopan, "saya" untuk bot, tanpa "Anda"/"mohon"/kata mesin; tanpa sapaan "Pak/Bu" selama data pekerja belum punya sapaan. Jawaban yang diketik atau diucapkan mendapat tanda terima singkat (angka dan tanggal disebut ulang), ketukan tombol tidak. Pesan yang sering muncul punya beberapa susunan kata yang bergilir menurut posisi, bukan acak. Gaya `formal` dihapus; tinggal `friendly` dan `brief`. Di Telegram bot menampilkan "sedang mengetik…" selama membaca pesan suara, foto, atau jawaban lewat model bahasa, dan di antara dua balon.
 - **Akibat:** `style: "formal"` yang tersimpan dibaca sebagai `friendly` (nama dan sapaan pembuka tetap). Enum `style` di OpenAPI menyusut; frontend membuat ulang tipenya. Teks persetujuan data, label tombol, dan kata perintah tidak berubah. Fine-tuning model tidak dipakai: contoh jawaban nyata dikumpulkan sebagai contoh prompt dan alat ukur saat model diganti.
+
+
+### B-XXX — Hasil pilot dihitung dari data yang sudah ada (7 Desember 2026)
+
+- **Konteks:** Calon klien menilai pilot 60 hari dari kelengkapan laporan, kecepatan penyuluh mulai melapor, dan berapa yang bertahan. Angka ini belum ada.
+- **Keputusan:** `GET /analytics/pilot` menghitung dari `form_assignments` (bergabung), `reports` (tanpa yang ditolak), dan kejadian `draft_archived` (draf ditinggal). Tanpa tabel baru. Penyuluh yang keluar tetap dihitung. Minggu = tujuh hari sejak tanggal mulai. Titik putus memakai `details.step` yang mulai dicatat pada `draft_archived`.
+- **Akibat:** Draf yang ditinggal sebelum perubahan ini tampil "Tidak diketahui". "Selesai" hanya menghitung draf yang diarsipkan setelah pengingat habis, bukan percakapan yang masih berjalan.
+
+
+### B-XXX — Susunan kolom ekspor ditentukan per permintaan (7 Desember 2026)
+
+- **Konteks:** Klien mengimpor data ke sistem sendiri dan butuh urutan dan judul kolom tertentu.
+- **Keputusan:** `columns: [{source, header}]` di permintaan ekspor (wajib satu struktur). Sumber berupa nilai tetap atau `field:<key>` dari versi terkini, diperiksa saat permintaan. Susunan tidak disimpan di server; frontend mengingat susunan terakhir per struktur di peramban.
+- **Akibat:** Tanpa migrasi. Bila nanti perlu susunan bersama satu tim atau ekspor terjadwal, susunan dipindah ke penyimpanan server.
+
