@@ -204,6 +204,24 @@ async def test_column_options_list_fixed_values_then_fields(
     assert labels["code"] == "Nomor"
 
 
+async def test_farmer_names_can_be_masked(
+    admin: AsyncClient, db: AsyncSession, topic: Topic
+) -> None:
+    definition = {**topic.version.definition}
+    definition["fields"] = [
+        {**f, "role": "person"} if f["key"] == "farmer_name" else f for f in definition["fields"]
+    ]
+    topic.version.definition = definition
+    topic.form.current_version_id = topic.version.id
+    await topic.report(db, received_at=NOON)
+    columns = [{"source": "field:farmer_name", "header": "PETANI"}]
+    for body, expected in (({}, "Pak Slamet"), ({"anonymize_farmers": True}, "P. S.")):
+        data = await _done(admin, format="csv", form_id=str(topic.form.id), columns=columns, **body)
+        content = (await admin.get(f"{EXPORTS}/{data['id']}/download")).content
+        _, row = list(csv.reader(io.StringIO(content.decode("utf-8-sig"))))
+        assert row == [expected]
+
+
 async def test_empty_download_still_has_columns(admin: AsyncClient, topic: Topic) -> None:
     topic.form.current_version_id = topic.version.id
     data = await _done(admin, format="csv", form_id=str(topic.form.id))
@@ -217,7 +235,6 @@ async def test_empty_download_still_has_columns(admin: AsyncClient, topic: Topic
         ({"format": "csv"}, "invalid_export", "form_id"),
         ({"format": "csv", "include": {"photos": True}}, "invalid_export", "include.photos"),
         ({"include": {"map": True}}, "invalid_export", "include.map"),
-        ({"anonymize_farmers": True}, "invalid_export", "anonymize_farmers"),
         (
             {"range": {"type": "custom", "from": "2026-11-10", "to": "2026-11-01"}},
             "invalid_export",

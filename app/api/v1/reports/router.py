@@ -11,7 +11,7 @@ from fastapi.responses import Response
 from app.api.deps import DB, EditorMember, ReviewerMember
 from app.api.pagination import Cursor, Limit, decode_cursor, encode_cursor
 from app.api.responses import ApiErrorResponse, ApiResponse, Pagination, ok
-from app.modules.reports import assignments, jobs, report_exports, service
+from app.modules.reports import assignments, export_schedules, jobs, report_exports, service
 from app.modules.reports.exports import MEDIA_TYPES, ExportFormat
 from app.modules.reports.schemas import (
     ApprovePassingOut,
@@ -22,7 +22,9 @@ from app.modules.reports.schemas import (
     ConditionFilter,
     CorrectValueRequest,
     CreateExportRequest,
+    CreateExportScheduleRequest,
     ExportColumnOptionOut,
+    ExportScheduleOut,
     ExportSpan,
     RejectReportRequest,
     ReportCountOut,
@@ -32,6 +34,7 @@ from app.modules.reports.schemas import (
     ReviewStatus,
     ReviewSummaryOut,
     SignReportRequest,
+    UpdateExportScheduleRequest,
     VoiceSummaryOut,
 )
 
@@ -206,6 +209,50 @@ async def create_export(body: CreateExportRequest, member: EditorMember, db: DB)
 
 
 @router.get(
+    "/export-schedules",
+    response_model=ApiResponse[list[ExportScheduleOut]],
+    responses=_GUARDS,
+)
+async def list_export_schedules(member: EditorMember, db: DB):
+    """Scheduled downloads of the workspace (at most 10)."""
+    return ok(await export_schedules.list_schedules(db, member))
+
+
+@router.post(
+    "/export-schedules",
+    response_model=ApiResponse[ExportScheduleOut],
+    responses={**_GUARDS, 404: _ERR, 422: _ERR},
+)
+async def create_export_schedule(body: CreateExportScheduleRequest, member: EditorMember, db: DB):
+    """A download made every day (yesterday) or week (7 days up to yesterday) at a local hour;
+    recipients (members) get an email with a link to download it."""
+    out = await export_schedules.create_schedule(db, member, body)
+    return ok(out, message="Jadwal unduhan dibuat.")
+
+
+@router.patch(
+    "/export-schedules/{schedule_id}",
+    response_model=ApiResponse[ExportScheduleOut],
+    responses={**_GUARDS, 404: _ERR},
+)
+async def update_export_schedule(
+    schedule_id: uuid.UUID, body: UpdateExportScheduleRequest, member: EditorMember, db: DB
+):
+    """Pause or resume a schedule."""
+    return ok(await export_schedules.update_schedule(db, member, schedule_id, body))
+
+
+@router.delete(
+    "/export-schedules/{schedule_id}",
+    response_model=ApiResponse[None],
+    responses={**_GUARDS, 404: _ERR},
+)
+async def delete_export_schedule(schedule_id: uuid.UUID, member: EditorMember, db: DB):
+    await export_schedules.delete_schedule(db, member, schedule_id)
+    return ok(None, message="Jadwal unduhan dihapus.")
+
+
+@router.get(
     "/exports/columns",
     response_model=ApiResponse[list[ExportColumnOptionOut]],
     responses={**_GUARDS, 404: _ERR},
@@ -216,8 +263,8 @@ async def export_columns(form_id: uuid.UUID, member: EditorMember, db: DB):
 
 
 @router.get("/exports/{export_id}", response_model=ApiResponse[ReportExportOut], responses=_GUARDS)
-async def get_export(export_id: uuid.UUID, member: EditorMember, db: DB):
-    """Status of a download; only the person who asked, or an admin."""
+async def get_export(export_id: uuid.UUID, member: ReviewerMember, db: DB):
+    """Status of a download; the person who asked, its schedule's recipients, or an admin."""
     return ok(await report_exports.get_export(db, member, export_id))
 
 
@@ -234,7 +281,7 @@ async def get_export(export_id: uuid.UUID, member: EditorMember, db: DB):
         410: _ERR,
     },
 )
-async def download_export(export_id: uuid.UUID, member: EditorMember, db: DB) -> Response:
+async def download_export(export_id: uuid.UUID, member: ReviewerMember, db: DB) -> Response:
     """The finished file (7 days after it was written); every download goes in the audit
     trail. Errors before the file use the standard JSON format."""
     file = await report_exports.download(db, member, export_id)

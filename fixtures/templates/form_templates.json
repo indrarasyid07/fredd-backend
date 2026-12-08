@@ -51,7 +51,8 @@
               "type": "short_text",
               "label": "Nama petani",
               "question": "Siapa nama petani pemilik lahan?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "komoditas",
@@ -336,7 +337,8 @@
               "type": "short_text",
               "label": "Nama petani",
               "question": "Siapa nama petani yang panen?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "komoditas",
@@ -602,7 +604,8 @@
               "type": "short_text",
               "label": "Nama peternak",
               "question": "Siapa nama peternaknya?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "jenis_ternak",
@@ -724,7 +727,8 @@
               "type": "short_text",
               "label": "Nama peternak",
               "question": "Siapa nama peternaknya?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "lokasi_kandang",
@@ -1028,7 +1032,8 @@
               "type": "short_text",
               "label": "Nama peternak",
               "question": "Siapa nama peternaknya?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "lokasi_kandang",
@@ -1401,7 +1406,8 @@
               "type": "short_text",
               "label": "Nama nelayan",
               "question": "Siapa nama nelayannya?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "alat_tangkap",
@@ -3518,7 +3524,8 @@
               "type": "short_text",
               "label": "Nama anggota tim",
               "question": "Siapa nama anggota timnya?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "jenis_aktivitas",
@@ -3737,7 +3744,8 @@
               "type": "short_text",
               "label": "Nama anggota",
               "question": "Siapa nama anggotanya?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "jenis_transaksi",
@@ -4503,7 +4511,8 @@
               "type": "short_text",
               "label": "Nama petani mitra",
               "question": "Siapa nama petani atau mitra yang dikunjungi?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "tujuan_kunjungan",
@@ -4629,7 +4638,8 @@
               "type": "short_text",
               "label": "Nama petani",
               "question": "Siapa petani pemilik lahan demplot?",
-              "required": true
+              "required": true,
+              "role": "person"
             },
             {
               "key": "komoditas",

@@ -118,8 +118,6 @@ async def count(
 def _check(body: CreateExportRequest) -> None:
     if body.format == "pdf":
         raise ExportFormatUnavailable(field="format")
-    if body.anonymize_farmers:
-        raise InvalidExport("Menyamarkan nama petani belum tersedia.", field="anonymize_farmers")
     if body.include.map:
         raise InvalidExport("Peta hanya tersedia untuk PDF.", field="include.map")
     if body.format == "csv":
@@ -185,6 +183,17 @@ async def _check_fields(
             )
 
 
+async def check_request(
+    db: AsyncSession, workspace_id: uuid.UUID, body: CreateExportRequest
+) -> None:
+    """Everything about a request that can be refused before a file is written."""
+    _check(body)
+    if body.form_id is not None:
+        form = await forms.get_form(db, workspace_id, body.form_id)  # 404 for another workspace's
+        if body.columns:
+            await _check_fields(db, workspace_id, form.current_version_id, body)
+
+
 def _out(row: ReportExport) -> ReportExportOut:
     return ReportExportOut(
         id=row.id,
@@ -203,12 +212,8 @@ async def create_export(
     db: AsyncSession, member: ActiveMember, body: CreateExportRequest
 ) -> ReportExportOut:
     """Record the request (the caller queues the job after this commits)."""
-    _check(body)
     workspace_id = member.workspace_id
-    if body.form_id is not None:
-        form = await forms.get_form(db, workspace_id, body.form_id)  # 404 for another workspace's
-        if body.columns:
-            await _check_fields(db, workspace_id, form.current_version_id, body)
+    await check_request(db, workspace_id, body)
     tz = await repository.get_timezone(db, workspace_id)
     since, until = resolve_range(body.range.type, body.range.from_, body.range.to, tz, now_utc())
     if await repository.count_open_exports(db, workspace_id) >= MAX_OPEN_EXPORTS:
@@ -240,10 +245,14 @@ async def create_export(
 
 
 async def _visible(db: AsyncSession, member: ActiveMember, export_id: uuid.UUID) -> ReportExport:
-    """The person who asked, or an admin; anyone else sees nothing (404, not 403)."""
+    """The person who asked, a recipient of its schedule, or an admin; anyone else sees nothing
+    (404, not 403)."""
     row = await repository.get_export(db, member.workspace_id, export_id)
+    me = member.member.user_id
     if row is None or (
-        member.role != "admin" and row.requested_by_user_id != member.member.user_id
+        member.role != "admin"
+        and row.requested_by_user_id != me
+        and str(me) not in (row.params.get("recipient_user_ids") or [])
     ):
         raise ExportNotFound()
     return row
@@ -305,6 +314,14 @@ async def run_export(db: AsyncSession, export_id: uuid.UUID) -> None:
                 db, failed.workspace_id, "export.ready", {"id": failed.id, "status": "failed"}
             )
             await db.commit()
+    finished = await repository.get_export(db, row.workspace_id, export_id)
+    if finished is not None and finished.params.get("schedule_id"):
+        from app.modules.reports import export_schedules  # imports this module
+
+        try:
+            await export_schedules.announce(db, finished)
+        except Exception:  # the file is there; only the email failed
+            logger.warning("scheduled export %s not announced", export_id, exc_info=True)
 
 
 async def _write(db: AsyncSession, row: ReportExport) -> None:
@@ -327,6 +344,7 @@ async def _write(db: AsyncSession, row: ReportExport) -> None:
 
     fmt: exports.ExportFormat = p["format"]
     gps, photos = bool(p["include"]["gps"]), bool(p["include"]["photos"])
+    mask = bool(p.get("anonymize_farmers"))
     tz = await repository.get_timezone(db, workspace_id)
 
     by_form: dict[uuid.UUID, list[repository.ReportRow]] = defaultdict(list)
@@ -371,9 +389,11 @@ async def _write(db: AsyncSession, row: ReportExport) -> None:
         mapping = [(c["source"], c["header"]) for c in p.get("columns") or []]
         table = (
             # The client chose each column: location answers stay even without GPS columns.
-            exports.mapped_table(mapping, exports.columns([v.definition for v in versions]), lines)
+            exports.mapped_table(
+                mapping, exports.columns([v.definition for v in versions]), lines, mask=mask
+            )
             if mapping
-            else exports.report_table(fields, lines, gps=gps, photos=photos)
+            else exports.report_table(fields, lines, gps=gps, photos=photos, mask=mask)
         )
         sheets.append((exports.sheet_title(names[form_id], used), table))
     if not sheets:  # nothing in range and no structure chosen: headers only

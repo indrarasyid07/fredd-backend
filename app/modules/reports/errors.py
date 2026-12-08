@@ -143,3 +143,14 @@ class AssignmentResolved(Conflict):
 class ReminderTooSoon(Conflict):
     code = "reminder_too_soon"
     message = "Pengingat baru saja dikirim. Coba lagi setelah satu jam."
+
+
+class ExportScheduleNotFound(NotFound):
+    code = "export_schedule_not_found"
+    message = "Jadwal unduhan tidak ditemukan."
+
+
+class TooManySchedules(AppError):
+    status_code = 422
+    code = "too_many_export_schedules"
+    message = "Paling banyak 10 jadwal unduhan per organisasi."

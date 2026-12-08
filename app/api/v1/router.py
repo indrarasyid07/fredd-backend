@@ -12,6 +12,8 @@ from app.api.v1 import (
     channels,
     conversations,
     dashboard,
+    data_deletion,
+    digests,
     events,
     extension_workers,
     findings,
@@ -43,6 +45,8 @@ router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
 router.include_router(activity.router, prefix="/activity", tags=["activity"])
 router.include_router(conversations.router, prefix="/conversations", tags=["conversations"])
 router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
+router.include_router(data_deletion.router, prefix="/data-deletion", tags=["data-deletion"])
+router.include_router(digests.router, prefix="/digest", tags=["digest"])
 router.include_router(events.router, prefix="/events", tags=["events"])
 router.include_router(findings.router, prefix="/findings", tags=["findings"])
 router.include_router(reference_data.router, prefix="/reference-data", tags=["reference-data"])

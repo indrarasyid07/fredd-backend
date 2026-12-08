@@ -9,7 +9,14 @@ from app.core.queue import broker
 from app.core.redis import redis
 from app.db import session as db_session
 from app.modules.channels import telegram
-from app.modules.conversations import health, reminders, retention, service, takeover
+from app.modules.conversations import (
+    health,
+    reminders,
+    retention,
+    schedule_reminders,
+    service,
+    takeover,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +102,15 @@ async def send_draft_reminders_job() -> None:
     """Every 5 minutes: draft reminders that are due, outside quiet hours (roadmap 7.1)."""
     async with db_session.open_session() as db:
         to_send = await reminders.send_due(db)
+    for message_id in to_send:
+        await deliver_message_job.kiq(str(message_id))
+
+
+@broker.task(task_name="conversations.send_schedule_reminders", schedule=[{"cron": "*/15 * * * *"}])
+async def send_schedule_reminders_job() -> None:
+    """Every 15 minutes: one reminder to each worker whose scheduled report is overdue."""
+    async with db_session.open_session() as db:
+        to_send = await schedule_reminders.send_due(db)
     for message_id in to_send:
         await deliver_message_job.kiq(str(message_id))
 

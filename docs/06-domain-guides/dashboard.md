@@ -140,7 +140,7 @@ Tabel **Laporan masuk** (`/app/incoming-reports`) memakai endpoint yang sama den
 | GET | `/reports/exports/{id}` | pembuat atau admin | `{ status, row_count, filename, expires_at, error }` |
 | GET | `/reports/exports/{id}/download` | pembuat atau admin | Berkas langsung lewat API, bukan `download_url` bertanda tangan (B-XXX): tiap unduhan bisa diaudit dan penyimpanan lokal di dev ikut bekerja |
 
-**Status implementasi (28 November 2026, Langkah 5.4):** Excel dan CSV ada; PDF (11.2), `include.map`, `anonymize_farmers` (butuh peran isian nama orang dari Domain 2), email/notifikasi > 50.000 baris, dan SSE `export.ready` kini ada (6.1). Batas 50.000 baris per berkas; di atasnya ekspor gagal dengan alasan. `include.photos` di Excel = kolom "Jumlah foto". Filter wilayah kabupaten mencakup laporan yang tercatat di kecamatannya.
+**Status implementasi (28 November 2026, Langkah 5.4):** Excel dan CSV ada; PDF (11.2), `include.map`, email/notifikasi > 50.000 baris, dan SSE `export.ready` kini ada (6.1). Batas 50.000 baris per berkas; di atasnya ekspor gagal dengan alasan. `include.photos` di Excel = kolom "Jumlah foto". Filter wilayah kabupaten mencakup laporan yang tercatat di kecamatannya.
 
 ```json
 {
@@ -158,6 +158,8 @@ Tabel **Laporan masuk** (`/app/incoming-reports`) memakai endpoint yang sama den
 - **CSV** mengabaikan `include.map` dan `include.photos` (server menolak `true` untuk keduanya dengan `422`). **`anonymize_farmers`** mengganti nama petani dengan inisial di ketiga format.
 - **PDF:** ringkasan, grafik, peta statis, dan tabel; **Excel:** satu lembar per struktur data, kolom mengikuti isiannya.
 - Tiap permintaan ekspor dan tiap unduhan dicatat di `audit_logs` (siapa, filter, jumlah baris). Berkas tidak berisi nomor HP penyuluh.
+- **Samarkan nama petani (B-XXX):** `anonymize_farmers` menulis isian berperan `person` (Nama orang) sebagai inisial ("Pak Slamet" → "P. S."), juga di susunan kolom klien. Peran `person` hanya untuk teks pendek; templat bawaan menandai isian nama petani/peternak/nelayan/pemilik.
+- **Unduhan terjadwal (B-XXX):** lihat `/reports/export-schedules` di [endpoints.md](../03-api/endpoints.md). Penerima jadwal boleh melihat dan mengunduh ekspornya.
 - **Kolom sesuai format klien (B-XXX):** `columns: [{source, header}]` (maks. 200) membuat berkas berisi hanya kolom itu, dengan urutan dan judul itu, agar bisa langsung diimpor ke sistem klien. Wajib `form_id`. `source` = nilai tetap (`code`, `worker`, `received_at`, `region`, `complete`, `needs_review`, `latitude`, `longitude`, `accuracy_m`, `photo_count`) atau `field:<key>`; isian harus ada di versi terkini (`422 invalid_export` di `columns.N.source`). Pilihan dan judul bawaannya: `GET /reports/exports/columns?form_id=`. Dengan `columns`, `include.gps`/`include.photos` tidak berlaku: klien memilih sendiri. Isian yang hilang di versi lama laporan menjadi sel kosong. Susunan terakhir per struktur diingat di peramban (bukan di server).
 - Ekspor terjadwal ("Jadwalkan berkala") ditunda ke Fase 6; belum ada endpoint.
 

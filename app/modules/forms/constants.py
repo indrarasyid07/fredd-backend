@@ -24,7 +24,8 @@ FieldType = Literal[
 # number field that dashboard widgets show by default (any number of each, e.g. pH and suhu).
 # `subject` marks the short text field that names what the report is about (a patient, a
 # batch, a plot); its answer links the report to a row of `subjects` (fitur umum Fase 2).
-FieldRole = Literal["condition", "area", "status", "measure", "subject"]
+# "person": the answer is a person's name (a farmer); exports can mask it (B-XXX).
+FieldRole = Literal["condition", "area", "status", "measure", "subject", "person"]
 UNIQUE_ROLES = ("condition", "area", "subject")
 
 # Crop condition values (D2, B-052). Labels (Sehat / Perlu perhatian / Terserang) live in the UI.

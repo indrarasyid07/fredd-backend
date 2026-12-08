@@ -4,7 +4,7 @@ import uuid
 
 from app.core.queue import broker
 from app.db import session as db_session
-from app.modules.reports import photo_checks, report_exports
+from app.modules.reports import export_schedules, photo_checks, report_exports
 
 
 @broker.task(task_name="reports.check_photos")
@@ -27,3 +27,12 @@ async def expire_exports_job() -> None:
     """Every night: files older than 7 days are deleted."""
     async with db_session.open_session() as db:
         await report_exports.expire_files(db)
+
+
+@broker.task(task_name="reports.run_export_schedules", schedule=[{"cron": "*/15 * * * *"}])
+async def run_export_schedules_job() -> None:
+    """Every 15 minutes: scheduled downloads that are due (B-XXX)."""
+    async with db_session.open_session() as db:
+        started = await export_schedules.start_due(db)
+    for export_id in started:
+        await write_export_job.kiq(str(export_id))

@@ -128,6 +128,10 @@ Tes: tabel kasus + tes properti **hypothesis** (bilangan bulat berpemisah ribuan
   - Kejadian `reminder_sent` (`details.reminder` = 1 atau 2) di log Aktivitas.
   - Belum: templat WhatsApp untuk pengingat (8.3), kuota kirim per organisasi (7.3).
 
+### Pengingat jadwal lapor (B-XXX)
+
+Struktur dengan `check_every_hours` (cakupan penyuluh): saat waktu sejak laporan terakhir (atau sejak bergabung) lewat dari interval, bot mengirim satu pengingat dengan tombol **Lapor sekarang** (`lapor`), lalu tidak lagi sampai ada laporan baru. Hanya bila penyuluh aktif, topik aktif chat adalah struktur itu, tidak ada draf terbuka, tidak diambil alih, agent tidak dijeda, di luar jam tenang, dan dalam anggaran kirim. Kejadian `reminder_sent` dengan `details.kind = "schedule"`. Cron `conversations.send_schedule_reminders` tiap 15 menit. Sisi supervisor tetap temuan `missed_check`.
+
 ## Jawaban yang dibaca AI (Langkah 12.7)
 
 Parser tetap yang pertama membaca. AI (`LLM_PROVIDER=openai`, `app/modules/ai/answers.py`) hanya dipanggil bila parser **tidak mengerti** jawaban untuk isian angka, pilihan, pilihan ganda, atau tanggal (mis. "kira2 setengah hektar lebih dikit", "daunnya bolong dimakan ulat"). Jawaban yang terbaca tetapi tidak sah (di luar rentang, satuan lain) tidak dikirim ke model.

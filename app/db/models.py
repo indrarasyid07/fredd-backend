@@ -6,6 +6,8 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthToken, Session, User
 from app.modules.channels.models import Channel
 from app.modules.conversations.models import Conversation, Message
+from app.modules.data_deletion.models import DataDeletionRequest
+from app.modules.digests.models import DigestSubscription
 from app.modules.extension_workers.models import ChatContext, ExtensionWorker, FormAssignment
 from app.modules.findings.models import Finding, FindingCodeCounter
 from app.modules.forms.models import Form, FormTemplate, FormTemplateSector, FormVersion, Project
@@ -19,6 +21,7 @@ from app.modules.reports.models import (
     ReportCodeCounter,
     ReportCorrection,
     ReportExport,
+    ReportExportSchedule,
     ReportPhoto,
     ReportValue,
 )
@@ -34,6 +37,8 @@ __all__ = [
     "Channel",
     "ChatContext",
     "Conversation",
+    "DataDeletionRequest",
+    "DigestSubscription",
     "ExtensionWorker",
     "Finding",
     "FindingCodeCounter",
@@ -54,6 +59,7 @@ __all__ = [
     "ReportCodeCounter",
     "ReportCorrection",
     "ReportExport",
+    "ReportExportSchedule",
     "ReportPhoto",
     "ReportValue",
     "Session",

@@ -224,6 +224,40 @@ class ReportExport(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ReportExportSchedule(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
+    """A download made on its own every day or week and announced to members by email (B-XXX).
+    Each run is an ordinary `report_exports` row; its recipients may download it."""
+
+    __tablename__ = "report_export_schedules"
+    __table_args__ = (
+        CheckConstraint("frequency in ('daily', 'weekly')", name="frequency"),
+        CheckConstraint("format in ('xlsx', 'csv')", name="format"),
+        CheckConstraint("hour between 0 and 23", name="hour"),
+        CheckConstraint("weekday is null or weekday between 0 and 6", name="weekday"),
+        Index("ix_report_export_schedules_due", "next_run_at", postgresql_where=text("active")),
+    )
+
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    form_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("forms.id", ondelete="CASCADE"))
+    format: Mapped[str] = mapped_column(String(8))
+    frequency: Mapped[str] = mapped_column(String(8))
+    # Monday = 0; weekly only.
+    weekday: Mapped[int | None] = mapped_column(Integer)
+    # Local hour (workspace time zone) the file is made.
+    hour: Mapped[int] = mapped_column(Integer)
+    # The rest of an export request: columns, include, anonymize_farmers.
+    options: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    recipient_user_ids: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_export_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("report_exports.id", ondelete="SET NULL")
+    )
+
+
 class ReportApproval(UUIDPrimaryKey, WorkspaceOwned, Base):
     """One signature of a report's approval chain (fitur umum Fase 5): step, signer, comment."""
 

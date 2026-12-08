@@ -307,7 +307,7 @@ class CreateExportRequest(BaseModel):
     region_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
     conditions: list[ConditionFilter] = Field(default_factory=list, max_length=4)
     include: ExportInclude = Field(default_factory=ExportInclude)
-    # Needs a field role marking people's names (Domain 2); refused until then.
+    # Fields with role "person" (a farmer's name) are written as initials.
     anonymize_farmers: bool = False
     # The client's column layout: only these columns, in this order, under these headers. Needs
     # one structure (form_id). Empty = Fluctuz's own layout.
@@ -360,3 +360,41 @@ class AssignmentOut(BaseModel):
     reminders: int
     resolved_at: datetime | None
     resolved_by: str | None
+
+
+# --- Scheduled downloads (B-XXX) ------------------------------------------------------------------
+
+
+class CreateExportScheduleRequest(BaseModel):
+    form_id: uuid.UUID
+    format: Literal["xlsx", "csv"] = "xlsx"
+    frequency: Literal["daily", "weekly"]
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    """Monday = 0; required for weekly."""
+    hour: int = Field(default=7, ge=0, le=23)
+    """Local hour (workspace time zone)."""
+    columns: list[ExportColumn] = Field(default_factory=list, max_length=200)
+    anonymize_farmers: bool = False
+    recipient_user_ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
+    """Approved members of the workspace."""
+
+
+class UpdateExportScheduleRequest(BaseModel):
+    active: bool | None = None
+
+
+class ExportScheduleOut(BaseModel):
+    id: uuid.UUID
+    form_id: uuid.UUID
+    form_name: str
+    format: Literal["xlsx", "csv"]
+    frequency: Literal["daily", "weekly"]
+    weekday: int | None
+    hour: int
+    columns: list[ExportColumn]
+    anonymize_farmers: bool
+    recipient_user_ids: list[uuid.UUID]
+    active: bool
+    next_run_at: datetime
+    last_run_at: datetime | None
+    last_export_id: uuid.UUID | None
