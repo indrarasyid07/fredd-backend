@@ -173,6 +173,7 @@ def _with(emoji: str) -> str:
 
 # The worker asked the bot to wait ("bentar ya"): no question again, no error.
 WAIT_OK = "Siap, saya tunggu. Kalau sudah, langsung kirim jawabannya saja."
+NOT_AN_ANSWER = "Oke. Biar laporannya lengkap, jawab yang ini dulu ya."
 # A question the bot cannot answer itself (no language model, or it had no answer).
 QUESTION_FALLBACK = (
     "Itu belum bisa saya jawab di sini. Kalau perlu, ketik *bantuan* untuk tanya admin."

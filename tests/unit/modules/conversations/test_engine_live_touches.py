@@ -52,6 +52,12 @@ def _send_one(sim: Simulator) -> None:
         ("otw 🙏", True),
         ("bentar lagi saya kirim fotonya", False),
         ("Pak Slamet", False),
+        ("bntr dlu", True),
+        ("sebentar ya kak saya cek dulu", True),
+        ("tunggu 5 menit pak", True),
+        ("bentar saya tanya peternaknya dulu", True),
+        ("sapi, bentar saya cek jumlahnya", False),
+        ("5", False),
     ],
 )
 def test_is_wait(text: str, expected: bool) -> None:
@@ -129,6 +135,36 @@ def test_ok_on_a_choice_question_is_read_as_an_answer_not_thanks(sim: Simulator)
 def test_wait_is_acknowledged_without_asking_again(sim: Simulator) -> None:
     assert [r.text for r in sim.say("bentar ya")] == [copy.WAIT_OK]
     assert sim.state.failed_attempts == 0
+
+
+def test_short_free_text_answer_may_be_checked_by_a_model(sim: Simulator) -> None:
+    step = handle(sim.state, Inbound(text="Pak Slamet"), sim._context())
+    assert step.check_reply == "farmer_name"  # saved, and the service may ask a model
+    assert step.state.answers["farmer_name"] == "Pak Slamet"
+    one_word = handle(sim.state, Inbound(text="Slamet"), sim._context())
+    assert one_word.check_reply is None  # one word is left to the rules
+
+
+@pytest.mark.parametrize(
+    ("kind", "first"),
+    [("wait", copy.WAIT_OK), ("chatter", copy.NOT_AN_ANSWER), ("question", copy.QUESTION_FALLBACK)],
+)
+def test_reply_the_model_finds_no_answer_in_is_not_saved(
+    sim: Simulator, kind: str, first: str
+) -> None:
+    said = "lagi di jalan nanti saya kabari"
+    step = handle(sim.state, Inbound(text=said, ai_kind=kind), sim._context())
+    assert step.replies[0].text == first
+    assert "farmer_name" not in step.state.answers
+    assert step.state.failed_attempts == 0 and step.state.step == "farmer_name"
+    # The next reply is taken as it is, whatever the model thinks of it.
+    again = handle(step.state, Inbound(text="Pak Slamet", ai_kind=kind), sim._context())
+    assert again.state.answers["farmer_name"] == "Pak Slamet" and again.check_reply is None
+
+
+def test_reply_the_model_reads_as_an_answer_is_saved(sim: Simulator) -> None:
+    step = handle(sim.state, Inbound(text="Pak Slamet", ai_kind="answer"), sim._context())
+    assert step.state.answers["farmer_name"] == "Pak Slamet" and step.check_reply is None
 
 
 def test_question_without_a_model_gets_the_fixed_line_then_the_question(sim: Simulator) -> None:

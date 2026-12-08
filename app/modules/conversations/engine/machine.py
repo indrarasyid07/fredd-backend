@@ -541,8 +541,56 @@ def _asking(
         # A spoken answer may be misheard: say what was understood before saving it.
         s.pending = {"field": current.key, "value": value, "display": display}
         return Step(s, replies=(_confirm_question(current, display, len(s.answers)),))
+    not_an_answer = _not_an_answer(s, message, definition, current)
+    if not_an_answer is not None:
+        return not_an_answer
+    check = _worth_checking(s, message, current)
     s.answers[current.key] = value
-    return _committed(s, ctx, definition, ack=_ack(s, message, current, display))
+    committed = _committed(s, ctx, definition, ack=_ack(s, message, current, display))
+    return replace(committed, check_reply=current.key) if check else committed
+
+
+# Free text "reads" whatever was typed; a reply of a few words may still be no answer at all
+# ("bentar saya tanya peternaknya dulu"). One word is left to the rules (`_small_talk`), and a
+# long reply is an answer.
+_CHECKED_TYPES = ("short_text", "long_text")
+_CHECK_MAX_CHARS = 120
+
+
+def _worth_checking(s: ConversationState, message: Inbound, current: FieldDefinition) -> bool:
+    said = (message.text or "").strip()
+    return (
+        current.type in _CHECKED_TYPES
+        and message.ai_kind is None
+        and not message.button
+        and message.media is None
+        and s.doubted != current.key
+        and len(said.split()) >= 2
+        and len(said) <= _CHECK_MAX_CHARS
+    )
+
+
+def _not_an_answer(
+    s: ConversationState, message: Inbound, definition: FormDefinition, current: FieldDefinition
+) -> Step | None:
+    """A language model read the reply against the question and found no answer in it
+    (`Inbound.ai_kind`): wait, answer the worker's question, or ask again. Not a failed attempt,
+    and only once per question (`ConversationState.doubted`)."""
+    kind = message.ai_kind
+    if kind not in ("wait", "question", "chatter") or s.doubted == current.key:
+        return None
+    s.doubted = current.key
+    if kind == "wait":
+        return Step(s, replies=(Outbound(copy.WAIT_OK, purpose="clarify"),))
+    if kind == "question":
+        return _off_script(s, message, definition, current)
+    return Step(
+        s,
+        replies=(
+            Outbound(copy.NOT_AN_ANSWER, purpose="clarify"),
+            _question(s, definition, current),
+        ),
+    )
 
 
 # Questions an "ok", "siap" or "baik" may answer: there only a real thank-you is small talk.
@@ -561,7 +609,12 @@ def _small_talk(
     `_off_script`); none of them counts as a failed attempt. Long notes are left alone: there
     "ok" may be the answer."""
     said = message.text or ""
-    if not said or message.media is not None or message.button or current.type == "long_text":
+    if not said or message.media is not None or message.button:
+        return None
+    if current.type == "long_text":
+        # A note may well be "ok" or a greeting; "bentar ya" never is.
+        if is_wait(said):
+            return Step(s, replies=(Outbound(copy.WAIT_OK, purpose="clarify"),))
         return None
     if current.type in ("single_choice", "multi_choice") and not isinstance(
         _read(current, message, ctx), str

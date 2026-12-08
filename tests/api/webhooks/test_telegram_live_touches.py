@@ -29,6 +29,16 @@ class FakeExplainer:
         return self.reply
 
 
+class FakeChecker:
+    def __init__(self, kind: str | None) -> None:
+        self.kind = kind
+        self.asked: list[str] = []
+
+    async def reply_kind(self, field: FieldDefinition, said: str, *, topic: str) -> str | None:
+        self.asked.append(said)
+        return self.kind
+
+
 @pytest.fixture
 def chat(client: Any, bot: FakeTelegram) -> Worker:
     return Worker(client, bot)
@@ -72,6 +82,52 @@ async def test_question_is_not_sent_to_the_model_when_switched_off(
     await chat.share_location()
     replies = await chat.say("kenapa harus nama petani?")
     assert replies[0] == copy.QUESTION_FALLBACK and model.asked == []
+
+
+async def test_wait_the_rules_miss_is_read_from_the_question(
+    chat: Worker, db: AsyncSession, organization: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = FakeChecker("wait")
+    monkeypatch.setattr(answers, "kind_override", model)
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    await chat.share_location()
+    assert await chat.say("lagi di jalan nanti saya kabari") == [copy.WAIT_OK]
+    assert model.asked == ["lagi di jalan nanti saya kabari"]
+    # Still on the farmer's name; the real answer is not doubted a second time.
+    assert "3/5" in (await chat.say("Pak Slamet"))[0]
+    assert model.asked == ["lagi di jalan nanti saya kabari"]
+
+
+@pytest.mark.parametrize("kind", ["answer", None])  # None: the model failed
+async def test_answer_stays_when_the_model_reads_it_as_one(
+    chat: Worker,
+    db: AsyncSession,
+    organization: Workspace,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str | None,
+) -> None:
+    model = FakeChecker(kind)
+    monkeypatch.setattr(answers, "kind_override", model)
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    await chat.share_location()
+    assert "3/5" in (await chat.say("Pak Slamet"))[0]
+    assert model.asked == ["Pak Slamet"]
+
+
+async def test_replies_are_not_checked_when_switched_off(
+    chat: Worker, db: AsyncSession, organization: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = FakeChecker("wait")
+    monkeypatch.setattr(answers, "kind_override", model)
+    organization.settings = {**organization.settings, "agent": {"read_free_answers": False}}
+    await db.flush()
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    await chat.share_location()
+    assert "3/5" in (await chat.say("lagi di jalan nanti saya kabari"))[0]
+    assert model.asked == []
 
 
 async def test_second_report_offers_the_last_farmer_name(

@@ -68,6 +68,9 @@ class Inbound:
     # A language model's short answer to a question the worker asked instead of answering
     # (after `Step.off_script`), sent before the question is asked again.
     ai_reply: str | None = None
+    # A language model's reading of a free-text reply against the open question (after
+    # `Step.check_reply`): "answer", or "wait", "question" or "chatter" when it is not one.
+    ai_kind: str | None = None
 
 
 # --- Out ----------------------------------------------------------------------------------------
@@ -229,6 +232,9 @@ class ConversationState:
     thanked: bool = False
     # Short-text answers of the last report, offered as a "Sama: …" button (set at the start).
     remembered: dict[str, str] = field(default_factory=dict)
+    # The field whose reply a language model already said was not an answer: the next reply to
+    # it is taken as it is, so a real answer the model doubts can never go round in circles.
+    doubted: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items()}
@@ -260,3 +266,7 @@ class Step:
     # may ask a language model for a short answer and run the message again with
     # `Inbound.ai_reply`. The step's own replies are the fixed-text fallback.
     off_script: str | None = None
+    # Key of the free-text field whose answer this step saves: the service may ask a language
+    # model whether the reply answers the question at all ("bentar saya tanya peternaknya") and
+    # run the message again with `Inbound.ai_kind`. The step itself is the answer, saved.
+    check_reply: str | None = None
