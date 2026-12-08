@@ -191,3 +191,8 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Keputusan:** Anggota memilih sendiri (`/digest`). Setiap pagi mulai 07.00 waktu workspace, satu email berisi angka hari kemarin: laporan, Terserang, menunggu tinjauan, temuan baru/terbuka, pemeriksaan terlewat. Hanya angka, tanpa nama atau jawaban. `last_sent_for` mencegah email ganda.
 - **Akibat:** Jam kirim belum bisa diatur. Notifikasi seketika (Telegram ke admin) belum ada.
 
+### B-XXX — Dashboard per struktur bisa diatur admin (8 Desember 2026)
+
+- **Konteks:** Dashboard tanpa pilihan menggabungkan semua struktur dengan tata letak pertanian, sehingga workspace peternakan, lab, atau keuangan bingung. D17 menunda 11.3b sampai ada permintaan klien; pemilik produk memintanya sekarang.
+- **Keputusan:** Dua tabel di modul `dashboard`: `dashboard_layouts` (daftar datar widget dari katalog per struktur, divalidasi terhadap isian versi terkini) dan `dashboard_settings` (struktur yang dibuka pertama kali). Hanya admin/form_editor yang mengubah; peninjau membaca. Tetap tanpa query bebas: angka dihitung backend.
+- **Akibat:** Tanpa baris tata letak, bawaan sektor tetap berlaku. Isian yang dihapus dari struktur membuat widgetnya hilang saat dibaca (tidak error). Tata letak berlaku untuk seluruh workspace, bukan per orang.

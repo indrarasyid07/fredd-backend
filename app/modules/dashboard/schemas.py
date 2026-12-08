@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 DashboardRange = Literal["today", "7d", "30d"]
 
@@ -163,6 +163,22 @@ class FormKpisOut(BaseModel):
     needs_review: int
 
 
+WidgetType = Literal[
+    "form_kpis", "form_daily", "regions", "form_latest", "map", "composition", "measure"
+]
+MAX_WIDGETS = 40
+
+
+class WidgetIn(BaseModel):
+    """One widget of a structure's dashboard. `composition` names a choice field, `measure` a
+    number field; `map` may name the single choice that colours it. Other keys are ignored."""
+
+    type: WidgetType
+    field: str | None = Field(default=None, max_length=64)
+    mode: Literal["regions", "points", "heat"] | None = None
+    color_by: str | None = Field(default=None, max_length=64)
+
+
 class FormDashboardOut(BaseModel):
     """Data for generic widgets of one structure: counts, trend, and every choice and number
     field in the order of its current version."""
@@ -176,6 +192,9 @@ class FormDashboardOut(BaseModel):
     fields: list[FieldStatOut]
     top_regions: list[RegionCountOut]
     kpis: FormKpisOut | None = None
+    # Widgets an admin arranged (11.3b), without those naming a field the structure dropped;
+    # null: the sector's default layout.
+    layout: list[WidgetIn] | None = None
 
 
 # --- Map (roadmap 5.2) ---------------------------------------------------------------------------
@@ -306,3 +325,26 @@ class FieldMonitorOut(BaseModel):
     counts: FieldGroupCountsOut
     legend: dict[FieldTone, int]
     workers: list[FieldWorkerOut]  # newest activity first, at most 500
+
+
+# --- Layouts and the opening dashboard (roadmap 11.3b, D17) ------------------------------------
+
+
+class DashboardLayoutIn(BaseModel):
+    widgets: list[WidgetIn] = Field(min_length=1, max_length=MAX_WIDGETS)
+
+
+class DashboardLayoutOut(BaseModel):
+    form_id: uuid.UUID
+    # Null: no layout saved, the dashboard uses its sector's default.
+    widgets: list[WidgetIn] | None
+    updated_at: datetime | None = None
+
+
+class DashboardSettingsIn(BaseModel):
+    # Null: open on every structure together.
+    default_form_id: uuid.UUID | None = None
+
+
+class DashboardSettingsOut(BaseModel):
+    default_form_id: uuid.UUID | None
