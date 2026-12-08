@@ -451,12 +451,42 @@ async def _engine(
         reply = await _ai_explain(ctx, step.off_script, inbound.text, run.agent.name)
         if reply is not None:
             step = machine.handle(current, replace(inbound, ai_reply=reply), ctx)
+    elif step.check_reply and inbound.text and run.agent.read_free_answers:
+        step = await _checked(run, ctx, current, inbound, step, step.check_reply)
     elif step.read_photo and run.agent.voice_and_photos:
         await _show_typing(run.db)
         photo_values = await _ai_photo(ctx, step.read_photo, step.read_keys)
         if photo_values is not None:  # {} = read, nothing found: the engine says so
             step = machine.handle(current, replace(inbound, ai_values=photo_values), ctx)
     return await _apply(run, step, ctx)
+
+
+async def _checked(
+    run: _Run,
+    ctx: EngineContext,
+    current: ConversationState,
+    inbound: Inbound,
+    step: Step,
+    field_key: str,
+) -> Step:
+    """A free-text reply read against its question by a language model: an answer stays saved
+    (`step`); "bentar saya tanya dulu", a question or chatter is run again as not an answer.
+    Any failure keeps the answer."""
+    checker = answers.get_reply_checker()
+    f = ctx.definition.field(field_key) if ctx.definition is not None else None
+    if checker is None or f is None or not inbound.text:
+        return step
+    await _show_typing(run.db)
+    kind = await checker.reply_kind(f, inbound.text, topic=ctx.topic_label)
+    if kind is None or kind == "answer":
+        return step
+    judged = replace(inbound, ai_kind=kind)
+    redone = machine.handle(current, judged, ctx)
+    if redone.off_script:
+        reply = await _ai_explain(ctx, redone.off_script, inbound.text, run.agent.name)
+        if reply is not None:
+            redone = machine.handle(current, replace(judged, ai_reply=reply), ctx)
+    return redone
 
 
 async def _show_typing(db: AsyncSession) -> None:

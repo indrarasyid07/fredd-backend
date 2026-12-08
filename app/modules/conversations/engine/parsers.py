@@ -153,10 +153,33 @@ def says_thank_you(text: str) -> bool:
     )
 
 
+# A word that asks for time, as workers type it.
+_WAIT_WORDS = {"bentar", "sebentar", "bntr", "bntar", "sbntr", "sbentar", "sebntar", "tunggu",
+               "tunggu2", "tggu", "tgu", "wait", "otw", "ntar", "entar", "bentaran"}  # fmt: skip
+# Words that may come with it without making it an answer: "bentar ya saya cek dulu".
+_WAIT_COMPANY = {"dulu", "dlu", "dl", "lagi", "lg", "masih", "sedang", "aku", "saya", "sy",
+                 "gw", "gue", "cek", "ngecek", "dicek", "cekin", "liat", "lihat", "ngeliat",
+                 "dilihat", "nyari", "cari", "dicari", "carikan", "tanya", "nanya", "tanyain",
+                 "ditanya", "hitung", "ngitung", "dihitung", "itung", "ke", "di", "dari", "jalan",
+                 "kandang", "lapangan", "sawah", "kebun", "sana", "sini", "ini", "itu", "mau",
+                 "mo", "ok", "oke", "sip", "siap", "ya", "yaa", "yah", "kak", "pak", "bu", "mas",
+                 "mbak", "menit", "detik", "aja", "saja", "deh", "dong", "nih", "kok", "sambil",
+                 "datanya", "data", "catatan", "catatannya", "orangnya", "peternaknya",
+                 "petaninya", "bentar", "sebentar"}  # fmt: skip
+_WAIT_MAX_WORDS = 8
+
+
 def is_wait(text: str) -> bool:
-    """The worker asks the bot to wait ("bentar ya", "tunggu dulu pak", "otw")."""
+    """The worker asks the bot to wait ("bentar ya", "tunggu dulu pak", "otw", "bntr dlu saya
+    cek"): a word that asks for time, and nothing else that could be an answer."""
     words = [w for w in _small_talk_words(text) if w not in _FILLERS and not _EMOJI.fullmatch(w)]
-    return 0 < len(words) <= 3 and " ".join(words) in _WAIT
+    if not words or len(words) > _WAIT_MAX_WORDS:
+        return False
+    if " ".join(words) in _WAIT:
+        return True
+    return any(w in _WAIT_WORDS for w in words) and all(
+        w in _WAIT_WORDS or w in _WAIT_COMPANY or w.isdigit() for w in words
+    )
 
 
 def is_same_as_before(text: str) -> bool:
