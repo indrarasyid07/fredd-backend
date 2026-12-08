@@ -183,7 +183,7 @@ async def test_block_an_active_worker_then_unblock(
     unblocked = await api.post(f"{URL}/{worker.id}/unblock")
     assert unblocked.status_code == 200 and unblocked.json()["data"]["status"] == "left"
     replies = await chat.say(_dashed(code))
-    assert replies[0].startswith("Halo Budi! Kode ini untuk")
+    assert replies[0].startswith("Halo Kak Budi! Kode ini untuk")
     await db.refresh(worker)
     assert worker.status == "active"
     not_blocked = await api.post(f"{URL}/{worker.id}/unblock")

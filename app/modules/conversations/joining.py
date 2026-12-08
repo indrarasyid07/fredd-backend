@@ -64,10 +64,6 @@ def identity(message: Message) -> TelegramIdentity:
     )
 
 
-def _first_name(name: str | None) -> str | None:
-    return name.split()[0] if name else None
-
-
 def _looks_like_code(text: str) -> bool:
     """Inside a topic, eight bare letters may be an answer; a code needs its usual shape."""
     t = normalize(text)
@@ -170,7 +166,7 @@ async def claim(
     return [
         Outbound(
             copy.joined(
-                _first_name(who.name),
+                copy.address(who.name) or None,
                 found.organization,
                 found.form_name,
                 settings.privacy_policy_url,

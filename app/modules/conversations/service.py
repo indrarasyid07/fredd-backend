@@ -462,9 +462,13 @@ async def approve_worker(
             conversation.state = ConversationState(
                 status="joining", topic_id=str(assignment.form_id)
             ).to_json()
-            first = worker.name.split()[0] if worker.name else None
             reply = Outbound(
-                copy.approved(first, organization, topic, settings.privacy_policy_url),
+                copy.approved(
+                    copy.address(worker.name) or None,
+                    organization,
+                    topic,
+                    settings.privacy_policy_url,
+                ),
                 buttons=(Button(copy.KEEP, joining.KEEP), Button(copy.NOT_MINE, joining.CHANGE)),
             )
             owner: Owner = (workspace_id, conversation.id)

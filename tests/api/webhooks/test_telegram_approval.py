@@ -75,7 +75,7 @@ async def test_approve_opens_the_topic_and_tells_the_worker(
 
     ((sent_to, out),) = chat.bot.sent[before:]
     assert sent_to == CHAT
-    assert out.text.startswith("Halo Budi! Permintaannya sudah disetujui admin")
+    assert out.text.startswith("Halo Kak Budi! Permintaannya sudah disetujui admin")
     assert [b.value for b in out.buttons] == ["join:keep", "join:change"]
     assert await db.scalar(select(ChatContext.active_assignment_id)) is not None
     # The usual confirmation carries on from here.

@@ -342,6 +342,36 @@ def consent(organization: str, privacy_url: str) -> str:
     return f"{text} Kebijakan privasi: {privacy_url}" if privacy_url else text
 
 
+# Words a name may already start with ("Pak Slamet" typed by an admin): kept, not given "Kak".
+_HONORIFICS = {
+    "pak": "Pak", "bapak": "Pak", "bu": "Bu", "ibu": "Bu", "kak": "Kak", "kakak": "Kak",
+    "mas": "Mas", "mbak": "Mbak", "mba": "Mbak", "bang": "Bang", "teh": "Teh", "dik": "Dik",
+}  # fmt: skip
+
+
+_NAME_PREFIXES = {"muhammad", "mohammad", "mohamad", "muhamad", "moh", "muh", "mochamad", "m"}
+
+
+def address(name: str | None) -> str:
+    """How the bot addresses the worker: "Kak" + the first name from their Telegram profile or
+    the admin's records ("Kak Budi"); an honorific already in the name is kept ("Pak Slamet").
+    "" for no usable name (an emoji, a long handle): then the bot greets without one."""
+    words = (name or "").replace(".", " ").split()
+    if not words:
+        return ""
+    title = _HONORIFICS.get(words[0].lower())
+    if title:
+        words = words[1:]
+    while len(words) > 1 and words[0].lower() in _NAME_PREFIXES:
+        words = words[1:]  # "Muhammad Rizky" goes by Rizky
+    first = words[0] if words else None
+    if first is None or len(first) > 20 or not any(ch.isalpha() for ch in first):
+        return ""
+    if first.islower():
+        first = first[0].upper() + first[1:]
+    return f"{title or 'Kak'} {first}"
+
+
 def joined(name: str | None, organization: str, topic: str, privacy_url: str) -> str:
     hello = f"Halo {name}!" if name else "Halo!"
     return (

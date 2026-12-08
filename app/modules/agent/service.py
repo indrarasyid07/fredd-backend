@@ -60,7 +60,7 @@ from app.modules.workspaces.service import ActiveMember
 
 SETTINGS_KEY = "agent"
 # Who the preview and the test chat talk to.
-SAMPLE_SALUTATION = "Budi"
+SAMPLE_SALUTATION = "Kak Budi"
 SAMPLE_TOPIC = "Survei Kondisi Tanaman"
 TEST_REPORT_CODE = "UJI-0001"
 # Audit action of a finished wizard test chat; the setup checklist reads it (roadmap 4.5).
