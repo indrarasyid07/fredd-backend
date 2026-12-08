@@ -176,9 +176,7 @@ async def _remind(
     db: AsyncSession, conversation: Conversation, state: ConversationState, worker: ExtensionWorker
 ) -> uuid.UUID:
     form = await db.get(Form, conversation.form_id)
-    text = copy.draft_reminder(
-        worker.name.split()[0] if worker.name else "", form.name if form else ""
-    )
+    text = copy.draft_reminder(copy.address(worker.name), form.name if form else "")
     message = Message(
         workspace_id=conversation.workspace_id,
         conversation_id=conversation.id,

@@ -193,3 +193,20 @@ def test_no_same_button_on_a_first_report(sim: Simulator) -> None:
 def test_same_button_label_is_kept_short() -> None:
     assert copy.same_button("Bapak Slamet Riyadi Wibowo") == "Sama: Bapak Slamet Riyadi…"
     assert len(copy.same_button("x" * 60)) <= 30
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("Budi Santoso", "Kak Budi"),
+        ("budi", "Kak Budi"),
+        ("Pak Slamet", "Pak Slamet"),  # an admin's honorific is kept
+        ("ibu rina", "Bu Rina"),
+        ("Muhammad Rizky", "Kak Rizky"),
+        ("M. Fajar", "Kak Fajar"),
+        ("🌾🌾", ""),
+        (None, ""),
+    ],
+)
+def test_worker_is_addressed_with_kak_and_their_first_name(name: str | None, shown: str) -> None:
+    assert copy.address(name) == shown

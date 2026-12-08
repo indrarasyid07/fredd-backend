@@ -94,5 +94,5 @@ def test_engine_uses_the_agent_style() -> None:
 
 def test_preview_names_the_structure_being_edited() -> None:
     lines = preview(AgentSettings(), topic="Dinas · Survei Hama")
-    assert lines.report_opening == "Halo Budi! Kita isi laporan *Dinas · Survei Hama* ya."
+    assert lines.report_opening == "Halo Kak Budi! Kita isi laporan *Dinas · Survei Hama* ya."
     assert lines.report_start.startswith(lines.report_opening + "\n\n")

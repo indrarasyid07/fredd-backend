@@ -546,7 +546,7 @@ async def _context(run: _Run) -> EngineContext:
     run.agent = await agent_settings.get_settings(run.db, run.conversation.workspace_id)
     organization, form = _label(run, run.assignment)
     return EngineContext(
-        salutation=run.worker.name.split()[0] if run.worker.name else "",
+        salutation=copy.address(run.worker.name),
         today=dt.datetime.now(tz).date(),
         topics=[Topic(str(a.form_id), copy.topic_title(o, f)) for a, o, f in run.topics],
         definition=run.definition,

@@ -102,7 +102,7 @@ async def test_start_link_joins_and_asks_to_confirm(
 ) -> None:
     code = await _topic(db, organization)
     (reply,) = await chat.say(f"/start {code.code}")
-    assert reply.startswith("Halo Budi! Kode ini untuk *")
+    assert reply.startswith("Halo Kak Budi! Kode ini untuk *")
     assert f"{organization.name} · Survei Tanaman" in reply
     assert "pengendali data" in reply
     assert chat.buttons() == ["join:keep", "join:change"]
