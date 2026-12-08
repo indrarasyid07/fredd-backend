@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.core.redis import redis
 from app.core.time import now_utc
 from app.modules.agent import service as agent_settings
+from app.modules.audit import service as audit
 from app.modules.conversations import repository
 from app.modules.conversations.engine import copy
 from app.modules.conversations.engine.machine import extract_join_code
@@ -25,17 +26,22 @@ from app.modules.conversations.engine.parsers import normalize
 from app.modules.conversations.engine.types import Button, ConversationState, Outbound
 from app.modules.conversations.models import Conversation, Message
 from app.modules.events import service as events
+from app.modules.extension_workers import repository as workers_repository
 from app.modules.extension_workers import service as workers
-from app.modules.extension_workers.models import FormAssignment
+from app.modules.extension_workers.models import ExtensionWorker, FormAssignment
 from app.modules.extension_workers.service import TelegramIdentity
 from app.modules.forms import service as forms
 from app.modules.join_codes import service as join_codes
+from app.modules.join_codes.constants import CLAIMABLE_FORM_STATUSES
 from app.modules.join_codes.service import Claimable
 from app.modules.workspaces import service as workspaces
 
 MAX_WRONG_CODES = 5
 WRONG_CODES_WINDOW = 3600
 PENDING_CHOICE_SECONDS = 86400
+# After "berhenti", "mulai" brings the chat's topics back without a code for this long.
+COMEBACK_SECONDS = 30 * 86400
+_COMEBACK_WORDS = {"mulai", "/mulai", "/start", "start", "lapor", "laporan baru", "lanjut"}
 
 KEEP, CHANGE = "join:keep", "join:change"
 SWITCH, ADD, CANCEL = "join:switch", "join:add", "join:cancel"
@@ -107,12 +113,63 @@ async def route(db: AsyncSession, chat: Chat, message: Message) -> list[Outbound
         return []
     if message.payload.get("edited"):
         return [Outbound(copy.EDITED)]
+    if normalize(text or "") in _COMEBACK_WORDS and await _come_back(db, chat):
+        return None  # the topics are back: the report flow answers "mulai"
     pending = await workers.pending_worker(db, identity(message).user_id)
     if pending is not None:
         return [
             Outbound(copy.waiting_approval(await workspaces.get_name(db, pending.workspace_id)))
         ]
     return [Outbound(copy.JOIN_FIRST)]
+
+
+async def remember_opt_out(
+    chat: Chat, assignment_ids: list[uuid.UUID], active_id: uuid.UUID | None
+) -> None:
+    """ "berhenti" ended these topics: keep them for `COMEBACK_SECONDS`, so that the worker who
+    changes their mind only types "mulai" instead of asking the admin for the code again."""
+    if not assignment_ids:
+        return
+    record = {"ids": [str(i) for i in assignment_ids], "active": str(active_id or "")}
+    await redis.set(f"opted-out:{chat.key}", json.dumps(record), ex=COMEBACK_SECONDS)
+
+
+async def _come_back(db: AsyncSession, chat: Chat) -> bool:
+    """The worker opted out of this chat and now wants to report again: the topics they left
+    themselves come back, unless the admin blocked them since or the topic is no longer open.
+    True when at least one did (the previously active one is active again, if it came back)."""
+    raw = await redis.getdel(f"opted-out:{chat.key}")
+    if raw is None:
+        return False
+    record = json.loads(raw)
+    back: list[FormAssignment] = []
+    for assignment_id in record.get("ids", []):
+        assignment = await workers_repository.get_assignment_by_id(db, uuid.UUID(assignment_id))
+        if assignment is None or assignment.status != "left":
+            continue
+        worker = await db.get(ExtensionWorker, assignment.extension_worker_id)
+        if worker is None or worker.status not in ("left", "active", "unreachable"):
+            continue  # blocked or waiting for approval: only the admin decides
+        form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
+        if form.status not in CLAIMABLE_FORM_STATUSES:
+            continue
+        assignment.status, assignment.left_at = "active", None
+        worker.status = "active"
+        await audit.record(
+            db,
+            workspace_id=assignment.workspace_id,
+            actor_user_id=None,
+            action="extension_worker.came_back",
+            target=str(worker.id),
+            details={"form_id": str(assignment.form_id)},
+        )
+        back.append(assignment)
+    if not back:
+        return False
+    active = next((a for a in back if str(a.id) == record.get("active")), back[0])
+    await workers.set_active(db, chat.channel_id, chat.chat_id, active.id)
+    await db.flush()
+    return True
 
 
 async def claim(

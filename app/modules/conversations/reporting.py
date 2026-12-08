@@ -69,7 +69,9 @@ NEW_REPORTS = "conversations.new_reports"
 # `db.info` key: how to show "typing…" in this chat (set by the service per run).
 TYPING = "conversations.typing"
 
-_STOP = {"berhenti", "/berhenti", "stop", "/stop", "keluar"}
+_STOP = {"berhenti", "/berhenti"}
+# Not an opt-out: someone typing "stop" mostly means this report. "berhenti" is the opt-out.
+_STOP_REPORT = {"stop", "/stop", "keluar", "/keluar"}
 _CANCEL = {"batal", "/batal", "batalkan"}
 _TOPIC = {"topik", "/topik", "ganti topik"}
 _RESTART = {"mulai ulang", "/ulang", "ulang dari awal"}
@@ -297,7 +299,9 @@ async def _command(run: _Run, inbound: Inbound) -> list[Outbound] | None:
             return [Outbound(copy.KEEP_GOING), *await _engine(run, Inbound(text="lanjut"))]
         return [Outbound(copy.KEEP_GOING)]
 
-    if text in _CANCEL:
+    if text in _STOP_REPORT and state.status not in _DRAFT:
+        return [Outbound(copy.STOP_HINT)]
+    if text in _CANCEL or text in _STOP_REPORT:
         if state.status not in _DRAFT:
             return [Outbound(copy.NO_DRAFT)]
         return [_confirm(copy.CANCEL_CONFIRM, copy.YES_CANCEL, CANCEL_YES, CANCEL_NO)]
@@ -362,6 +366,7 @@ def _topic_buttons(run: _Run) -> tuple[Button, ...]:
 async def _stop(run: _Run) -> None:
     """Opt-out (B-XXX "berhenti"): every topic of this chat ends, drafts and reminders go."""
     now = now_utc()
+    await joining.remember_opt_out(run.chat, [a.id for a, _, _ in run.topics], run.assignment.id)
     for assignment, _, _ in run.topics:
         conversation = await repository.get_conversation(
             run.db, assignment.extension_worker_id, assignment.form_id

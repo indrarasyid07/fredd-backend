@@ -194,7 +194,7 @@ async def test_stop_releases_every_topic(
     assert await chat.tap("stop:yes") == [copy.STOPPED]
     assert await db.scalar(select(FormAssignment.status)) == "left"
     assert await db.scalar(select(ChatContext.active_assignment_id)) is None
-    assert await chat.say("mulai") == [copy.JOIN_FIRST]
+    assert await chat.say("halo") == [copy.JOIN_FIRST]
     opted_out = select(func.count()).where(AuditLog.action == "extension_worker.opted_out")
     assert await db.scalar(opted_out) == 1
 
