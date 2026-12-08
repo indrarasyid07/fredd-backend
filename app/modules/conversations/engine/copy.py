@@ -174,6 +174,19 @@ def _with(emoji: str) -> str:
 # The worker asked the bot to wait ("bentar ya"): no question again, no error.
 WAIT_OK = "Siap, saya tunggu. Kalau sudah, langsung kirim jawabannya saja."
 NOT_AN_ANSWER = "Oke. Biar laporannya lengkap, jawab yang ini dulu ya."
+
+
+def not_this_answer(said: str, label: str) -> str:
+    """A reply that cannot be the answer ("parfum" for the kind of livestock): named once, and
+    sent again it is kept, so an unusual but real answer still goes through."""
+    shown = said if len(said) <= 40 else said[:39].rstrip() + "…"
+    what = label[:1].lower() + label[1:] if label[1:2].islower() else label
+    return (
+        f'Hmm, "{shown}" sepertinya bukan {what}. Coba cek lagi ya. '
+        "Kalau memang itu jawabannya, kirim lagi saja."
+    )
+
+
 # A question the bot cannot answer itself (no language model, or it had no answer).
 QUESTION_FALLBACK = (
     "Itu belum bisa saya jawab di sini. Kalau perlu, ketik *bantuan* untuk tanya admin."

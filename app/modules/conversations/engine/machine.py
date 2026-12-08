@@ -550,8 +550,8 @@ def _asking(
     return replace(committed, check_reply=current.key) if check else committed
 
 
-# Free text "reads" whatever was typed; a reply of a few words may still be no answer at all
-# ("bentar saya tanya peternaknya dulu"). One word is left to the rules (`_small_talk`), and a
+# Free text "reads" whatever was typed; the reply may still be no answer at all ("bentar saya
+# tanya peternaknya dulu") or plainly the wrong thing ("parfum" for the kind of livestock). A
 # long reply is an answer.
 _CHECKED_TYPES = ("short_text", "long_text")
 _CHECK_MAX_CHARS = 120
@@ -565,8 +565,7 @@ def _worth_checking(s: ConversationState, message: Inbound, current: FieldDefini
         and not message.button
         and message.media is None
         and s.doubted != current.key
-        and len(said.split()) >= 2
-        and len(said) <= _CHECK_MAX_CHARS
+        and 0 < len(said) <= _CHECK_MAX_CHARS
     )
 
 
@@ -574,16 +573,23 @@ def _not_an_answer(
     s: ConversationState, message: Inbound, definition: FormDefinition, current: FieldDefinition
 ) -> Step | None:
     """A language model read the reply against the question and found no answer in it
-    (`Inbound.ai_kind`): wait, answer the worker's question, or ask again. Not a failed attempt,
-    and only once per question (`ConversationState.doubted`)."""
+    (`Inbound.ai_kind`): wait, answer the worker's question, or ask again; a reply that cannot
+    be this answer ("wrong") is named, and sent again it is kept. Not a failed attempt, and only
+    once per question (`ConversationState.doubted`)."""
     kind = message.ai_kind
-    if kind not in ("wait", "question", "chatter") or s.doubted == current.key:
+    if kind not in ("wait", "question", "chatter", "wrong") or s.doubted == current.key:
         return None
     s.doubted = current.key
     if kind == "wait":
         return Step(s, replies=(Outbound(copy.WAIT_OK, purpose="clarify"),))
     if kind == "question":
         return _off_script(s, message, definition, current)
+    if kind == "wrong":
+        doubt = copy.not_this_answer(strip_emoji(message.text or ""), current.label)
+        return Step(
+            s,
+            replies=(Outbound(doubt, purpose="clarify"), _question(s, definition, current)),
+        )
     return Step(
         s,
         replies=(

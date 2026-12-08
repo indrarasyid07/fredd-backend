@@ -141,13 +141,20 @@ def test_short_free_text_answer_may_be_checked_by_a_model(sim: Simulator) -> Non
     step = handle(sim.state, Inbound(text="Pak Slamet"), sim._context())
     assert step.check_reply == "farmer_name"  # saved, and the service may ask a model
     assert step.state.answers["farmer_name"] == "Pak Slamet"
-    one_word = handle(sim.state, Inbound(text="Slamet"), sim._context())
-    assert one_word.check_reply is None  # one word is left to the rules
+    one_word = handle(sim.state, Inbound(text="parfum"), sim._context())
+    assert one_word.check_reply == "farmer_name"  # one word may be the wrong thing too
+    tapped = handle(sim.state, Inbound(text="Pak Slamet", button="same"), sim._context())
+    assert tapped.check_reply is None
 
 
 @pytest.mark.parametrize(
     ("kind", "first"),
-    [("wait", copy.WAIT_OK), ("chatter", copy.NOT_AN_ANSWER), ("question", copy.QUESTION_FALLBACK)],
+    [
+        ("wait", copy.WAIT_OK),
+        ("chatter", copy.NOT_AN_ANSWER),
+        ("question", copy.QUESTION_FALLBACK),
+        ("wrong", copy.not_this_answer("lagi di jalan nanti saya kabari", "Nama petani")),
+    ],
 )
 def test_reply_the_model_finds_no_answer_in_is_not_saved(
     sim: Simulator, kind: str, first: str
@@ -246,3 +253,10 @@ def test_same_button_label_is_kept_short() -> None:
 )
 def test_worker_is_addressed_with_kak_and_their_first_name(name: str | None, shown: str) -> None:
     assert copy.address(name) == shown
+
+
+def test_wrong_answer_is_named_with_the_fields_label() -> None:
+    said = copy.not_this_answer("parfum", "Jenis ternak")
+    assert said.startswith('Hmm, "parfum" sepertinya bukan jenis ternak.')
+    assert "kirim lagi" in said
+    assert "bukan pH tanah" in copy.not_this_answer("x", "pH tanah")

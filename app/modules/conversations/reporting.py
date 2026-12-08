@@ -50,8 +50,10 @@ from app.modules.conversations.engine.types import (
 from app.modules.conversations.models import Conversation, Message
 from app.modules.extension_workers import service as workers
 from app.modules.extension_workers.models import ExtensionWorker, FormAssignment
+from app.modules.forms import repository as forms_repository
 from app.modules.forms import service as forms
 from app.modules.forms.errors import FormVersionNotFound
+from app.modules.forms.models import Form
 from app.modules.forms.schemas import FormDefinition
 from app.modules.reference_data import service as reference_data
 from app.modules.reports import service as reports
@@ -477,7 +479,8 @@ async def _checked(
     if checker is None or f is None or not inbound.text:
         return step
     await _show_typing(run.db)
-    kind = await checker.reply_kind(f, inbound.text, topic=ctx.topic_label)
+    brief = await _form_brief(run, ctx, current)
+    kind = await checker.reply_kind(f, inbound.text, topic=ctx.topic_label, context=brief)
     if kind is None or kind == "answer":
         return step
     judged = replace(inbound, ai_kind=kind)
@@ -487,6 +490,39 @@ async def _checked(
         if reply is not None:
             redone = machine.handle(current, replace(judged, ai_reply=reply), ctx)
     return redone
+
+
+# Answers worth showing a language model as context: what was said, not places or files.
+_BRIEF_VALUES = (str, int, float)
+
+
+async def _form_brief(run: _Run, ctx: EngineContext, state: ConversationState) -> str:
+    """What the form is for, so a language model judges a reply in its light: the sector and
+    commodities picked in the wizard, the form's description, every question in it, and the
+    answers given so far in this report."""
+    lines: list[str] = []
+    form = await run.db.get(Form, run.assignment.form_id)
+    wizard = form.settings if form is not None and isinstance(form.settings, dict) else {}
+    code = wizard.get("sector_code")
+    sector = await forms_repository.get_template_sector_by_code(run.db, code) if code else None
+    if sector is not None:
+        lines.append(f"Sector: {sector.name}")
+    commodities = [str(c) for c in wizard.get("commodities") or []][:15]
+    if commodities:
+        lines.append("Commodities: " + ", ".join(commodities))
+    if form is not None and form.description:
+        lines.append(f"Form purpose: {' '.join(form.description.split())[:500]}")
+    if ctx.definition is not None:
+        fields = ctx.definition.fields
+        lines.append("Questions in this form: " + "; ".join(f.label for f in fields)[:800])
+        given = [
+            f"{f.label}: {str(state.answers[f.key])[:60]}"
+            for f in fields
+            if isinstance(state.answers.get(f.key), _BRIEF_VALUES)
+        ]
+        if given:
+            lines.append("Answers so far: " + "; ".join(given)[:800])
+    return "\n".join(lines)
 
 
 async def _show_typing(db: AsyncSession) -> None:

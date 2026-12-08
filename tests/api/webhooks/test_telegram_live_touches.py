@@ -11,6 +11,7 @@ from app.modules.ai import answers
 from app.modules.audit.models import AuditLog
 from app.modules.conversations.engine import copy
 from app.modules.extension_workers.models import ChatContext, ExtensionWorker, FormAssignment
+from app.modules.forms.models import Form
 from app.modules.forms.schemas import FieldDefinition
 from app.modules.workspaces.models import Workspace
 from tests.api.webhooks.test_telegram_report_flow import Worker, _answer_everything, _joined
@@ -33,9 +34,13 @@ class FakeChecker:
     def __init__(self, kind: str | None) -> None:
         self.kind = kind
         self.asked: list[str] = []
+        self.briefs: list[str] = []
 
-    async def reply_kind(self, field: FieldDefinition, said: str, *, topic: str) -> str | None:
+    async def reply_kind(
+        self, field: FieldDefinition, said: str, *, topic: str, context: str = ""
+    ) -> str | None:
         self.asked.append(said)
+        self.briefs.append(context)
         return self.kind
 
 
@@ -97,6 +102,41 @@ async def test_wait_the_rules_miss_is_read_from_the_question(
     # Still on the farmer's name; the real answer is not doubted a second time.
     assert "3/5" in (await chat.say("Pak Slamet"))[0]
     assert model.asked == ["lagi di jalan nanti saya kabari"]
+
+
+async def test_wrong_kind_of_answer_is_doubted_once(
+    chat: Worker, db: AsyncSession, organization: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = FakeChecker("wrong")
+    monkeypatch.setattr(answers, "kind_override", model)
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    await chat.share_location()
+    replies = await chat.say("parfum")
+    assert replies[0] == copy.not_this_answer("parfum", "Nama petani") and "2/5" in replies[-1]
+    # Sent again, it is kept: the worker knows best.
+    assert "3/5" in (await chat.say("parfum"))[0]
+    assert model.asked == ["parfum"]
+
+
+async def test_model_judges_the_reply_with_what_the_form_is_for(
+    chat: Worker, db: AsyncSession, organization: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = FakeChecker("answer")
+    monkeypatch.setattr(answers, "kind_override", model)
+    await _joined(chat, db, organization)
+    form = (await db.execute(select(Form).where(Form.workspace_id == organization.id))).scalar_one()
+    form.description = "Pemantauan ternak sapi dan kambing di desa binaan."
+    form.settings = {**form.settings, "commodities": ["Sapi", "Kambing"]}
+    await db.flush()
+    await chat.say("mulai")
+    await chat.share_location()
+    await chat.say("Pak Slamet")
+    await chat.say("1,5")
+    brief = model.briefs[0]
+    assert "Form purpose: Pemantauan ternak sapi dan kambing" in brief
+    assert "Commodities: Sapi, Kambing" in brief
+    assert "Questions in this form: Lokasi lahan; Nama petani" in brief
 
 
 @pytest.mark.parametrize("kind", ["answer", None])  # None: the model failed
