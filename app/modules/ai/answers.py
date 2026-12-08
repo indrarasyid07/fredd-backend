@@ -170,11 +170,20 @@ Return one kind:
 - "question": the worker asks something instead of answering ("ini maksudnya jenis apa?").
 - "chatter": a greeting, a thank-you, a test message or something unrelated to the question, \
 with no answer in it.
+- "wrong": the reply is meant as the answer but plainly cannot be one: a different kind of \
+thing than the question asks for (asked for the kind of livestock, got "parfum"; asked for a \
+person's name, got "pupuk urea"). Only when it is clearly impossible; local, unusual, \
+misspelled or vague answers are answers.
+
+Judge the reply against what the form is for, when it is given: the organization's sector, \
+its commodities, the form's purpose, the other questions and the answers so far. In a \
+livestock form "parfum" is not a kind of livestock; in a form about a cosmetics shop's stock \
+it may well be the answer.
 
 When in doubt, return "answer": the worker can change it before the report is sent, and \
 asking again for an answer already given is worse.
 """
-REPLY_KINDS = ("answer", "wait", "question", "chatter")
+REPLY_KINDS = ("answer", "wait", "question", "chatter", "wrong")
 KIND_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {"kind": {"type": "string", "enum": list(REPLY_KINDS)}},
@@ -183,12 +192,16 @@ KIND_SCHEMA: dict[str, Any] = {
 }
 
 
-def describe_question(field: FieldDefinition, said: str, *, topic: str, agent_name: str) -> str:
-    """The user turn for EXPLAIN_PROMPT: who speaks, the open question, the worker's message."""
+def describe_question(
+    field: FieldDefinition, said: str, *, topic: str, agent_name: str, context: str = ""
+) -> str:
+    """The user turn for EXPLAIN_PROMPT and KIND_PROMPT: who speaks, what the form is for
+    (`context`), the open question, the worker's message."""
     kind = {"datetime": "date"}.get(field.type, field.type)
     lines = [
         f"Assistant's name: {agent_name}",
         f"Form: {topic}",
+        *([context] if context else []),
         f"Open question: {field.question}",
         f"Field: {field.label}",
         f"Answer type: {kind}",
@@ -495,12 +508,14 @@ class OpenAIAnswerReader:
             return None
         return clean_explanation(result.get("reply"))
 
-    async def reply_kind(self, field: FieldDefinition, said: str, *, topic: str) -> str | None:
+    async def reply_kind(
+        self, field: FieldDefinition, said: str, *, topic: str, context: str = ""
+    ) -> str | None:
         if not said.strip() or len(said) > MAX_ANSWER_CHARS:
             return None
         result = await self._complete(
             KIND_PROMPT,
-            describe_question(field, said, topic=topic, agent_name="-"),
+            describe_question(field, said, topic=topic, agent_name="-", context=context),
             "reply_kind",
             KIND_SCHEMA,
             "reply kind",
@@ -512,9 +527,12 @@ class OpenAIAnswerReader:
 class ReplyChecker(Protocol):
     name: str
 
-    async def reply_kind(self, field: FieldDefinition, said: str, *, topic: str) -> str | None:
+    async def reply_kind(
+        self, field: FieldDefinition, said: str, *, topic: str, context: str = ""
+    ) -> str | None:
         """Whether a free-text reply answers the open question: "answer", "wait", "question"
-        or "chatter"; None on any failure (the reply is then taken as the answer)."""
+        "chatter" or "wrong", judged against what the form is for (`context`); None on any failure
+        (the reply is then taken as the answer)."""
         ...
 
 
