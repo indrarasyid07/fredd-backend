@@ -190,9 +190,17 @@ Dashboard menganggap "kondisi tanaman" sebagai satu isian struktur data yang dit
 | `reports.plot_key` | text | Hash grid 50 m + penyuluh + struktur; untuk "titik lahan unik" |
 | `reports.complete` | boolean | Semua isian wajib terisi |
 | `report_exports` | `workspace_id`, `requested_by`, `params` JSONB, `status`, `object_key`, `row_count`, `error`, `created_at`, `finished_at`, `expires_at` | Satu baris per ekspor |
+| `dashboard_layouts` | `workspace_id`, `form_id` (unik per workspace), `widgets` JSONB (daftar datar widget), `updated_by` | Tata letak yang diatur admin/editor (11.3b); tanpa baris = bawaan sektor |
+| `dashboard_settings` | `workspace_id` (unik), `default_form_id` (null = semua struktur, `SET NULL` saat struktur dihapus) | Dashboard yang dibuka pertama kali |
 | `workspaces.settings.map_alert_threshold` | float 0–1, bawaan 0,25 | Ambang warna pin wilayah |
 
 Indeks: `reports (workspace_id, received_at DESC)`, `reports (workspace_id, region_id, received_at DESC)`, `reports (workspace_id, condition, received_at DESC)`, `reports (workspace_id, plot_key, received_at DESC)`. `reports.code` tetap format `LP-YYMM-NNNN` ([data-model](../04-database/data-model.md#detail-penting)).
+
+## Dashboard per struktur yang diatur sendiri (11.3b)
+
+- Urutan tampilan saat membuka `/app/dashboard` tanpa `?view`: `dashboard_settings.default_form_id` → bila workspace hanya punya satu struktur terbit, struktur itu → selain itu semua struktur (`?view=all` memaksa semua struktur).
+- Tata letak satu struktur: `dashboard_layouts.widgets` bila ada, selain itu tata letak bawaan sektor (`sector_code` dari templat wizard; FE `layoutForSector`).
+- Hanya katalog widget, hanya isian struktur itu sendiri, tanpa query bebas (D17). Semua angka tetap dari `GET /dashboard/forms/{id}`.
 
 ## Performa dan cache
 

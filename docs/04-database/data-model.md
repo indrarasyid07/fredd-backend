@@ -37,6 +37,8 @@ PostgreSQL. Nama tabel dan kolom dalam Bahasa Inggris, `snake_case`, tabel jamak
 | `report_assignments` | workspace_id, report_id (unik), assignee_user_id, assigned_by_user_id, note, status (`assigned`, `resolved`), assigned_at, reminded_at, reminders, resolved_at, resolved_by_user_id | Petugas tindak lanjut laporan (Langkah 5.6, D15: anggota workspace); satu baris per laporan, riwayat di audit log |
 | `report_approvals` | Tanda tangan rantai pengesahan: report_id, step_index (unik per laporan), step_name, user_id, comment, signed_at. Lihat [approvals.md](../06-domain-guides/approvals.md) |
 | `webhooks`, `webhook_deliveries` | URL https + rahasia + kejadian yang dilanggan; outbox kiriman (status, percobaan, jadwal ulang). Lihat [webhooks.md](../06-domain-guides/webhooks.md) |
+| `dashboard_layouts` | workspace_id, form_id (unik bersama workspace_id), widgets JSONB, updated_by | Tata letak dashboard per struktur (11.3b); lihat [dashboard.md](../06-domain-guides/dashboard.md#model-data-tambahan) |
+| `dashboard_settings` | workspace_id (unik), default_form_id | Dashboard yang dibuka pertama kali (11.3b) |
 | `report_exports` | workspace_id, requested_by, params JSONB, status, object_key, row_count, error, created_at, finished_at, expires_at | Ekspor dashboard; lihat [dashboard.md](../06-domain-guides/dashboard.md#model-data-tambahan) |
 | `reports.verified_at`, `reports.verified_by_user_id` | timestamptz, FK users (SET NULL) | Verifikasi penyelia (12.5); laporan terverifikasi tidak bisa dikoreksi. **Ada (12.5)** |
 | `report_corrections` | workspace_id, report_id, field_key, old_value, new_value (JSONB), reason, user_id | Riwayat koreksi nilai oleh penyelia dengan alasan wajib (12.5); laporan menyimpan nilai baru. **Ada (12.5)** |

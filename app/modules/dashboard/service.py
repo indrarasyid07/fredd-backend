@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.redis import redis
 from app.core.time import now_utc
-from app.modules.dashboard import repository
+from app.modules.dashboard import layouts, repository
 from app.modules.dashboard.schemas import (
     ChannelShareOut,
     ChoiceStatOut,
@@ -244,9 +244,13 @@ async def form_dashboard(
     fields: list[FieldDefinition] = []
     version_number = 0
     has_location = False
+    layout = None
     if version_id is not None:
         version = await forms.get_version_definition(db, workspace_id, version_id)
         fields = [f for f in version.definition.fields if f.type in _WIDGET_TYPES]
+        layout = await layouts.stored_widgets(
+            db, workspace_id, form_id, list(version.definition.fields)
+        )
         has_location = any(f.type == "location" for f in version.definition.fields)
         version_number = version.version
     settings = form.settings or {}
@@ -334,6 +338,7 @@ async def form_dashboard(
             complete_percent=round(complete * 100 / total) if total else None,
             needs_review=review,
         ),
+        layout=layout,
     )
 
 

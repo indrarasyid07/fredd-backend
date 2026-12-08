@@ -6,6 +6,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthToken, Session, User
 from app.modules.channels.models import Channel
 from app.modules.conversations.models import Conversation, Message
+from app.modules.dashboard.models import DashboardLayout, DashboardSetting
 from app.modules.data_deletion.models import DataDeletionRequest
 from app.modules.digests.models import DigestSubscription
 from app.modules.extension_workers.models import ChatContext, ExtensionWorker, FormAssignment
@@ -37,6 +38,8 @@ __all__ = [
     "Channel",
     "ChatContext",
     "Conversation",
+    "DashboardLayout",
+    "DashboardSetting",
     "DataDeletionRequest",
     "DigestSubscription",
     "ExtensionWorker",
