@@ -504,7 +504,12 @@ STOP_CONFIRM = (
     "Draf yang belum terkirim akan dibuang."
 )
 YES_STOP = "Ya, berhenti"
-STOPPED = "Baik, saya tidak akan kirim pesan lagi. Kalau mau bergabung lagi, kirim kode dari admin."
+STOPPED = "Baik, saya tidak akan kirim pesan lagi. Kalau berubah pikiran, ketik *mulai* saja."
+# "stop" with no report open: it is not the opt-out, so say what is.
+STOP_HINT = (
+    "Tidak ada laporan yang sedang diisi. "
+    "Kalau mau berhenti menerima pesan dari saya, ketik *berhenti*."
+)
 STOP_CANCELLED = "Baik, tetap tergabung."
 HELP_TEXT = (
     "Perintah yang bisa dipakai:\n"

@@ -4,10 +4,13 @@ the last report's answer one tap away, and "rekap"."""
 from typing import Any
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ai import answers
+from app.modules.audit.models import AuditLog
 from app.modules.conversations.engine import copy
+from app.modules.extension_workers.models import ChatContext, ExtensionWorker, FormAssignment
 from app.modules.forms.schemas import FieldDefinition
 from app.modules.workspaces.models import Workspace
 from tests.api.webhooks.test_telegram_report_flow import Worker, _answer_everything, _joined
@@ -98,3 +101,57 @@ async def test_rekap_shows_the_workers_own_week(
     await chat.share_location()
     (draft,) = await chat.say("rekap")
     assert "Survei Tanaman" in draft and "lanjut" in draft
+
+
+# --- "stop" is not the opt-out; coming back after "berhenti" ------------------------------------
+
+
+async def test_stop_mid_report_cancels_the_report_not_the_topic(
+    chat: Worker, db: AsyncSession, organization: Workspace
+) -> None:
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    await chat.share_location()
+    assert await chat.say("stop") == [copy.CANCEL_CONFIRM]
+    assert await chat.tap("cancel:yes") == [copy.DRAFT_CANCELLED]
+    assert await db.scalar(select(FormAssignment.status)) == "active"
+    assert "1/5" in (await chat.say("mulai"))[0]
+
+
+async def test_stop_without_a_report_says_how_to_opt_out(
+    chat: Worker, db: AsyncSession, organization: Workspace
+) -> None:
+    await _joined(chat, db, organization)
+    assert await chat.say("keluar") == [copy.STOP_HINT]
+    assert await db.scalar(select(FormAssignment.status)) == "active"
+
+
+async def test_mulai_after_berhenti_brings_the_topic_back(
+    chat: Worker, db: AsyncSession, organization: Workspace
+) -> None:
+    await _joined(chat, db, organization)
+    await chat.say("berhenti")
+    assert await chat.tap("stop:yes") == [copy.STOPPED]
+    assert await db.scalar(select(FormAssignment.status)) == "left"
+    assert await chat.say("halo") == [copy.JOIN_FIRST]  # still stopped until they say so
+
+    (opening,) = await chat.say("mulai")
+    assert "Survei Tanaman" in opening and "1/5" in opening
+    assert await db.scalar(select(FormAssignment.status)) == "active"
+    assert await db.scalar(select(ChatContext.active_assignment_id)) is not None
+    came_back = select(func.count()).where(AuditLog.action == "extension_worker.came_back")
+    assert await db.scalar(came_back) == 1
+
+
+async def test_no_comeback_once_the_admin_blocked_them(
+    chat: Worker, db: AsyncSession, organization: Workspace
+) -> None:
+    await _joined(chat, db, organization)
+    await chat.say("berhenti")
+    await chat.tap("stop:yes")
+    worker = await db.scalar(select(ExtensionWorker))
+    assert worker is not None
+    worker.status = "blocked"
+    await db.commit()
+    assert await chat.say("mulai") == [copy.JOIN_FIRST]
+    assert await db.scalar(select(FormAssignment.status)) == "left"
