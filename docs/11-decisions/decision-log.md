@@ -156,3 +156,38 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Keputusan:** `columns: [{source, header}]` di permintaan ekspor (wajib satu struktur). Sumber berupa nilai tetap atau `field:<key>` dari versi terkini, diperiksa saat permintaan. Susunan tidak disimpan di server; frontend mengingat susunan terakhir per struktur di peramban.
 - **Akibat:** Tanpa migrasi. Bila nanti perlu susunan bersama satu tim atau ekspor terjadwal, susunan dipindah ke penyimpanan server.
 
+
+### B-XXX — Pengingat jadwal lapor ke penyuluh (8 Desember 2026)
+
+- **Konteks:** Jadwal `check_every_hours` hanya membuka temuan untuk supervisor; penyuluh tidak tahu dirinya terlambat, dan retensi pilot turun.
+- **Keputusan:** Saat terlambat, bot mengirim satu pengingat dengan tombol "Lapor sekarang", tidak diulang sampai ada laporan baru. Tidak dikirim bila ada draf (punya pengingat sendiri), topik chat lain, ambil alih, agent dijeda, jam tenang, atau anggaran habis; dicoba lagi di putaran berikutnya. Tanpa tabel baru: penanda di `activity_events` (`reminder_sent`, `kind = schedule`).
+- **Akibat:** Satu pengingat per periode terlambat. Pengingat sebelum jatuh tempo belum ada.
+
+
+### B-XXX — Penghapusan data organisasi atas permintaan (8 Desember 2026)
+
+- **Konteks:** Halaman "Data Anda" menjanjikan penghapusan atas permintaan dengan konfirmasi tertulis.
+- **Keputusan:** Admin meminta dengan mengetik nama organisasi; penghapusan berjalan 7 hari kemudian (bisa dibatalkan), oleh cron. Yang dihapus: laporan (beserta foto, nilai, pengesahan, koreksi, penugasan), pesan dan medianya, temuan, aktivitas, berkas dan baris ekspor, kiriman webhook; percakapan dikosongkan. Organisasi, anggota, struktur data, penyuluh, subjek, dan pengaturan tetap. Semua admin mendapat email saat dijadwalkan dan selesai; audit mencatat ketiganya.
+- **Akibat:** Penghapusan otomatis 30 hari setelah berhenti berlangganan menunggu modul billing. Berkas yang gagal dihapus dari penyimpanan hanya dicatat di log.
+
+
+### B-XXX — Peran isian "person" untuk menyamarkan nama (8 Desember 2026)
+
+- **Konteks:** `anonymize_farmers` ditolak karena tidak ada cara mengenali isian nama orang.
+- **Keputusan:** Peran isian `person` (teks pendek, boleh lebih dari satu). Ekspor dengan `anonymize_farmers` menulis jawabannya sebagai inisial. Templat bawaan menandai isian nama petani/peternak/nelayan/pemilik/responden/pasien/anggota.
+- **Akibat:** Struktur lama perlu diberi peran ini di wizard agar ikut disamarkan. Dashboard dan detail laporan tetap menampilkan nama lengkap.
+
+
+### B-XXX — Unduhan terjadwal lewat tautan, bukan lampiran (8 Desember 2026)
+
+- **Konteks:** Klien ingin berkas rutin tanpa mengunduh manual.
+- **Keputusan:** Jadwal harian (data kemarin) atau mingguan (7 hari sampai kemarin) pada jam lokal membuat ekspor biasa; penerima (anggota disetujui, diperiksa saat disimpan dan dikirim) mendapat email berisi tautan ke halaman unduh di aplikasi dan boleh membuka ekspor itu. Berkas tidak dilampirkan agar data tidak keluar lewat email. Maks. 10 jadwal per workspace. Susunan kolom diambil saat jadwal dibuat.
+- **Akibat:** Penerima harus masuk ke Fluctuz. Penerima di luar organisasi tidak didukung.
+
+
+### B-XXX — Ringkasan harian lewat email (8 Desember 2026)
+
+- **Konteks:** Supervisor perlu tahu kondisi lapangan tanpa membuka dashboard setiap hari.
+- **Keputusan:** Anggota memilih sendiri (`/digest`). Setiap pagi mulai 07.00 waktu workspace, satu email berisi angka hari kemarin: laporan, Terserang, menunggu tinjauan, temuan baru/terbuka, pemeriksaan terlewat. Hanya angka, tanpa nama atau jawaban. `last_sent_for` mencegah email ganda.
+- **Akibat:** Jam kirim belum bisa diatur. Notifikasi seketika (Telegram ke admin) belum ada.
+

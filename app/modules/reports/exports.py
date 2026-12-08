@@ -58,10 +58,18 @@ def header(f: FieldDefinition) -> str:
     return f"{f.label} ({f.unit})" if f.type == "number" and f.unit else f.label
 
 
-def cell(f: FieldDefinition, value: Any) -> Cell:
-    """A value as data: numbers stay numbers, choices read as their labels, skipped is empty."""
+def initials(name: str) -> str:
+    """ "Pak Slamet Riyadi" -> "P. S. R.": enough to tell rows apart, not to name anyone."""
+    return " ".join(f"{w[0].upper()}." for w in name.split() if w[:1].isalnum())
+
+
+def cell(f: FieldDefinition, value: Any, *, mask: bool = False) -> Cell:
+    """A value as data: numbers stay numbers, choices read as their labels, skipped is empty.
+    `mask`: a person's name (role "person") becomes its initials."""
     if value is None or value == "" or value == []:
         return None
+    if mask and f.role == "person":
+        return initials(str(value)) or None
     if f.type == "number":
         try:
             return Decimal(str(value))
@@ -165,7 +173,12 @@ def _number(value: float | int | None) -> Decimal | None:
 
 
 def report_table(
-    fields: list[FieldDefinition], rows: list[ReportSheetRow], *, gps: bool, photos: bool
+    fields: list[FieldDefinition],
+    rows: list[ReportSheetRow],
+    *,
+    gps: bool,
+    photos: bool,
+    mask: bool = False,
 ) -> list[list[Cell]]:
     head: list[Cell] = [*_REPORT_HEADERS]
     if gps:
@@ -186,7 +199,7 @@ def report_table(
             line += [_number(r.lat), _number(r.lng), _number(r.accuracy_m)]
         if photos:
             line.append(_number(r.photo_count))
-        out.append([*line, *(cell(f, r.answers.get(f.key)) for f in fields)])
+        out.append([*line, *(cell(f, r.answers.get(f.key), mask=mask) for f in fields)])
     return out
 
 
@@ -263,7 +276,11 @@ def _fixed(source: str, r: ReportSheetRow) -> Cell:
 
 
 def mapped_table(
-    mapping: list[tuple[str, str]], fields: list[FieldDefinition], rows: list[ReportSheetRow]
+    mapping: list[tuple[str, str]],
+    fields: list[FieldDefinition],
+    rows: list[ReportSheetRow],
+    *,
+    mask: bool = False,
 ) -> list[list[Cell]]:
     """The client's layout: (source, header) pairs in order. A field the structure no longer has
     stays an empty column, so the file keeps the shape the client's system expects."""
@@ -275,7 +292,7 @@ def mapped_table(
             if source.startswith(FIELD_PREFIX):
                 key = source.removeprefix(FIELD_PREFIX)
                 f = by_key.get(key)
-                line.append(cell(f, r.answers.get(key)) if f is not None else None)
+                line.append(cell(f, r.answers.get(key), mask=mask) if f is not None else None)
             else:
                 line.append(_fixed(source, r))
         out.append(line)

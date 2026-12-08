@@ -20,6 +20,8 @@ from app.core.redis import redis
 from app.db.session import engine
 from app.modules.channels import telegram
 from app.modules.conversations import jobs as conversation_jobs
+from app.modules.data_deletion import jobs as data_deletion_jobs
+from app.modules.digests import jobs as digest_jobs
 from app.modules.findings import jobs as finding_jobs
 from app.modules.reports import jobs as report_jobs
 from app.modules.webhooks import jobs as webhook_jobs
@@ -51,6 +53,8 @@ __all__ = [
     "broker",
     "conversation_jobs",
     "core_jobs",
+    "data_deletion_jobs",
+    "digest_jobs",
     "finding_jobs",
     "heartbeat_job",
     "report_jobs",

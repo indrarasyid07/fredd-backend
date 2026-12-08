@@ -471,6 +471,16 @@ def draft_reminder(name: str, form: str) -> str:
     return f"{greeting}laporan{topic} masih belum selesai. Mau dilanjut sekarang?"
 
 
+REPORT_NOW = "Lapor sekarang"
+
+
+def schedule_reminder(name: str, form: str) -> str:
+    """Reminder on a reporting schedule (B-XXX): friendly, one line, one way on."""
+    greeting = f"Halo {name}, " if name else "Halo, "
+    topic = f" *{form}*" if form else ""
+    return f"{greeting}sudah waktunya kirim laporan{topic} lagi. Bisa dikirim sekarang?"
+
+
 def media_extra_ignored(high: int) -> str:
     return f"Cukup {high} foto saja ya, sisanya tidak saya simpan."
 

@@ -169,6 +169,7 @@ async def test_api_and_workspace_boundary(
     [
         ({"key": "ph", "role": "status"}, "status_not_choice"),
         ({"key": "status", "role": "measure"}, "measure_not_number"),
+        ({"key": "ph", "role": "person"}, "person_not_text"),
     ],
 )
 def test_role_must_fit_the_field_type(change: dict[str, str], code: str) -> None:

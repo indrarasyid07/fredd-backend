@@ -188,6 +188,7 @@ MESSAGES: dict[str, LiteralString] = {
     "accuracy_not_allowed": "Akurasi hanya untuk isian lokasi.",
     "invalid_answer_mode": "Cara menjawab ini tidak berlaku untuk tipe isian ini.",
     "duplicate_role": "Peran isian ini sudah dipakai isian lain.",
+    "person_not_text": "Isian nama orang harus berupa teks pendek.",
     "condition_not_single_choice": "Isian kondisi harus berupa pilihan tunggal.",
     "area_not_number": "Isian luas harus berupa angka.",
     "invalid_condition_value": "Nilai kondisi harus healthy, attention, atau infected.",
@@ -292,6 +293,8 @@ def _check_fields(fields: list[FieldDefinition], p: _Problems) -> None:
             p.add((*at, "type"), "status_not_choice", f.type)
         if f.role == "measure" and f.type != "number":
             p.add((*at, "type"), "measure_not_number", f.type)
+        if f.role == "person" and f.type != "short_text":
+            p.add((*at, "type"), "person_not_text", f.type)
         if f.unit_aliases and f.type != "number":
             p.add((*at, "unit_aliases"), "unit_aliases_not_allowed", f.type)
         if f.voice_cues and f.type not in SPOKEN_TYPES:
