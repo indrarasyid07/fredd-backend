@@ -14,7 +14,7 @@ from app.modules.conversations.engine.parsers import (
     strip_emoji,
 )
 from app.modules.conversations.engine.simulator import SimTopic, Simulator
-from app.modules.conversations.engine.types import Inbound
+from app.modules.conversations.engine.types import ConversationState, Inbound
 from app.modules.forms.schemas import FormDefinition
 from tests.form_definitions import crop_survey
 
@@ -164,9 +164,44 @@ def test_reply_the_model_finds_no_answer_in_is_not_saved(
     assert step.replies[0].text == first
     assert "farmer_name" not in step.state.answers
     assert step.state.failed_attempts == 0 and step.state.step == "farmer_name"
-    # The next reply is taken as it is, whatever the model thinks of it.
-    again = handle(step.state, Inbound(text="Pak Slamet", ai_kind=kind), sim._context())
-    assert again.state.answers["farmer_name"] == "Pak Slamet" and again.check_reply is None
+    # The next reply is read against the question too.
+    answer = handle(step.state, Inbound(text="Pak Slamet"), sim._context())
+    assert answer.check_reply == "farmer_name"
+
+
+@pytest.mark.parametrize("first", ["wait", "chatter", "question", "wrong"])
+def test_a_doubt_does_not_let_the_next_wrong_answer_through(sim: Simulator, first: str) -> None:
+    step = handle(sim.state, Inbound(text="test", ai_kind=first), sim._context())
+    step = handle(step.state, Inbound(text="parfum", ai_kind="wrong"), sim._context())
+    assert step.replies[0].text == copy.not_this_answer("parfum", "Nama petani")
+    assert "farmer_name" not in step.state.answers
+    other = handle(step.state, Inbound(text="oli motor", ai_kind="wrong"), sim._context())
+    assert "farmer_name" not in other.state.answers
+
+
+@pytest.mark.parametrize("kind", ["wait", "chatter", "question", "wrong"])
+def test_a_doubted_reply_is_kept_once_the_worker_was_told_to_insist(
+    sim: Simulator, kind: str
+) -> None:
+    told = copy.not_this_answer("Pak Slamet", "Nama petani")
+    step = handle(sim.state, Inbound(text="Pak Slamet", ai_kind=kind), sim._context())
+    if kind != "wrong":  # named at once when wrong, otherwise the second time
+        assert step.replies[0].text != told
+        step = handle(step.state, Inbound(text="Pak Slamet", ai_kind=kind), sim._context())
+    assert step.replies[0].text == told and "farmer_name" not in step.state.answers
+    kept = handle(step.state, Inbound(text="pak slamet 👍"), sim._context())
+    assert kept.state.answers["farmer_name"] == "pak slamet" and kept.check_reply is None
+
+
+def test_chatter_after_a_doubt_tells_how_to_insist(sim: Simulator) -> None:
+    step = handle(sim.state, Inbound(text="test", ai_kind="chatter"), sim._context())
+    step = handle(step.state, Inbound(text="tes lagi", ai_kind="chatter"), sim._context())
+    assert step.replies[0].text == copy.not_this_answer("tes lagi", "Nama petani")
+
+
+def test_a_draft_saved_with_the_old_doubt_still_loads() -> None:
+    state = ConversationState.from_json({"status": "asking", "doubted": "farmer_name"})
+    assert state.doubt is None
 
 
 def test_reply_the_model_reads_as_an_answer_is_saved(sim: Simulator) -> None:
