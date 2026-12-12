@@ -99,12 +99,29 @@ async def test_wait_the_rules_miss_is_read_from_the_question(
     await chat.share_location()
     assert await chat.say("lagi di jalan nanti saya kabari") == [copy.WAIT_OK]
     assert model.asked == ["lagi di jalan nanti saya kabari"]
-    # Still on the farmer's name; the real answer is not doubted a second time.
+    # Still on the farmer's name; the next reply is read against the question too.
+    model.kind = "answer"
     assert "3/5" in (await chat.say("Pak Slamet"))[0]
-    assert model.asked == ["lagi di jalan nanti saya kabari"]
+    assert model.asked == ["lagi di jalan nanti saya kabari", "Pak Slamet"]
 
 
-async def test_wrong_kind_of_answer_is_doubted_once(
+async def test_wrong_answer_after_a_test_message_is_still_doubted(
+    chat: Worker, db: AsyncSession, organization: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = FakeChecker("chatter")
+    monkeypatch.setattr(answers, "kind_override", model)
+    await _joined(chat, db, organization)
+    await chat.say("mulai")
+    await chat.share_location()
+    replies = await chat.say("test")
+    assert replies[0] == copy.NOT_AN_ANSWER and "2/5" in replies[-1]
+    model.kind = "wrong"
+    replies = await chat.say("parfum")
+    assert replies[0] == copy.not_this_answer("parfum", "Nama petani") and "2/5" in replies[-1]
+    assert model.asked == ["test", "parfum"]
+
+
+async def test_wrong_kind_of_answer_is_kept_when_sent_again(
     chat: Worker, db: AsyncSession, organization: Workspace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     model = FakeChecker("wrong")

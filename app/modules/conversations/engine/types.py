@@ -232,9 +232,10 @@ class ConversationState:
     thanked: bool = False
     # Short-text answers of the last report, offered as a "Sama: …" button (set at the start).
     remembered: dict[str, str] = field(default_factory=dict)
-    # The field whose reply a language model already said was not an answer: the next reply to
-    # it is taken as it is, so a real answer the model doubts can never go round in circles.
-    doubted: str | None = None
+    # The last reply a language model found no answer in: {"field", "said", "named"}. `named` =
+    # the worker was told "kirim lagi saja" for it; only that same reply, sent again, is then
+    # kept, so a real answer the model doubts always gets through. Any other reply is checked.
+    doubt: dict[str, Any] | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items()}

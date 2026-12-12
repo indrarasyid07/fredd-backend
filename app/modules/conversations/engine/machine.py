@@ -564,9 +564,25 @@ def _worth_checking(s: ConversationState, message: Inbound, current: FieldDefini
         and message.ai_kind is None
         and not message.button
         and message.media is None
-        and s.doubted != current.key
+        and not _insisted(s, message, current)
         and 0 < len(said) <= _CHECK_MAX_CHARS
     )
+
+
+def _doubt_on(s: ConversationState, current: FieldDefinition) -> dict[str, Any] | None:
+    return s.doubt if s.doubt is not None and s.doubt["field"] == current.key else None
+
+
+def _insisted(s: ConversationState, message: Inbound, current: FieldDefinition) -> bool:
+    """The worker was told the bot doubts this reply and sent the same one again."""
+    doubt = _doubt_on(s, current)
+    return (
+        doubt is not None and doubt["named"] and doubt["said"] == _as_compared(message.text or "")
+    )
+
+
+def _as_compared(said: str) -> str:
+    return normalize(strip_emoji(said))
 
 
 def _not_an_answer(
@@ -574,22 +590,27 @@ def _not_an_answer(
 ) -> Step | None:
     """A language model read the reply against the question and found no answer in it
     (`Inbound.ai_kind`): wait, answer the worker's question, or ask again; a reply that cannot
-    be this answer ("wrong") is named, and sent again it is kept. Not a failed attempt, and only
-    once per question (`ConversationState.doubted`)."""
+    be this answer ("wrong") is named, and that same reply sent again is kept
+    (`ConversationState.doubt`). The same wait or question twice, or chatter after any doubt, is
+    named too, so the worker always learns how to insist. Not a failed attempt."""
     kind = message.ai_kind
-    if kind not in ("wait", "question", "chatter", "wrong") or s.doubted == current.key:
+    if kind not in ("wait", "question", "chatter", "wrong") or _insisted(s, message, current):
         return None
-    s.doubted = current.key
-    if kind == "wait":
-        return Step(s, replies=(Outbound(copy.WAIT_OK, purpose="clarify"),))
-    if kind == "question":
-        return _off_script(s, message, definition, current)
-    if kind == "wrong":
+    before = _doubt_on(s, current)
+    said = _as_compared(message.text or "")
+    repeated = before is not None and before["said"] == said
+    named = kind == "wrong" or repeated or (kind == "chatter" and before is not None)
+    s.doubt = {"field": current.key, "said": said, "named": named}
+    if named:
         doubt = copy.not_this_answer(strip_emoji(message.text or ""), current.label)
         return Step(
             s,
             replies=(Outbound(doubt, purpose="clarify"), _question(s, definition, current)),
         )
+    if kind == "wait":
+        return Step(s, replies=(Outbound(copy.WAIT_OK, purpose="clarify"),))
+    if kind == "question":
+        return _off_script(s, message, definition, current)
     return Step(
         s,
         replies=(
