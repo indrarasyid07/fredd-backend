@@ -27,6 +27,7 @@ from app.api.v1 import (
     reports,
     subjects,
     system,
+    telegram_camera,
     webhooks,
     workspaces,
 )
@@ -60,3 +61,4 @@ router.include_router(
 router.include_router(reports.router, prefix="/reports", tags=["reports"])
 router.include_router(subjects.router, prefix="/subjects", tags=["subjects"])
 router.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
+router.include_router(telegram_camera.router, prefix="/telegram-camera", tags=["telegram-camera"])

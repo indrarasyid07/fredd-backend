@@ -270,8 +270,11 @@ def to_inbound(message: Message) -> Inbound | None:
             )
         # A voice note of a voice-mode topic, transcribed (Voice Lab, roadmap 12.3).
         return Inbound(text=str(p["transcript"]), spoken=True, audio=message.media_key)
-    if message.kind in ("photo", "video", "voice", "document") and p.get("file_id"):
+    if message.kind in ("photo", "video", "voice", "document") and (
+        p.get("file_id") or message.media_key
+    ):
         # The stored copy (roadmap 3.8); the Telegram file reference when it could not be made.
+        # A camera-page photo has only the stored copy.
         ref = message.media_key or f"telegram:{p['file_id']}"
         group = p.get("media_group_id")
         return Inbound(media=Media(message.kind, ref, str(group) if group else None))  # type: ignore[arg-type]

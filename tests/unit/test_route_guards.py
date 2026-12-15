@@ -26,6 +26,8 @@ PUBLIC = {
     "app.api.v1.invites.router:preview_invite",  # the invite token is the credential
     "app.api.v1.system.router:health",
     "app.api.webhooks.telegram:telegram_webhook",  # checked with the secret token header
+    # The in-chat camera page: Telegram's signed launch data names the chat (telegram_webapp).
+    "app.api.v1.telegram_camera.router:upload_photo",
     # Development only (never mounted elsewhere, app/api/router.py).
     "app.devtools.router:page",
     "app.devtools.router:history",

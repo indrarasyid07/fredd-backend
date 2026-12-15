@@ -90,6 +90,8 @@ class Outbound:
     buttons: tuple[Button, ...] = ()
     # The channel should offer its "share location" button.
     ask_location: bool = False
+    # The channel should offer its camera button (Telegram: the in-chat camera page).
+    ask_photo: bool = False
     # A running count ("2 foto diterima") that the next photo of the same album replaces, so an
     # album gets one answer (roadmap 3.5b).
     progress: bool = False
