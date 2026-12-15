@@ -441,8 +441,9 @@ async def chat_history(
 async def approve_worker(
     db: AsyncSession, workspace_id: uuid.UUID, worker_id: uuid.UUID, actor_user_id: uuid.UUID
 ) -> tuple[ExtensionWorkerOut, list[uuid.UUID]]:
-    """Approve a waiting worker and tell them in their chat. Their topic opens with the usual
-    "Ya, tetap / Bukan, ganti" question, unless the chat moved on to another topic meanwhile.
+    """Approve a waiting worker and tell them in their chat, with the usual "Ya, betul / Bukan"
+    for that topic. The topic opens in the chat right away unless the chat is busy with
+    another one; then "Ya, betul" opens it (the buttons name the topic).
     Returns the outbound rows the caller queues for delivery."""
     worker, assignment = await workers.approve(db, workspace_id, worker_id, actor_user_id)
     conversation = (
@@ -455,26 +456,22 @@ async def approve_worker(
         organization = await workspaces.get_name(db, workspace_id)
         topic = (await forms.get_form(db, workspace_id, assignment.form_id)).name
         channel_id, chat_id = conversation.channel_id, conversation.chat_id
-        busy = await workers.active_assignment(db, channel_id, chat_id)
-        if busy is None:
+        if await workers.active_assignment(db, channel_id, chat_id) is None:
             await workers.set_active(db, channel_id, chat_id, assignment.id)
-            conversation.status = "joining"
-            conversation.state = ConversationState(
-                status="joining", topic_id=str(assignment.form_id)
-            ).to_json()
-            reply = Outbound(
-                copy.approved(
-                    copy.address(worker.name) or None,
-                    organization,
-                    topic,
-                    settings.privacy_policy_url,
-                ),
-                buttons=(Button(copy.KEEP, joining.KEEP), Button(copy.NOT_MINE, joining.CHANGE)),
-            )
-            owner: Owner = (workspace_id, conversation.id)
-        else:
-            reply = Outbound(copy.approved_elsewhere(organization, topic))
-            owner = await _owner(db, joining.Chat(channel_id, chat_id))
+        conversation.status = "joining"
+        conversation.state = ConversationState(
+            status="joining", topic_id=str(assignment.form_id)
+        ).to_json()
+        reply = Outbound(
+            copy.approved(
+                copy.address(worker.name) or None,
+                organization,
+                topic,
+                settings.privacy_policy_url,
+            ),
+            buttons=joining.confirm_buttons(assignment.id),
+        )
+        owner: Owner = (workspace_id, conversation.id)
         outbound.append(
             Message(
                 workspace_id=owner[0],

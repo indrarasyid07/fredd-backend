@@ -33,7 +33,7 @@ class ExtensionWorkerOut(BaseModel):
     phone_e164: str | None
     region: WorkerRegionOut | None
     joined_at: datetime | None
-    # When the worker answered "Ya, tetap"; null while the binding is unconfirmed.
+    # When the worker answered "Ya, betul"; null while the binding is unconfirmed.
     confirmed_at: datetime | None
     # Their latest message to a topic of this organization.
     last_active_at: datetime | None

@@ -224,15 +224,14 @@ async def _replay(
     messages: list[ChatInput],
 ) -> tuple[list[ChatTurnOut], ConversationState, int | None]:
     """Turns, the final state, and the index of the message that saved the report (if any)."""
-    organization = await workspaces_repo.get_name(db, workspace_id) or ""
     tz = ZoneInfo(await workspaces_repo.get_timezone(db, workspace_id) or "Asia/Jakarta")
     voice_mode = (form.settings or {}).get("input_mode") == "voice"
     ctx = EngineContext(
         salutation=SAMPLE_SALUTATION,
         today=dt.datetime.now(tz).date(),
-        topics=[Topic(str(form.id), copy.topic_title(organization, form.name))],
+        topics=[Topic(str(form.id), form.name)],
         definition=definition,
-        topic_label=copy.topic_title(organization, form.name),
+        topic_label=form.name,
         units=await reference_data.unit_aliases(db, workspace_id),
         voice_mode=voice_mode,
         agent=voice_of(agent),

@@ -1,10 +1,11 @@
 """Joining by code on the shared bot (roadmap 3.6, join-codes.md).
 
-A code from a chat with no topic joins it, then asks "Ya, tetap / Bukan, ganti" with the data
-consent sentence. A code from a chat that already has a topic offers "Pindah / Tambah / Batal";
-that pending choice lives in Redis for a day. The code (or QR) of a topic the chat already has
-switches back to it like `topik`, keeping its unfinished report. Wrong codes are rate limited per
-chat identity: after five in an hour the bot stays silent for that chat.
+A code always adds its topic and makes it the chat's active one; nothing the chat already has is
+dropped. The chat's first topic, and the first topic of each organization, ask "Ya, betul /
+Bukan" with the data consent sentence; those buttons name their topic, so they work whenever they
+are tapped. The code (or QR) of a topic the chat already has switches back to it like `topik`,
+keeping its unfinished report. Wrong codes are rate limited per chat identity: after five in an
+hour the bot stays silent for that chat.
 """
 
 import json
@@ -180,7 +181,8 @@ async def claim(
     current: FormAssignment | None,
 ) -> list[Outbound] | None:
     """Replies to a join code; None when it is for another topic this chat already has (the
-    report flow switches to it, see BACK_TO_TOPIC)."""
+    report flow switches to it, see BACK_TO_TOPIC). A code always adds its topic: nothing the
+    chat already has is dropped (leaving a topic is the `topik` menu's job)."""
     found = await join_codes.find_claimable(db, code)
     if found == "unknown":
         count = await _count_wrong_code(chat)
@@ -198,39 +200,37 @@ async def claim(
 
     if current is not None:
         if current.form_id == found.form_id:
-            return [Outbound(copy.already_joined(found.organization, found.form_name))]
+            if existing is not None and existing.confirmed_at is None:
+                text = copy.confirm_topic_first(found.organization, found.form_name)
+                return [Outbound(text, buttons=confirm_buttons(current.id))]
+            return [Outbound(copy.already_joined(found.form_name))]
         topics = await repository.list_chat_topics(db, who.user_id)
         if any(assignment.form_id == found.form_id for assignment, _, _ in topics):
             db.info[BACK_TO_TOPIC] = str(found.form_id)
             return None  # the report flow switches back to it
-        await redis.set(
-            f"join-choice:{chat.key}",
-            json.dumps({"code": code}),
-            ex=PENDING_CHOICE_SECONDS,
-        )
-        buttons = (
-            Button(copy.switch_to(found.form_name), SWITCH),
-            Button(copy.ADD_TOPIC, ADD),
-            Button(copy.CANCEL, CANCEL),
-        )
-        return [Outbound(copy.switch_or_add(found.organization, found.form_name), buttons=buttons)]
+    return await _add(db, chat, found, who, first=current is None)
 
-    joined = await _join(db, chat, found, who, confirm=True)
+
+async def _add(
+    db: AsyncSession, chat: Chat, found: Claimable, who: TelegramIdentity, *, first: bool
+) -> list[Outbound]:
+    """Join the code's topic and make it the chat's active one. The worker taps once per
+    organization (data consent, UU PDP) and on the chat's very first topic (a wrong code is
+    undone right there); another topic of an organization they already agreed to needs no tap."""
+    joined = await _join(db, chat, found, who, confirm=first)
     if joined is None:
         return [Outbound(copy.CODE_CLOSED)]
     if joined.pending_approval:
         return [Outbound(copy.waiting_approval(found.organization))]
-    return [
-        Outbound(
-            copy.joined(
-                copy.address(who.name) or None,
-                found.organization,
-                found.form_name,
-                settings.privacy_policy_url,
-            ),
-            buttons=(Button(copy.KEEP, KEEP), Button(copy.NOT_MINE, CHANGE)),
-        )  # fmt: skip
-    ]
+    if first or joined.worker.confirmed_at is None:
+        text = copy.joined(
+            copy.address(who.name) or None,
+            found.organization,
+            found.form_name,
+            settings.privacy_policy_url,
+        )
+        return [Outbound(text, buttons=confirm_buttons(joined.assignment.id))]
+    return [Outbound(copy.topic_added(found.form_name))]
 
 
 async def _join(
@@ -272,9 +272,20 @@ async def _join(
 # --- Buttons ------------------------------------------------------------------------------------
 
 
+def confirm_buttons(assignment_id: uuid.UUID) -> tuple[Button, Button]:
+    """Ya, betul / Bukan for one topic. The button names its topic, so it means the same
+    thing whenever it is tapped, whatever the chat did in between."""
+    return (
+        Button(copy.KEEP, f"{KEEP}:{assignment_id}"),
+        Button(copy.NOT_MINE, f"{CHANGE}:{assignment_id}"),
+    )
+
+
 async def _button(db: AsyncSession, chat: Chat, message: Message, value: str) -> list[Outbound]:
-    if value in (KEEP, CHANGE):
-        return await _confirm(db, chat, value == KEEP)
+    action, _, ref = value.partition(":")[2].partition(":")
+    if action in ("keep", "change"):
+        return await _confirm(db, chat, message, action == "keep", _uuid(ref))
+    # Pindah / Tambah / Batal: buttons from before a code always added its topic.
     choice = await redis.getdel(f"join-choice:{chat.key}")
     if value == CANCEL:
         return [Outbound(copy.CANCELLED)]
@@ -284,39 +295,89 @@ async def _button(db: AsyncSession, chat: Chat, message: Message, value: str) ->
     if not isinstance(found, Claimable):
         return [Outbound(copy.CODE_CLOSED)]
     current = await workers.active_assignment(db, chat.channel_id, chat.chat_id)
-    joined = await _join(db, chat, found, identity(message), confirm=False)
-    if joined is None:
-        return [Outbound(copy.CODE_CLOSED)]
+    replies = await _add(db, chat, found, identity(message), first=False)
     if value == SWITCH and current is not None and current.form_id != found.form_id:
         await workers.leave(db, current, now_utc())
-    if joined.pending_approval:
-        return [Outbound(copy.waiting_approval(found.organization))]
-    url = settings.privacy_policy_url
-    return [Outbound(copy.switched(found.organization, found.form_name, url))]
+    return replies
 
 
-async def _confirm(db: AsyncSession, chat: Chat, keep: bool) -> list[Outbound]:
-    current = await workers.active_assignment(db, chat.channel_id, chat.chat_id)
-    conversation = (
-        await repository.get_conversation(db, current.extension_worker_id, current.form_id)
-        if current is not None
-        else None
+def _uuid(text: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(text)
+    except ValueError:
+        return None
+
+
+async def _confirm(
+    db: AsyncSession, chat: Chat, message: Message, keep: bool, assignment_id: uuid.UUID | None
+) -> list[Outbound]:
+    """Ya, betul / Bukan on the topic the button names (the chat's active topic for
+    buttons sent before they named one). Works for as long as the topic waits for its answer."""
+    assignment = (
+        await workers_repository.get_assignment_by_id(db, assignment_id)
+        if assignment_id is not None
+        else await workers.active_assignment(db, chat.channel_id, chat.chat_id)
     )
-    if current is None or conversation is None or conversation.status != "joining":
-        return [Outbound(copy.CHOICE_EXPIRED)]  # an old message's buttons
-    conversation.status = "idle"
-    conversation.state = ConversationState(status="idle", topic_id=str(current.form_id)).to_json()
+    if assignment is None or assignment.status != "active":
+        return [Outbound(copy.CHOICE_EXPIRED)]
+    worker = await workers.get_by_id(db, assignment.extension_worker_id)
+    if worker is None or worker.telegram_user_id != identity(message).user_id:
+        return [Outbound(copy.CHOICE_EXPIRED)]
+    conversation = await repository.get_conversation(db, worker.id, assignment.form_id)
+    joining = conversation is not None and conversation.status == "joining"
+    if worker.confirmed_at is not None and not joining:
+        if not keep:
+            return [Outbound(copy.CHOICE_EXPIRED)]  # an old button never drops a topic
+        form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
+        await workers.set_active(db, chat.channel_id, chat.chat_id, assignment.id)
+        return [Outbound(copy.already_joined(form.name))]
+    if conversation is not None and joining:
+        conversation.status = "idle"
+        conversation.state = ConversationState(
+            status="idle", topic_id=str(assignment.form_id)
+        ).to_json()
     if keep:
-        worker = await workers.get_by_id(db, current.extension_worker_id)
-        if worker is not None:
-            worker.confirmed_at = now_utc()
-            events.emit(db, current.workspace_id, "worker.joined", {
-                "worker_id": worker.id, "form_id": current.form_id,
-            })  # fmt: skip
-        form = await forms.get_form(db, current.workspace_id, current.form_id)
+        _mark_confirmed(db, worker, assignment)
+        await workers.set_active(db, chat.channel_id, chat.chat_id, assignment.id)
+        form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
         voice = (form.settings or {}).get("input_mode") == "voice"
-        agent = await agent_settings.get_settings(db, current.workspace_id)
+        agent = await agent_settings.get_settings(db, assignment.workspace_id)
         return [Outbound(copy.after_keep(agent.name, agent.style, agent.greeting, voice))]
-    await workers.leave(db, current, now_utc())
-    await workers.set_active(db, chat.channel_id, chat.chat_id, None)
-    return [Outbound(copy.AFTER_CHANGE)]
+    return await leave_topic(db, chat, assignment, copy.AFTER_CHANGE)
+
+
+def _mark_confirmed(db: AsyncSession, worker: ExtensionWorker, assignment: FormAssignment) -> None:
+    if worker.confirmed_at is not None:
+        return
+    worker.confirmed_at = now_utc()
+    events.emit(db, assignment.workspace_id, "worker.joined", {
+        "worker_id": worker.id, "form_id": assignment.form_id,
+    })  # fmt: skip
+
+
+async def leave_topic(
+    db: AsyncSession, chat: Chat, assignment: FormAssignment, last_one: str
+) -> list[Outbound]:
+    """Drop one topic. The chat carries on with its most recent other topic; `last_one` is the
+    reply when none is left."""
+    conversation = await repository.get_conversation(
+        db, assignment.extension_worker_id, assignment.form_id
+    )
+    if conversation is not None:
+        conversation.status = "idle"
+        conversation.state = ConversationState(topic_id=str(assignment.form_id)).to_json()
+        conversation.next_reminder_at = None
+    await workers.leave(db, assignment, now_utc())
+    worker = await workers.get_by_id(db, assignment.extension_worker_id)
+    user_id = worker.telegram_user_id if worker is not None else None
+    others = await repository.list_chat_topics(db, user_id or chat.chat_id)
+    if not others:
+        await workers.set_active(db, chat.channel_id, chat.chat_id, None)
+        return [Outbound(last_one)]
+    current = await workers.active_assignment(db, chat.channel_id, chat.chat_id)
+    if current is None:
+        current, _, form = others[-1]
+        await workers.set_active(db, chat.channel_id, chat.chat_id, current.id)
+    else:
+        _, _, form = next(t for t in others if t[0].id == current.id)
+    return [Outbound(copy.topic_left(form))]

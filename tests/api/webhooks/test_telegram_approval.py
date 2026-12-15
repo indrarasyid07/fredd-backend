@@ -75,11 +75,12 @@ async def test_approve_opens_the_topic_and_tells_the_worker(
 
     ((sent_to, out),) = chat.bot.sent[before:]
     assert sent_to == CHAT
-    assert out.text.startswith("Halo Kak Budi! Permintaannya sudah disetujui admin")
-    assert [b.value for b in out.buttons] == ["join:keep", "join:change"]
-    assert await db.scalar(select(ChatContext.active_assignment_id)) is not None
+    assert out.text.startswith(f"Halo Kak Budi! Admin {organization.name} sudah setuju.")
+    active = await db.scalar(select(ChatContext.active_assignment_id))
+    assert active is not None
+    assert [b.value for b in out.buttons] == [f"join:keep:{active}", f"join:change:{active}"]
     # The usual confirmation carries on from here.
-    assert await chat.tap("join:keep") == [copy.AFTER_KEEP]
+    assert await chat.tap(f"join:keep:{active}") == [copy.AFTER_KEEP]
     await db.refresh(worker)
     assert worker.confirmed_at is not None and worker.pending_reason is None
     count = select(func.count()).where(AuditLog.action == "extension_worker.approved")
@@ -101,7 +102,7 @@ async def test_block_says_nothing_and_closes_the_code(
     assert await chat.say(_dashed(code)) == [copy.CODE_CLOSED]
 
 
-async def test_approved_while_busy_keeps_the_current_topic(
+async def test_approved_while_busy_keeps_the_current_topic_until_kept(
     chat: Chat, db: AsyncSession, user: User, organization: Workspace
 ) -> None:
     worker = await _waiting(chat, db, organization)
@@ -117,8 +118,13 @@ async def test_approved_while_busy_keeps_the_current_topic(
     before = len(chat.bot.sent)
     assert (await api.post(f"{URL}/{worker.id}/approve")).status_code == 200
     ((_, out),) = chat.bot.sent[before:]
-    assert out.text == copy.approved_elsewhere(organization.name, "Survei Tanaman")
+    assert out.text.startswith(f"Halo Kak Budi! Admin {organization.name} sudah setuju.")
     assert await db.scalar(select(ChatContext.active_assignment_id)) == busy_with
+    # Its buttons name the approved topic: "Ya, tetap" opens it, without sending the code again.
+    keep = out.buttons[0].value
+    assert keep.startswith("join:keep:") and not keep.endswith(str(busy_with))
+    assert await chat.tap(keep) == [copy.AFTER_KEEP]
+    assert await db.scalar(select(ChatContext.active_assignment_id)) != busy_with
 
 
 async def test_only_waiting_workers_are_approved_and_only_by_admins(
