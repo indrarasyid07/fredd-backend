@@ -45,8 +45,9 @@ async def test_join_and_confirm_through_the_simulator(
 
     (joined,) = (await client.post(URL, json={"text": f"/start {code.code}"})).json()["replies"]
     assert joined["workspace_id"] == str(organization.id)
-    assert [b["value"] for b in joined["buttons"]] == ["join:keep", "join:change"]
-    (kept,) = (await client.post(URL, json={"button": "join:keep"})).json()["replies"]
+    keep, change = (b["value"] for b in joined["buttons"])
+    assert keep.startswith("join:keep:") and change.startswith("join:change:")
+    (kept,) = (await client.post(URL, json={"button": keep})).json()["replies"]
     assert kept["text"] == copy.AFTER_KEEP
 
     history = (await client.get("/devtools/telegram/devtools-1/messages")).json()["messages"]

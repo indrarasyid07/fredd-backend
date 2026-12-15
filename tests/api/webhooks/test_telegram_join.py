@@ -102,10 +102,10 @@ async def test_start_link_joins_and_asks_to_confirm(
 ) -> None:
     code = await _topic(db, organization)
     (reply,) = await chat.say(f"/start {code.code}")
-    assert reply.startswith("Halo Kak Budi! Kode ini untuk *")
-    assert f"{organization.name} · Survei Tanaman" in reply
+    assert reply.startswith(
+        f"Halo Kak Budi! Ini kode untuk laporan *Survei Tanaman* dari {organization.name}."
+    )
     assert "pengendali data" in reply
-    assert chat.buttons() == ["join:keep", "join:change"]
 
     worker = await _worker(db, organization)
     assert (worker.name, worker.telegram_user_id, worker.status) == ("Budi Santoso", CHAT, "active")
@@ -113,6 +113,8 @@ async def test_start_link_joins_and_asks_to_confirm(
     assignment = await db.scalar(select(FormAssignment))
     context = await db.scalar(select(ChatContext))
     assert assignment is not None and context is not None
+    # The buttons name the topic, so they mean the same thing whenever they are tapped.
+    assert chat.buttons() == [f"join:keep:{assignment.id}", f"join:change:{assignment.id}"]
     assert context.active_assignment_id == assignment.id
     conversation = await db.scalar(select(Conversation))
     assert conversation is not None and conversation.status == "joining"
@@ -214,7 +216,7 @@ async def test_same_topic_again(chat: Chat, db: AsyncSession, organization: Work
     await chat.say(_dashed(code))
     await chat.tap("join:keep")
     (reply,) = await chat.say(_dashed(code))
-    assert reply.startswith("Sudah tergabung di")
+    assert reply == copy.already_joined("Survei Tanaman")
     await db.refresh(code)
     assert code.use_count == 1
 
@@ -233,37 +235,151 @@ async def _joined_two_codes(
     return first, second, replies
 
 
-async def test_other_topic_offers_switch_add_cancel(
+async def _assignment(db: AsyncSession, code: JoinCode) -> FormAssignment:
+    assignment = await db.scalar(
+        select(FormAssignment).where(FormAssignment.form_id == code.form_id)
+    )
+    assert assignment is not None
+    await db.refresh(assignment)
+    return assignment
+
+
+async def _active(db: AsyncSession) -> FormAssignment | None:
+    context = await db.scalar(select(ChatContext))
+    assert context is not None
+    await db.refresh(context)
+    return await db.get(FormAssignment, context.active_assignment_id)
+
+
+async def test_code_of_another_organization_adds_and_asks_its_consent(
     chat: Chat, db: AsyncSession, organization: Workspace
 ) -> None:
-    _, _, (reply,) = await _joined_two_codes(chat, db, organization)
-    assert "Dinas Peternakan Garut · Catatan Ternak" in reply
-    assert chat.buttons() == ["join:switch", "join:add", "join:cancel"]
-    assert await chat.tap("join:cancel") == [copy.CANCELLED]
-    assert await chat.tap("join:add") == [copy.CHOICE_EXPIRED]  # the choice is used up
-    assert await _count(db, FormAssignment) == 1
+    first, second, (reply,) = await _joined_two_codes(chat, db, organization)
+    # No Pindah / Tambah / Batal: the code adds its topic, the first one stays.
+    assert reply.startswith(
+        "Halo Kak Budi! Ini kode untuk laporan *Catatan Ternak* dari Dinas Peternakan"
+    )
+    assert "pengendali data" in reply  # a new organization: its consent
+    added = await _assignment(db, second)
+    assert chat.buttons() == [f"join:keep:{added.id}", f"join:change:{added.id}"]
+    assert (await _assignment(db, first)).status == "active"
+    assert (await _active(db)) == added
+    assert await _count(db, ExtensionWorker) == 2  # one person, two organizations
+
+    assert await chat.tap(f"join:keep:{added.id}") == [copy.AFTER_KEEP]
+    other_org = await db.get(Workspace, second.workspace_id)
+    assert other_org is not None
+    assert (await _worker(db, other_org)).confirmed_at is not None
 
 
-async def test_add_keeps_both_topics(chat: Chat, db: AsyncSession, organization: Workspace) -> None:
+async def test_code_of_the_same_organization_just_adds(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    first = await _topic(db, organization)
+    other = await _topic(db, organization, name="Topik Lain")
+    await chat.say(_dashed(first))
+    await chat.tap("join:keep")
+    # Consent was given for this organization: no question, the topic is simply there.
+    assert await chat.say(_dashed(other)) == [copy.topic_added("Topik Lain")]
+    assert chat.buttons() == []
+    assert (await _active(db)) == await _assignment(db, other)
+    assert (await _assignment(db, first)).status == "active"
+
+
+async def test_not_mine_on_an_added_topic_goes_back_to_the_other(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    first, second, _ = await _joined_two_codes(chat, db, organization)
+    added = await _assignment(db, second)
+    assert await chat.tap(f"join:change:{added.id}") == [copy.topic_left("Survei Tanaman")]
+    assert (await _assignment(db, second)).status == "left"
+    assert (await _active(db)) == await _assignment(db, first)
+
+
+async def test_unanswered_consent_never_loops(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    """Regression (the Telegram loop): a new organization's question left unanswered, then
+    "mulai", the code again, or the old buttons must all lead to a working Ya, tetap."""
     _, second, _ = await _joined_two_codes(chat, db, organization)
-    (reply,) = await chat.tap("join:add")
-    assert reply.startswith("Siap, laporan berikutnya masuk ke *Dinas Peternakan Garut")
-    rows = (await db.scalars(select(FormAssignment))).all()
-    assert sorted(a.status for a in rows) == ["active", "active"]
-    context = await db.scalar(select(ChatContext))
-    new = next(a for a in rows if a.form_id == second.form_id)
-    assert context is not None and context.active_assignment_id == new.id
-    # The same person is now a worker in two organizations.
-    assert await _count(db, ExtensionWorker) == 2
+    added = await _assignment(db, second)
+    ask = copy.confirm_topic_first("Dinas Peternakan Garut", "Catatan Ternak")
+    buttons = [f"join:keep:{added.id}", f"join:change:{added.id}"]
+    assert await chat.say("mulai") == [ask]
+    assert chat.buttons() == buttons
+    assert await chat.say(_dashed(second)) == [ask]
+    assert chat.buttons() == buttons
+    assert await chat.tap(f"join:keep:{added.id}") == [copy.AFTER_KEEP]
+    started = await chat.say("mulai")
+    assert ask not in started and copy.CHOICE_EXPIRED not in started
 
 
-async def test_switch_leaves_the_old_topic(
+async def test_old_consent_button_works_after_the_chat_moved_on(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    first, second, _ = await _joined_two_codes(chat, db, organization)
+    added = await _assignment(db, second)
+    # The worker goes back to the first topic before answering.
+    await chat.tap(f"topic:{first.form_id}")
+    assert (await _active(db)) == await _assignment(db, first)
+    # The new organization's question, tapped later, still answers for that topic.
+    assert await chat.tap(f"join:keep:{added.id}") == [copy.AFTER_KEEP]
+    assert (await _active(db)) == added
+    # Answered: tapping it again only says where the chat is.
+    assert await chat.tap(f"join:keep:{added.id}") == [copy.already_joined("Catatan Ternak")]
+    assert await chat.tap(f"join:change:{added.id}") == [copy.CHOICE_EXPIRED]
+    assert (await _assignment(db, second)).status == "active"
+
+
+async def test_topik_still_works_while_a_topic_waits_for_consent(
     chat: Chat, db: AsyncSession, organization: Workspace
 ) -> None:
     first, _, _ = await _joined_two_codes(chat, db, organization)
-    await chat.tap("join:switch")
-    old = await db.scalar(select(FormAssignment).where(FormAssignment.form_id == first.form_id))
-    assert old is not None and old.status == "left"
+    assert await chat.say("topik") == [copy.CHOOSE_TOPIC]
+    (back, *_) = await chat.tap(f"topic:{first.form_id}")
+    assert back != copy.CHOICE_EXPIRED
+    assert (await _active(db)) == await _assignment(db, first)
+
+
+async def test_someone_elses_button_does_nothing(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    code = await _topic(db, organization)
+    await chat.say(_dashed(code))
+    assignment = await _assignment(db, code)
+    worker = await _worker(db, organization)
+    worker.telegram_user_id = "someone-else"
+    await db.flush()
+    assert await chat.tap(f"join:change:{assignment.id}") == [copy.CHOICE_EXPIRED]
+    assert (await _assignment(db, code)).status == "active"
+
+
+async def test_buttons_from_before_codes_always_added(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    await _joined_two_codes(chat, db, organization)
+    assert await chat.tap("join:cancel") == [copy.CANCELLED]
+    assert await chat.tap("join:add") == [copy.CHOICE_EXPIRED]  # no choice waiting
+
+
+async def test_leave_one_topic_from_the_topik_menu(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    first = await _topic(db, organization)
+    other = await _topic(db, organization, name="Topik Lain")
+    await chat.say(_dashed(first))
+    await chat.tap("join:keep")
+    await chat.say(_dashed(other))
+    active = await _assignment(db, other)
+    await chat.say("topik")
+    assert chat.buttons()[-1] == f"leave:{active.id}"
+    assert await chat.tap(f"leave:{active.id}") == [copy.leave_confirm("Topik Lain")]
+    assert await chat.tap("stop:no") == [copy.STOP_CANCELLED]
+    assert (await _assignment(db, other)).status == "active"
+    assert await chat.tap(f"leave-yes:{active.id}") == [copy.topic_left("Survei Tanaman")]
+    assert (await _assignment(db, other)).status == "left"
+    assert (await _active(db)) == await _assignment(db, first)
+    assert await chat.tap(f"leave-yes:{active.id}") == [copy.CHOICE_EXPIRED]  # already gone
 
 
 async def test_mid_topic_bare_letters_are_not_a_code(
@@ -273,9 +389,9 @@ async def test_mid_topic_bare_letters_are_not_a_code(
     other = await _topic(db, organization, name="Topik Lain")
     await chat.say(_dashed(code))
     await chat.tap("join:keep")
-    # Outside a question the report flow reads it as a code: switch or add (3.7).
-    assert await chat.say(other.code) == [copy.switch_or_add(organization.name, "Topik Lain")]
-    assert await _count(db, FormAssignment) == 1
+    # Outside a question the report flow reads it as a code, which adds its topic (3.7).
+    assert await chat.say(other.code) == [copy.topic_added("Topik Lain")]
+    assert await _count(db, FormAssignment) == 2
 
 
 async def test_messages_belong_to_the_active_topics_organization(
@@ -301,7 +417,7 @@ async def test_switching_moves_new_messages_only(
     chat: Chat, db: AsyncSession, organization: Workspace
 ) -> None:
     _, second, _ = await _joined_two_codes(chat, db, organization)
-    await chat.tap("join:switch")
+    await chat.tap(f"join:keep:{(await _assignment(db, second)).id}")
     before = {m.id for m in (await db.scalars(select(Message))).all()}
     await chat.say("mulai")
 
@@ -315,3 +431,45 @@ async def test_switching_moves_new_messages_only(
     ).all()
     assert first_org_messages  # the earlier messages stay with the first organization
     assert second.workspace_id == other_org
+
+
+async def _unconfirmed_outside_joining(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> JoinCode:
+    """A topic whose binding is unconfirmed while its conversation already left "joining"."""
+    code = await _topic(db, organization)
+    await chat.say(_dashed(code))
+    worker = await _worker(db, organization)
+    conversation = await db.scalar(select(Conversation))
+    assert conversation is not None
+    worker.confirmed_at = None
+    conversation.status = "idle"
+    conversation.state = {"status": "idle", "topic_id": str(code.form_id)}
+    await db.flush()
+    return code
+
+
+@pytest.mark.parametrize("ask", ["mulai", "code"])
+async def test_unconfirmed_topic_can_still_be_confirmed(
+    chat: Chat, db: AsyncSession, organization: Workspace, ask: str
+) -> None:
+    code = await _unconfirmed_outside_joining(chat, db, organization)
+    assignment = await _assignment(db, code)
+    replies = await chat.say("mulai" if ask == "mulai" else _dashed(code))
+    assert replies == [copy.confirm_topic_first(organization.name, "Survei Tanaman")]
+    assert chat.buttons() == [f"join:keep:{assignment.id}", f"join:change:{assignment.id}"]
+    assert await chat.tap(f"join:keep:{assignment.id}") == [copy.AFTER_KEEP]
+    assert (await _worker(db, organization)).confirmed_at is not None
+    assert replies[0] not in await chat.say("mulai")
+
+
+async def test_unconfirmed_topic_not_mine_leaves_it(
+    chat: Chat, db: AsyncSession, organization: Workspace
+) -> None:
+    await _unconfirmed_outside_joining(chat, db, organization)
+    await chat.say("mulai")
+    assert await chat.tap("join:change") == [copy.AFTER_CHANGE]  # a button naming no topic
+    assignment = await db.scalar(select(FormAssignment))
+    assert assignment is not None
+    await db.refresh(assignment)
+    assert assignment.status == "left"

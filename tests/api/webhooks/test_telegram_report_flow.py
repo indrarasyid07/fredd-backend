@@ -149,8 +149,11 @@ async def test_binding_must_be_confirmed_first(
 ) -> None:
     code = await _topic(db, organization)
     await chat.say(_dashed(code))  # no "Ya, tetap" yet
-    assert await chat.say("mulai") == [copy.CONFIRM_TOPIC_FIRST]
-    assert chat.buttons() == ["join:keep", "join:change"]
+    assert await chat.say("mulai") == [
+        copy.confirm_topic_first(organization.name, "Survei Tanaman")
+    ]
+    assignment = await db.scalar(select(FormAssignment.id))
+    assert chat.buttons() == [f"join:keep:{assignment}", f"join:change:{assignment}"]
     assert await _count(db, Report) == 0
 
 
@@ -206,11 +209,10 @@ async def test_topik_switches_and_keeps_each_draft(
     await chat.say("mulai")
     await chat.share_location()  # draft on Survei Tanaman, at 2/5
     other = await _topic(db, organization, "Pantau Hama")
-    await chat.say(_dashed(other))
-    await chat.tap("join:add")  # now on Pantau Hama
+    await chat.say(_dashed(other))  # added: now on Pantau Hama
 
     assert await chat.say("topik") == [copy.CHOOSE_TOPIC]
-    back = chat.button(f"{organization.name} · Survei Tanaman")
+    back = chat.button("Survei Tanaman")
     (resumed,) = await chat.tap(back)
     assert "2/5" in resumed  # the draft carried on
 
@@ -259,4 +261,4 @@ async def test_closed_topic_takes_no_report(
     form.status = "archived"
     await db.flush()
     (reply,) = await chat.say("mulai")
-    assert reply == copy.topic_closed(organization.name, "Survei Tanaman")
+    assert reply == copy.topic_closed("Survei Tanaman")

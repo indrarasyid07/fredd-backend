@@ -15,12 +15,12 @@ from tests.form_definitions import crop_survey
 
 def test_default_wording() -> None:
     assert copy.AFTER_KEEP == (
-        "Siap. Saya Fluctuz, asisten yang bantu mencatat laporan lapangan. "
-        "Ketik *mulai* untuk melapor."
+        "Siap, sudah tersambung. Saya Fluctuz, yang bantu catat laporannya nanti. "
+        "Kalau sudah siap, ketik *mulai*."
     )
     assert copy.AFTER_KEEP_VOICE == (
-        "Siap. Saya Fluctuz, asisten yang bantu mencatat hasil kerja. "
-        "Kirim *pesan suara* berisi hasilnya, atau ketik *mulai*."
+        "Siap, sudah tersambung. Saya Fluctuz, yang bantu catat hasil kerjanya nanti. "
+        "Kirim saja *pesan suara* berisi hasilnya, atau ketik *mulai*."
     )
     assert (
         copy.greet("Budi", "Survei", "1/5 Lokasi?")
@@ -52,11 +52,11 @@ def test_styles(style: str, start: str, saved: str) -> None:
 
 def test_custom_greeting_and_name() -> None:
     assert copy.after_keep("Tani Bot") == (
-        "Siap. Saya Tani Bot, asisten yang bantu mencatat laporan lapangan. "
-        "Ketik *mulai* untuk melapor."
+        "Siap, sudah tersambung. Saya Tani Bot, yang bantu catat laporannya nanti. "
+        "Kalau sudah siap, ketik *mulai*."
     )
     assert copy.after_keep("Tani Bot", "brief", "Halo, kirim laporan Anda.", voice_mode=True) == (
-        "Halo, kirim laporan Anda. Kirim *pesan suara* berisi hasilnya, atau ketik *mulai*."
+        "Halo, kirim laporan Anda. Kirim saja *pesan suara* berisi hasilnya, atau ketik *mulai*."
     )
 
 

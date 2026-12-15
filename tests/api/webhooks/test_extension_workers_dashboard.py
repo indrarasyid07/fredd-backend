@@ -121,8 +121,15 @@ async def test_detail_lists_every_topic(
 ) -> None:
     worker, _ = await _joined(chat, db, organization)
     other = await _topic(db, organization, "Pantau Hama")
-    await chat.say(_dashed(other))
-    await chat.tap("join:switch")  # leaves Survei Tanaman
+    await chat.say(_dashed(other))  # added: now on Pantau Hama
+    await chat.say("topik")  # back to Survei Tanaman, then leave it
+    await chat.tap(
+        next(v for v in chat.buttons() if v.startswith("topic:") and v != f"topic:{other.form_id}")
+    )
+    await chat.say("topik")
+    leave = chat.buttons()[-1]
+    await chat.tap(leave)
+    await chat.tap(leave.replace("leave:", "leave-yes:"))
 
     api = await sign_in(chat.client, user.email, organization.id)
     data = (await api.get(f"{URL}/{worker.id}")).json()["data"]
@@ -183,7 +190,7 @@ async def test_block_an_active_worker_then_unblock(
     unblocked = await api.post(f"{URL}/{worker.id}/unblock")
     assert unblocked.status_code == 200 and unblocked.json()["data"]["status"] == "left"
     replies = await chat.say(_dashed(code))
-    assert replies[0].startswith("Halo Kak Budi! Kode ini untuk")
+    assert replies[0].startswith("Halo Kak Budi! Ini kode untuk laporan")
     await db.refresh(worker)
     assert worker.status == "active"
     not_blocked = await api.post(f"{URL}/{worker.id}/unblock")

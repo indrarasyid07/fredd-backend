@@ -12,6 +12,7 @@ reply rows commit together.
 
 import datetime as dt
 import logging
+import uuid
 from dataclasses import dataclass, field, replace
 from zoneinfo import ZoneInfo
 
@@ -66,6 +67,8 @@ CANCEL_YES, CANCEL_NO = "cancel:yes", "cancel:no"
 RESTART_YES, RESTART_NO = "restart:yes", "restart:no"
 RESUME = "resume"
 TOPIC_PREFIX = "topic:"
+# "Lepas topik ini" from the `topik` menu, then its confirmation; both name the assignment.
+LEAVE_PREFIX, LEAVE_YES_PREFIX = "leave:", "leave-yes:"
 # Session `info` key: (workspace id, report id) of reports created in this transaction.
 NEW_REPORTS = "conversations.new_reports"
 # `db.info` key: how to show "typing…" in this chat (set by the service per run).
@@ -132,14 +135,10 @@ async def _handle(run: _Run, message: Message, back_to: str | None) -> list[Outb
         return await _switch(run, back_to, note=True)
     if run.conversation.status == "taken_over":
         return []  # an admin is answering
-    if run.worker.confirmed_at is None:
-        # Reports need a confirmed binding (join-codes.md): ask again.
-        return [
-            Outbound(
-                copy.CONFIRM_TOPIC_FIRST,
-                buttons=(Button(copy.KEEP, joining.KEEP), Button(copy.NOT_MINE, joining.CHANGE)),
-            )
-        ]
+    if run.worker.confirmed_at is None and not _is_topic_command(message):
+        # Reports need a confirmed binding (join-codes.md): ask again. `topik` still works, so
+        # a worker with other topics is never held here.
+        return [_confirm_first(run)]
     refused = message.payload.get("media_refused")
     if refused is not None:
         return [Outbound(copy.MEDIA_TOO_LARGE if refused == "too_large" else copy.MEDIA_WRONG_TYPE)]
@@ -328,12 +327,29 @@ async def _command(run: _Run, inbound: Inbound) -> list[Outbound] | None:
         return [Outbound(await _progress(run, state))]
     if text in _TOPIC:
         if len(run.topics) < 2:
-            current = _label(run, run.assignment)
-            return [Outbound(copy.only_topic(*current))]
-        return [Outbound(copy.CHOOSE_TOPIC, _topic_buttons(run))]
+            return [Outbound(copy.only_topic(_label(run, run.assignment)[1]))]
+        leave = Button(copy.LEAVE_TOPIC, f"{LEAVE_PREFIX}{run.assignment.id}")
+        return [Outbound(copy.CHOOSE_TOPIC, (*_topic_buttons(run), leave))]
     if button.startswith(TOPIC_PREFIX):
         return await _switch(run, button.removeprefix(TOPIC_PREFIX))
+    if button.startswith((LEAVE_PREFIX, LEAVE_YES_PREFIX)):
+        return await _leave(run, button)
     return None
+
+
+async def _leave(run: _Run, button: str) -> list[Outbound]:
+    """ "Lepas topik ini" (the `topik` menu): drop one topic after a confirmation. The buttons
+    name the topic, so an old one still drops that topic, or nothing once it is gone."""
+    confirmed = button.startswith(LEAVE_YES_PREFIX)
+    ref = button.removeprefix(LEAVE_YES_PREFIX if confirmed else LEAVE_PREFIX)
+    found = next(((a, o, f) for a, o, f in run.topics if str(a.id) == ref), None)
+    if found is None:
+        return [Outbound(copy.CHOICE_EXPIRED)]
+    assignment, _, form = found
+    if not confirmed:
+        yes = f"{LEAVE_YES_PREFIX}{assignment.id}"
+        return [_confirm(copy.leave_confirm(form), copy.YES_LEAVE, yes, STOP_NO)]
+    return await joining.leave_topic(run.db, run.chat, assignment, copy.TOPIC_RELEASED)
 
 
 async def _progress(run: _Run, state: ConversationState) -> str:
@@ -347,6 +363,17 @@ async def _progress(run: _Run, state: ConversationState) -> str:
     return copy.progress(counts.week, counts.today, counts.waiting, open_topic)
 
 
+def _is_topic_command(message: Message) -> bool:
+    if message.kind == "button":
+        return (message.body or "").startswith((TOPIC_PREFIX, LEAVE_PREFIX, LEAVE_YES_PREFIX))
+    return message.kind == "text" and normalize(message.body or "") in _TOPIC
+
+
+def _confirm_first(run: _Run) -> Outbound:
+    text = copy.confirm_topic_first(*_label(run, run.assignment))
+    return Outbound(text, joining.confirm_buttons(run.assignment.id))
+
+
 def _confirm(text: str, yes: str, yes_value: str, no_value: str) -> Outbound:
     return Outbound(text, (Button(yes, yes_value), Button(copy.CANCEL, no_value)))
 
@@ -358,11 +385,16 @@ def _label(run: _Run, assignment: FormAssignment) -> tuple[str, str]:
     return "", ""
 
 
+def _titles(topics: list[repository.TopicRow]) -> dict[uuid.UUID, str]:
+    """How each topic is named on buttons and in the report's opening: the topic's name, plus
+    its organization only when the chat has topics from more than one."""
+    several = len({org for _, org, _ in topics}) > 1
+    return {a.id: copy.topic_title(org, form) if several else form for a, org, form in topics}
+
+
 def _topic_buttons(run: _Run) -> tuple[Button, ...]:
-    return tuple(
-        Button(copy.topic_title(org, form), f"{TOPIC_PREFIX}{a.form_id}")
-        for a, org, form in run.topics
-    )
+    titles = _titles(run.topics)
+    return tuple(Button(titles[a.id], f"{TOPIC_PREFIX}{a.form_id}") for a, _, _ in run.topics)
 
 
 async def _stop(run: _Run) -> None:
@@ -398,7 +430,7 @@ async def _switch(run: _Run, form_id: str, *, note: bool = False) -> list[Outbou
     state = ConversationState.from_json(run.conversation.state)
     if state.status == "choosing_form":
         _save(run.conversation, ConversationState(topic_id=state.topic_id))
-    notes = [Outbound(copy.back_to_topic(found[1], found[2]))] if note else []
+    notes = [Outbound(copy.back_to_topic(found[2]))] if note else []
     if target.id != run.assignment.id:
         await workers.set_active(run.db, run.chat.channel_id, run.chat.chat_id, target.id)
         switched = await _load(run.db, run.chat, run.message)
@@ -407,6 +439,8 @@ async def _switch(run: _Run, form_id: str, *, note: bool = False) -> list[Outbou
         if state.held_media:
             notes += _carry_photos(state, run.assignment, switched)
         run = switched
+    if run.worker.confirmed_at is None:
+        return [*notes, _confirm_first(run)]  # its organization's consent first
     return [*notes, *await _engine(run, Inbound(text="mulai"))]
 
 
@@ -599,7 +633,7 @@ async def _prepare_definition(run: _Run, state: ConversationState) -> Outbound |
     run.voice_mode = (form.settings or {}).get("input_mode") == "voice"
     if not keep:
         if form.status not in ("pilot", "active") or form.current_version_id is None:
-            return Outbound(copy.topic_closed(*_label(run, run.assignment)))
+            return Outbound(copy.topic_closed(_label(run, run.assignment)[1]))
         conversation.form_version_id = form.current_version_id
     assert conversation.form_version_id is not None
     try:
@@ -607,7 +641,7 @@ async def _prepare_definition(run: _Run, state: ConversationState) -> Outbound |
             run.db, conversation.workspace_id, conversation.form_version_id
         )
     except FormVersionNotFound:
-        return Outbound(copy.topic_closed(*_label(run, run.assignment)))
+        return Outbound(copy.topic_closed(_label(run, run.assignment)[1]))
     run.definition = version.definition
     return None
 
@@ -615,13 +649,14 @@ async def _prepare_definition(run: _Run, state: ConversationState) -> Outbound |
 async def _context(run: _Run) -> EngineContext:
     tz = ZoneInfo(await repository.get_timezone_name(run.db, run.conversation.workspace_id))
     run.agent = await agent_settings.get_settings(run.db, run.conversation.workspace_id)
-    organization, form = _label(run, run.assignment)
+    form = _label(run, run.assignment)[1]
+    titles = _titles(run.topics)
     return EngineContext(
         salutation=copy.address(run.worker.name),
         today=dt.datetime.now(tz).date(),
-        topics=[Topic(str(a.form_id), copy.topic_title(o, f)) for a, o, f in run.topics],
+        topics=[Topic(str(a.form_id), titles[a.id]) for a, _, _ in run.topics],
         definition=run.definition,
-        topic_label=copy.topic_title(organization, form),
+        topic_label=titles.get(run.assignment.id, form),
         units=await reference_data.unit_aliases(run.db, run.conversation.workspace_id),
         voice_mode=run.voice_mode,
         agent=agent_settings.voice_of(run.agent),

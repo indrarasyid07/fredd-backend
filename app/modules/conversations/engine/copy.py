@@ -14,7 +14,7 @@ _MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt",
 
 JOIN_FIRST = "Halo! Kirim kode dari admin dulu ya untuk mulai melapor, contohnya K7M2-9QXA."
 CHOOSE_TOPIC = "Mau lapor yang mana?"
-TOPIC_UNKNOWN = "Pilih salah satu topik di bawah ini ya."
+TOPIC_UNKNOWN = "Pilih topiknya dari tombol di bawah ya."
 OPTIONAL_HINT = "(boleh dilewati)"
 SKIP = "Lewati"
 HELP = "Minta bantuan admin"
@@ -50,22 +50,21 @@ RATE_LIMITED = (
     "Pesannya terlalu banyak dalam satu menit, jadi yang setelah ini belum saya terima. "
     "Tunggu sebentar, lalu kirim ulang ya."
 )
-CODE_CLOSED = "Kode ini sudah tidak menerima anggota baru. Minta kode terbaru ke admin ya."
-KEEP = "Ya, tetap"
-NOT_MINE = "Bukan, ganti"
-ADD_TOPIC = "Tambah topik"
+CODE_CLOSED = "Kode ini sudah tidak bisa dipakai. Coba minta kode yang baru ke admin ya."
+KEEP = "Ya, betul"
+NOT_MINE = "Bukan"
 CANCEL = "Batal"
-_START_TYPED = "Ketik *mulai* untuk melapor."
+_START_TYPED = "Kalau sudah siap, ketik *mulai*."
 # Voice-mode topics (Voice Lab): the first voice note already carries the results.
-_START_VOICE = "Kirim *pesan suara* berisi hasilnya, atau ketik *mulai*."
+_START_VOICE = "Kirim saja *pesan suara* berisi hasilnya, atau ketik *mulai*."
 
 
 def default_greeting(name: str, style: AgentStyle, voice_mode: bool = False) -> str:
     """The greeting when the organization wrote none (Pengaturan agent "Sapaan pembuka")."""
-    work = "bantu mencatat hasil kerja" if voice_mode else "bantu mencatat laporan lapangan"
+    work = "hasil kerjanya" if voice_mode else "laporannya"
     if style == "brief":
         return f"Siap, saya {name}."
-    return f"Siap. Saya {name}, asisten yang {work}."
+    return f"Siap, sudah tersambung. Saya {name}, yang bantu catat {work} nanti."
 
 
 def after_keep(
@@ -82,12 +81,12 @@ def after_keep(
 
 AFTER_KEEP = after_keep()
 AFTER_KEEP_VOICE = after_keep(voice_mode=True)
-AFTER_CHANGE = (
-    "Baik, tidak jadi bergabung. Kirim kode yang benar dari admin ya, contohnya K7M2-9QXA."
+AFTER_CHANGE = "Oke, tidak jadi. Kalau ada kode lain dari admin, kirim saja di sini."
+CHOICE_EXPIRED = (
+    "Tombol itu sudah lewat. Ketik *mulai* kalau mau lapor, atau *topik* untuk lihat topiknya."
 )
-CHOICE_EXPIRED = "Pilihan ini sudah tidak berlaku. Kirim kodenya sekali lagi ya."
-CANCELLED = "Baik, topiknya tidak berubah."
-EDITED = "Pesan yang diedit tidak saya baca. Tolong kirim jawabannya sebagai pesan baru ya."
+CANCELLED = "Oke, topiknya tetap yang tadi."
+EDITED = "Saya tidak bisa baca pesan yang diedit. Kirim ulang jawabannya sebagai pesan baru ya."
 
 # Why an answer was not accepted, with an example (chat-ux.md moment 3).
 NOT_A_NUMBER = "Angkanya belum kebaca. Tulis angkanya saja ya, misalnya 1,5"
@@ -389,75 +388,68 @@ def address(name: str | None) -> str:
 def joined(name: str | None, organization: str, topic: str, privacy_url: str) -> str:
     hello = f"Halo {name}!" if name else "Halo!"
     return (
-        f"{hello} Kode ini untuk *{topic_title(organization, topic)}*. "
-        "Laporannya nanti selalu masuk ke topik ini. Sudah betul?\n\n"
+        f"{hello} Ini kode untuk laporan *{topic}* dari {organization}. Sudah pas?\n\n"
         + consent(organization, privacy_url)
     )
 
 
 def topic_not_open(topic: str) -> str:
-    return f"{topic} belum dibuka. Coba lagi nanti setelah admin mengaktifkannya."
+    return f"{topic} belum dibuka admin. Coba lagi nanti ya."
 
 
 def waiting_approval(organization: str) -> str:
     return (
-        f"Permintaannya sudah saya teruskan ke admin {organization}. "
-        "Saya kabari di sini kalau sudah disetujui."
+        f"Sudah saya teruskan ke admin {organization}. "
+        "Nanti saya kabari di sini kalau sudah disetujui."
     )
 
 
 def approved(name: str | None, organization: str, topic: str, privacy_url: str) -> str:
-    """Sent by the admin's approval (roadmap 4.6), with the usual Ya, tetap / Bukan, ganti."""
+    """Sent by the admin's approval (roadmap 4.6), with the usual Ya, betul / Bukan."""
     hello = f"Halo {name}!" if name else "Halo!"
     return (
-        f"{hello} Permintaannya sudah disetujui admin {organization}. "
-        f"Sekarang sudah tergabung di *{topic_title(organization, topic)}*. "
-        "Laporannya nanti selalu masuk ke topik ini. Sudah betul?\n\n"
-        + consent(organization, privacy_url)
+        f"{hello} Admin {organization} sudah setuju. "
+        f"Ini untuk laporan *{topic}*, sudah pas?\n\n" + consent(organization, privacy_url)
     )
 
 
-def approved_elsewhere(organization: str, topic: str) -> str:
-    """Approved while the chat is busy with another topic: the current one stays."""
+def already_joined(topic: str) -> str:
+    return f"Ini sudah tersambung ke *{topic}*. Ketik *mulai* kalau mau lapor."
+
+
+def back_to_topic(topic: str) -> str:
+    return f"Oke, kita pindah ke *{topic}*."
+
+
+def topic_added(topic: str) -> str:
+    """A code from a chat that has topics: the new one is added and becomes the active one."""
     return (
-        f"Permintaan untuk *{topic_title(organization, topic)}* sudah disetujui. "
-        "Kirim kodenya lagi kalau mau pindah ke topik ini atau menambahkannya."
+        f"Oke, *{topic}* sudah masuk dan jadi topik yang aktif. "
+        "Ketik *mulai* untuk lapor, atau *topik* untuk pindah ke yang lain."
     )
 
 
-def already_joined(organization: str, topic: str) -> str:
-    title = topic_title(organization, topic)
-    return f"Sudah tergabung di *{title}*. Ketik *mulai* untuk melapor."
+def topic_left(topic: str) -> str:
+    return f"Oke, sudah keluar. Laporan berikutnya masuk ke *{topic}*."
 
 
-def back_to_topic(organization: str, topic: str) -> str:
-    return f"Sudah tergabung di *{topic_title(organization, topic)}*. Kita lanjut di sini ya."
+def leave_confirm(topic: str) -> str:
+    return f"Keluar dari *{topic}*? Laporan yang belum terkirim di situ ikut terhapus."
 
 
-def switch_or_add(organization: str, topic: str) -> str:
-    return (
-        f"Kode ini untuk *{topic_title(organization, topic)}*. "
-        "Mau pindah ke topik ini, atau ditambahkan tanpa melepas yang lama?"
-    )
-
-
-def switch_to(topic: str) -> str:
-    return f"Pindah ke {topic}"
-
-
-def switched(organization: str, topic: str, privacy_url: str) -> str:
-    return (
-        f"Siap, laporan berikutnya masuk ke *{topic_title(organization, topic)}*. "
-        "Ketik *mulai* untuk melapor.\n\n" + consent(organization, privacy_url)
-    )
+LEAVE_TOPIC = "Keluar dari topik ini"
+YES_LEAVE = "Ya, keluar"
+TOPIC_RELEASED = "Oke, sudah keluar. Kalau nanti mau lapor lagi, kirim kode dari admin ya."
 
 
 # --- Report flow in the service (roadmap 3.7) ---------------------------------------------------
 
-CONFIRM_TOPIC_FIRST = (
-    "Sebelum melapor, pastikan dulu topiknya ya. Laporannya nanti selalu masuk ke topik ini. "
-    "Sudah betul?"
-)
+
+def confirm_topic_first(organization: str, topic: str) -> str:
+    """Asked again until the worker answers Ya, betul / Bukan for this topic."""
+    return f"Sebelum lapor, saya pastikan dulu ya: ini untuk *{topic}* dari {organization}, betul?"
+
+
 UNSUPPORTED = (
     "Pesan jenis ini belum bisa saya baca. Kirim teks, foto, atau lokasi sesuai pertanyaannya ya."
 )
@@ -548,14 +540,14 @@ RESTART = "Mulai ulang"
 DRAFT_EXISTS = "Ada laporan yang belum selesai. Mau dilanjut, atau mulai ulang dari awal?"
 RESTART_CONFIRM = "Mulai ulang dari awal? Jawaban yang sudah diisi akan terhapus."
 YES_RESTART = "Ya, mulai ulang"
-CANCEL_CONFIRM = "Laporan yang sedang diisi mau dibatalkan? Jawaban yang sudah diisi akan terhapus."
+CANCEL_CONFIRM = "Batalkan laporan yang ini? Jawaban yang sudah diisi ikut terhapus."
 YES_CANCEL = "Ya, batalkan"
 DRAFT_CANCELLED = "Laporannya dibatalkan. Kalau mau lapor lagi, ketik *mulai*."
-NO_DRAFT = "Belum ada laporan yang sedang diisi. Ketik *mulai* untuk melapor."
+NO_DRAFT = "Belum ada laporan yang sedang diisi. Ketik *mulai* kalau mau lapor."
 KEEP_GOING = "Baik, kita lanjut."
 STOP_CONFIRM = (
-    "Berhenti menerima pesan dari saya untuk semua topik di chat ini? "
-    "Draf yang belum terkirim akan dibuang."
+    "Mau berhenti dari semua topik di sini? Saya tidak akan kirim pesan lagi, "
+    "dan laporan yang belum terkirim ikut terhapus."
 )
 YES_STOP = "Ya, berhenti"
 STOPPED = "Baik, saya tidak akan kirim pesan lagi. Kalau berubah pikiran, ketik *mulai* saja."
@@ -564,25 +556,25 @@ STOP_HINT = (
     "Tidak ada laporan yang sedang diisi. "
     "Kalau mau berhenti menerima pesan dari saya, ketik *berhenti*."
 )
-STOP_CANCELLED = "Baik, tetap tergabung."
+STOP_CANCELLED = "Oke, tidak jadi."
 HELP_TEXT = (
-    "Perintah yang bisa dipakai:\n"
+    "Yang bisa diketik:\n"
     "• *mulai*: mulai laporan baru\n"
     "• *lanjut*: ulangi pertanyaan terakhir\n"
     "• *mulai ulang*: isi ulang dari awal\n"
-    "• *topik*: pilih topik lain\n"
+    "• *topik*: pindah atau keluar dari topik\n"
     "• *rekap*: lihat laporan minggu ini\n"
     "• *batal*: batalkan laporan yang sedang diisi\n"
     "• *berhenti*: berhenti menerima pesan"
 )
 
 
-def only_topic(organization: str, topic: str) -> str:
-    return f"Saat ini hanya tergabung di *{topic_title(organization, topic)}*."
+def only_topic(topic: str) -> str:
+    return f"Untuk sekarang topiknya baru satu: *{topic}*."
 
 
-def topic_closed(organization: str, topic: str) -> str:
+def topic_closed(topic: str) -> str:
     return (
-        f"*{topic_title(organization, topic)}* sedang tidak menerima laporan. "
-        "Kalau ini keliru, hubungi admin ya."
+        f"*{topic}* sedang ditutup, jadi belum bisa terima laporan. "
+        "Kalau seharusnya masih buka, kabari admin ya."
     )

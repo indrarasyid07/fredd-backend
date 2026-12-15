@@ -55,7 +55,7 @@ class ExtensionWorker(UUIDPrimaryKey, Timestamps, WorkspaceOwned, Base):
         ForeignKey("join_codes.id", ondelete="SET NULL")
     )
     joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The worker answered "Ya, tetap" to the binding question; reports need it.
+    # The worker answered "Ya, betul" to the binding question; reports need it.
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Their latest message to a topic of this organization ("Terakhir aktif").
     last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
