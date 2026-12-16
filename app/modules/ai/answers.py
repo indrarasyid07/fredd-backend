@@ -33,6 +33,7 @@ import openai
 from openai.types.chat import ChatCompletionContentPartParam, ChatCompletionUserMessageParam
 
 from app.core.config import settings
+from app.modules.ai import errors as ai_errors
 from app.modules.ai import openai_client
 from app.modules.forms.schemas import FieldDefinition, FormDefinition
 
@@ -477,9 +478,11 @@ class OpenAIAnswerReader:
                 exc.status_code,
                 exc.request_id,
             )
+            await ai_errors.record("answers", exc)
             return None
         except openai.APIConnectionError as exc:  # includes timeouts
             logger.warning("llm %s reading unreachable: %s", what, type(exc).__name__)
+            await ai_errors.record("answers", exc)
             return None
         if not response.choices:
             return None

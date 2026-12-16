@@ -16,6 +16,8 @@ from app.modules.agent.schemas import (
     AgentTestOut,
 )
 from app.modules.agent.stats_schemas import AgentStatsOut
+from app.modules.ai import diagnostics
+from app.modules.ai.diagnostics import AiDiagnosticsOut, Check
 
 router = APIRouter()
 
@@ -118,3 +120,20 @@ async def get_stats(member: ReviewerMember, db: DB):
     """Aktivitas Agent's numbers for today in the workspace's time zone: summary cards, chats per
     hour, what the bot's messages did, and the channels' state."""
     return ok(await stats.stats(db, member.workspace_id))
+
+
+@router.get(
+    "/ai-diagnostics",
+    response_model=ApiResponse[AiDiagnosticsOut],
+    responses={401: _ERR, 403: _ERR, 422: _ERR},
+)
+async def ai_diagnostics(
+    member: AdminMember,
+    check: Annotated[list[Check] | None, Query()] = None,
+):
+    """Why voice notes or AI reading fail on this server, without shell access: the server's AI
+    settings (API keys only as their kind, never the key), the last failed provider calls with
+    the provider's own message, and, per `check` (`speech`, `llm`), one live call with these
+    settings. Admin only; the settings and errors are the server's, not the organization's."""
+    del member
+    return ok(await diagnostics.diagnose(check or []))
