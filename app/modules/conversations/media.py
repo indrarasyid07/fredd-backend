@@ -13,6 +13,7 @@ answer is not lost, and the bot's file id stays valid, so the copy can be made l
 import asyncio
 import logging
 import uuid
+from urllib.parse import urlparse
 
 from app.core import images
 from app.core.config import settings
@@ -42,6 +43,9 @@ _ALLOWED = {
 TOO_LARGE = "too_large"
 WRONG_TYPE = "wrong_type"
 BLURRY = "blurry"  # set by the report flow, which decides whether to ask again
+# Why a file that was not refused still has no stored copy: the download or the storage
+# failed. Kept in the payload (`media_error`) and shown by the AI diagnostics (`ai.errors`).
+MEDIA_ERROR = "media_error"
 
 
 def sniff(kind: str, data: bytes) -> tuple[str, str] | None:
@@ -59,7 +63,9 @@ def object_key(workspace_id: uuid.UUID, message: Message, ext: str) -> str:
 
 async def store(client: BotApi, message: Message, workspace_id: uuid.UUID) -> bytes | None:
     """Copy the message's file to storage and set `media_key`, or mark why it was refused.
-    Returns the bytes stored (a voice note is transcribed from them), None otherwise."""
+    Returns the file's bytes once downloaded and checked, stored or not: a voice note is
+    transcribed from them even while the storage is down (the message then keeps its Telegram
+    reference, `media_key` stays unset). None when the file was refused or not downloaded."""
     file_id = message.payload.get("file_id")
     if message.kind not in MEDIA_KINDS or not file_id or message.media_key:
         return None
@@ -73,20 +79,42 @@ async def store(client: BotApi, message: Message, workspace_id: uuid.UUID) -> by
             message.payload = {**message.payload, "media_refused": TOO_LARGE}
         else:
             logger.warning("telegram file download failed: %s", exc.status)
+            _failed(message, f"telegram download failed: {exc.status} {exc.description}")
         return None
-    return await store_bytes(message, workspace_id, data)
+    checked, _ = await _check_and_store(message, workspace_id, data)
+    return checked
 
 
 async def store_bytes(message: Message, workspace_id: uuid.UUID, data: bytes) -> bytes | None:
     """Check, clean and store a file already in hand (downloaded from Telegram, or uploaded by
     the camera page): sets `media_key`, or marks why it was refused. None when not stored."""
+    checked, stored = await _check_and_store(message, workspace_id, data)
+    return checked if stored else None
+
+
+def storage_host() -> str:
+    """Where files go: the bucket endpoint's host, or the server's own disk."""
+    if not settings.storage_enabled:
+        return "local disk"
+    url = settings.storage_endpoint_url
+    return urlparse(url).netloc or url or "s3"
+
+
+def _failed(message: Message, reason: str) -> None:
+    message.payload = {**message.payload, MEDIA_ERROR: reason[:300]}
+
+
+async def _check_and_store(
+    message: Message, workspace_id: uuid.UUID, data: bytes
+) -> tuple[bytes | None, bool]:
+    """(the checked and cleaned bytes or None when refused, whether they were stored)."""
     if len(data) > settings.media_max_bytes:
         message.payload = {**message.payload, "media_refused": TOO_LARGE}
-        return None
+        return None, False
     found = sniff(message.kind, data)
     if found is None:
         message.payload = {**message.payload, "media_refused": WRONG_TYPE}
-        return None
+        return None, False
     content_type, ext = found
     key = object_key(workspace_id, message, ext)
     extra: dict[str, object] = {}
@@ -96,7 +124,7 @@ async def store_bytes(message: Message, workspace_id: uuid.UUID, data: bytes) ->
             cleaned = await asyncio.to_thread(images.clean, data, content_type)
         except images.NotAnImage:
             message.payload = {**message.payload, "media_refused": WRONG_TYPE}
-            return None
+            return None, False
         data, thumb = cleaned.data, cleaned.thumbnail
         extra = {"blur_score": cleaned.blur_score, "thumb_key": images.thumb_key(key)}
         threshold = settings.photo_blur_threshold
@@ -107,9 +135,10 @@ async def store_bytes(message: Message, workspace_id: uuid.UUID, data: bytes) ->
         await storage.put(key, data, content_type)
         if thumb is not None:
             await storage.put(images.thumb_key(key), thumb, "image/jpeg")
-    except Exception:  # any storage failure: keep the Telegram reference instead
+    except Exception as exc:  # any storage failure: keep the Telegram reference instead
         logger.warning("media storage failed", exc_info=True)
-        return None
+        _failed(message, f"storage {storage_host()}: {type(exc).__name__}: {exc}")
+        return data, False
     message.media_key = key
     message.payload = {
         **message.payload,
@@ -117,4 +146,4 @@ async def store_bytes(message: Message, workspace_id: uuid.UUID, data: bytes) ->
         "content_type": content_type,
         **extra,
     }
-    return data
+    return data, True

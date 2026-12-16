@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import now_utc
 from app.modules.ai import answers, speech
+from app.modules.ai import errors as ai_errors
 from app.modules.ai.speech import fake_voice_note
 from app.modules.conversations.engine import copy
 from app.modules.forms import service as forms
@@ -254,3 +255,63 @@ async def test_clear_voice_note_never_calls_the_model(
     bot.files["v1"] = fake_voice_note("sampel S-2041, pH 6,8, suhu 25 derajat")
     await chat.voice("v1")
     assert model.asked == []
+
+
+# --- Storage or download down (the dev server's storage domain stopped resolving) -------------
+
+
+class _DownStorage(MemoryStorage):
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
+        raise ConnectionError(
+            "Could not connect to the endpoint URL: https://storage.example.com/b"
+        )
+
+
+async def test_voice_note_is_read_while_the_storage_is_down(
+    chat: LabChat,
+    db: AsyncSession,
+    organization: Workspace,
+    bot: FakeTelegram,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.core.storage.override", _DownStorage())
+    await _join(chat, db, organization)
+    bot.files["v1"] = fake_voice_note("sampel S-2041, pH 6,8, suhu 25 derajat")
+    replies = await chat.voice("v1")
+    assert replies[0].startswith("Tercatat: Nomor sampel *S-2041*")  # heard, not "belum jelas"
+    await chat.tap("submit")
+    report = await db.scalar(select(Report))
+    assert report is not None and report.answers["sample"] == "S-2041"
+    assert report.voice is not None and report.voice["audio"] is None  # no copy was kept
+
+    (problem,) = await ai_errors.recent_errors()
+    assert problem.job == "media_storage" and problem.model == ""
+    assert problem.message.startswith("storage local disk: ConnectionError: Could not connect")
+
+
+async def test_a_failed_download_is_recorded_with_telegrams_reason(
+    chat: LabChat, db: AsyncSession, organization: Workspace, media_store: MemoryStorage
+) -> None:
+    await _join(chat, db, organization)
+    assert await chat.voice("missing") == [copy.VOICE_UNREAD]
+    (problem,) = await ai_errors.recent_errors()
+    assert problem.job == "voice_download" and problem.endpoint == "api.telegram.org"
+    assert problem.message == "telegram download failed: 400 file not found"
+    assert not media_store.objects
+
+
+async def test_spoken_answer_is_read_while_the_storage_is_down(
+    chat: LabChat,
+    db: AsyncSession,
+    organization: Workspace,
+    bot: FakeTelegram,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.core.storage.override", _DownStorage())
+    monkeypatch.setattr(speech, "override", speech.FakeSpeechToText())  # a real provider
+    await _join(chat, db, organization, mode="chat")
+    await chat.say("mulai")
+    bot.files["v1"] = fake_voice_note("S-1")
+    replies = await chat.voice("v1")
+    assert any("S-1" in r for r in replies), replies  # heard and confirmed, not "gagal"
+    assert copy.VOICE_FAILED not in replies

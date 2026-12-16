@@ -23,7 +23,8 @@ ERRORS_KEY = "ai:errors"
 MAX_ERRORS = 50
 ERRORS_TTL_SECONDS = 7 * 24 * 3600
 
-Job = Literal["speech", "voice_download", "answers", "photo_check"]
+# voice_download: Telegram's file download; media_storage: copying a chat file to storage.
+Job = Literal["speech", "voice_download", "media_storage", "answers", "photo_check"]
 
 # sk-..., sk-proj-..., sk-or-v1-..., gsk_..., Bearer tokens.
 _SECRET = re.compile(r"(sk-[A-Za-z0-9_\-*]{6,}|gsk_[A-Za-z0-9*]{6,}|Bearer\s+\S+)")
@@ -32,7 +33,7 @@ _SECRET = re.compile(r"(sk-[A-Za-z0-9_\-*]{6,}|gsk_[A-Za-z0-9*]{6,}|Bearer\s+\S+
 class AiError(BaseModel):
     at: dt.datetime
     job: Job
-    # What was called: the provider endpoint's host and the model.
+    # What was called: the endpoint's host and the model ("" for downloads and storage).
     endpoint: str
     model: str
     error: str  # exception class, e.g. AuthenticationError
@@ -65,7 +66,13 @@ def scrub(text: str) -> str:
 
 
 def _endpoint(job: Job) -> tuple[str, str]:
-    if job in ("speech", "voice_download"):
+    if job == "voice_download":
+        return "api.telegram.org", ""
+    if job == "media_storage":
+        from app.modules.conversations.media import storage_host  # no import cycle at load
+
+        return storage_host(), ""
+    if job == "speech":
         return host(settings.stt_base_url or settings.openai_base_url), settings.stt_model
     if job == "photo_check":
         model = settings.llm_photo_check_model or settings.llm_model
