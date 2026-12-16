@@ -54,7 +54,10 @@ VOICE_EMPTY = (
 )
 # Put on a thank-you after a report as a reaction, not sent as a message (Outbound.reaction).
 THUMBS_UP = "👍"
-ALREADY_SAVED = "Laporannya sudah saya simpan. Kalau mau lapor lagi, ketik *mulai*."
+ALREADY_SAVED = (
+    "Laporannya sudah tersimpan. Ketik *mulai* untuk lapor lagi, atau *bantuan* untuk lihat "
+    "menunya."
+)
 SUBMIT_FIRST = "Laporannya sudah siap dikirim. Tekan *Kirim sekarang* atau *Ubah jawaban*."
 CONFIRM_FIRST = "Jawab *Ya* atau *Ubah* dulu ya."
 # --- Joining with a code (join-codes.md) ---
@@ -578,7 +581,8 @@ HELP_TEXT = (
     "• *topik*: pindah atau keluar dari topik\n"
     "• *rekap*: lihat laporan minggu ini\n"
     "• *batal*: batalkan laporan yang sedang diisi\n"
-    "• *berhenti*: berhenti menerima pesan"
+    "• *berhenti*: berhenti menerima pesan\n"
+    "Atau tekan tombol *Menu* di samping kolom ketik."
 )
 
 

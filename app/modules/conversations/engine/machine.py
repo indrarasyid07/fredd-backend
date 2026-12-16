@@ -163,8 +163,9 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
         return _summary_step(s, message, ctx, ctx.definition)
     if s.status == "submitted" and text not in _START:
         # The report is in. A greeting is answered in kind; a thank-you or an "ok" gets one
-        # reaction and no sentence; anything else (a second tap on "Kirim sekarang") is not a
-        # new report either: say once how to start one, then stay quiet.
+        # reaction and no sentence. Anything typed is told how to start a new report or see the
+        # menu, every time: silence reads as a broken bot. Only a button tapped again (a second
+        # "Kirim sekarang") is answered once and then left quiet.
         hello = parse_greeting(message.text or "")
         if hello is not None:
             said = copy.greeting_back(
@@ -176,7 +177,7 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
                 return Step(s)
             s.thanked = True
             return Step(s, replies=(Outbound(copy.THUMBS_UP, reaction=copy.THUMBS_UP),))
-        if s.saved_told:
+        if message.button is not None and s.saved_told:
             return Step(s)
         s.saved_told = True
         return Step(s, replies=(Outbound(copy.ALREADY_SAVED),))

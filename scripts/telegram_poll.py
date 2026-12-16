@@ -57,6 +57,11 @@ async def main() -> int:
             file=sys.stderr,
         )
         return 1
+    try:
+        if await telegram.ensure_commands(client):
+            print("Menu perintah bot diperbarui.")
+    except telegram.TelegramError as exc:  # the menu is a convenience; polling still works
+        logger.warning("setMyCommands failed: %s %s", exc.status, exc.description)
     await broker.startup()
     print(
         f"Polling @{me.get('username')}. Kirim pesan ke bot dari Telegram. Ctrl+C untuk berhenti."

@@ -175,6 +175,8 @@ async def test_commands_cancel_restart_and_resume(
     assert await chat.tap("cancel:yes") == [copy.DRAFT_CANCELLED]
     assert (await _conversation(db)).status == "idle"
     assert await chat.say("batal") == [copy.NO_DRAFT]
+    # Outside a report, a sentence about the menu gets the command list too.
+    assert await chat.say("menu ada apa saja ya") == [copy.HELP_TEXT]
 
     await chat.say("mulai")
     await chat.share_location()
@@ -184,6 +186,7 @@ async def test_commands_cancel_restart_and_resume(
 
     (listing,) = await chat.say("bantuan")
     assert listing == copy.HELP_TEXT and chat.buttons() == ["help"]
+    assert await chat.say("/menu") == [copy.HELP_TEXT]
 
 
 async def test_stop_releases_every_topic(

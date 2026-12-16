@@ -272,9 +272,12 @@ def test_chatter_after_a_sent_report_does_not_ask_again(sim: Simulator) -> None:
     (thumb,) = sim.say("terima kasih ya")
     assert thumb.reaction == copy.THUMBS_UP and thumb.text == copy.THUMBS_UP
     assert sim.say("ok") == []
-    # Anything else is told once how to report again, then the bot stays quiet.
+    # A second "Kirim sekarang" is told how to report again once, then left quiet.
     assert [r.text for r in sim.tap("submit")] == [copy.ALREADY_SAVED]
-    assert sim.say("gimana ya") == [] and sim.tap("submit") == []
+    assert sim.tap("submit") == []
+    # Typed text is never met with silence: each message gets the way forward.
+    assert [r.text for r in sim.say("gimana ya")] == [copy.ALREADY_SAVED]
+    assert [r.text for r in sim.say("/menu")] == [copy.ALREADY_SAVED]
     assert sim.state.status == "submitted" and len(sim.reports) == 1
     assert "1/5" in sim.say("mulai")[0].text and sim.state.answers == {}
 

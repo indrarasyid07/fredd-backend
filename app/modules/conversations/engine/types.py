@@ -232,8 +232,9 @@ class ConversationState:
     pause_notified: str | None = None
     # Voice Lab: what the sentence that filled the report was (see SubmitReport.voice).
     voice: dict[str, Any] | None = None
-    # After the report was sent: the worker was already told how to start the next one, and
-    # their thank-you already got its reaction (one is enough; after that the bot stays quiet).
+    # After the report was sent: the worker was already told how to start the next one (a
+    # repeated button tap then gets no reply; typed text always does), and their thank-you
+    # already got its reaction (one is enough).
     saved_told: bool = False
     thanked: bool = False
     # Short-text answers of the last report, offered as a "Sama: …" button (set at the start).

@@ -1,0 +1,5 @@
+## Menu perintah bot, dan bot tidak lagi diam setelah laporan terkirim
+
+- Bot Telegram punya menu perintah: tombol **Menu** di samping kolom ketik dan saran setelah "/" (`/mulai`, `/lanjut`, `/ulang`, `/topik`, `/rekap`, `/batal`, `/bantuan`). `/berhenti` sengaja tidak dimasukkan. Menu dipasang saat `scripts.telegram_poll` mulai dan diperiksa ulang oleh `conversations.check_bot_health` tiap 5 menit (`getMyCommands`, lalu `setMyCommands` bila berbeda), jadi deployment dengan webhook juga mendapatkannya tanpa langkah manual.
+- `menu`, `/menu`, `perintah`, `/perintah`, dan `daftar perintah` menampilkan daftar perintah seperti `bantuan`. Di luar laporan, kalimat tentang menu ("menu ada apa saja ya") juga dijawab dengan daftar itu. Daftar perintah kini menyebut tombol Menu.
+- Setelah laporan terkirim, setiap pesan ketik yang bukan sapaan atau terima kasih dijawab dengan "Laporannya sudah tersimpan. Ketik *mulai* untuk lapor lagi, atau *bantuan* untuk lihat menunya." Sebelumnya bot hanya menjawab sekali lalu diam. Ketukan tombol berulang (misalnya "Kirim sekarang" dua kali) tetap hanya dijawab sekali.

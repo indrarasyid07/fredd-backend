@@ -22,6 +22,18 @@ logger = logging.getLogger(__name__)
 API = "https://api.telegram.org"
 CALLBACK_DATA_MAX_BYTES = 64
 LOCATION_BUTTON = "📍 Kirim lokasi"
+# The bot's command menu: the "Menu" button beside the text box and the suggestions after "/".
+# Each command is one the chat already understands as text (reporting.py, machine.py).
+# "berhenti" (stop all messages) is left out: one tap is too easy for an opt-out.
+BOT_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("mulai", "Mulai laporan baru"),
+    ("lanjut", "Ulangi pertanyaan terakhir"),
+    ("ulang", "Isi ulang laporan dari awal"),
+    ("topik", "Pindah atau keluar dari topik"),
+    ("rekap", "Lihat laporan minggu ini"),
+    ("batal", "Batalkan laporan yang sedang diisi"),
+    ("bantuan", "Lihat semua perintah"),
+)
 OPEN_CAMERA = "📷 Buka kamera"
 
 Kind = Literal["text", "button", "location", "photo", "video", "voice", "document", "other"]
@@ -328,6 +340,24 @@ class TelegramClient:
 
 
 _client: TelegramClient | None = None
+
+
+async def ensure_commands(client: BotCommandsApi) -> bool:
+    """Set the bot's command menu when Telegram's differs from BOT_COMMANDS. True when it was
+    set. Cheap to repeat: one getMyCommands when nothing changed."""
+    wanted = [{"command": c, "description": d} for c, d in BOT_COMMANDS]
+    current = await client.call("getMyCommands")
+    if [{"command": c.get("command"), "description": c.get("description")} for c in current] == (
+        wanted
+    ):
+        return False
+    await client.call("setMyCommands", commands=wanted)
+    await client.call("setChatMenuButton", menu_button={"type": "commands"})
+    return True
+
+
+class BotCommandsApi(Protocol):
+    async def call(self, method: str, **params: Any) -> Any: ...
 
 
 def get_client() -> TelegramClient:
