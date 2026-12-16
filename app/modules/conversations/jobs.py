@@ -5,6 +5,7 @@ import logging
 import secrets
 import uuid
 
+from app.core.config import settings
 from app.core.queue import broker
 from app.core.redis import redis
 from app.db import session as db_session
@@ -138,6 +139,13 @@ async def check_bot_health_job() -> None:
     """Every 5 minutes: webhook, outgoing queue and worker heartbeat (roadmap 7.4)."""
     async with db_session.open_session() as db:
         await health.check_and_alert(db)
+    if settings.telegram_bot_token:
+        # The command menu (Menu button, "/" suggestions): set once per bot, kept in step here
+        # so a webhook deployment gets it without a manual step.
+        try:
+            await telegram.ensure_commands(telegram.get_client())
+        except telegram.TelegramError as exc:
+            logger.warning("bot health: setMyCommands failed: %s %s", exc.status, exc.description)
 
 
 @broker.task(task_name="conversations.apply_retention", schedule=[{"cron": "30 2 * * *"}])

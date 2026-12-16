@@ -1,16 +1,19 @@
 """Telegram adapter: update parsing (3.5a) and Bot API calls, without the network."""
 
 import json
+import re
 
 import httpx
 import pytest
 
 from app.modules.channels.telegram import (
+    BOT_COMMANDS,
     BotBlocked,
     InboundUpdate,
     LeaveGroup,
     TelegramClient,
     TelegramError,
+    ensure_commands,
     parse_update,
     render_html,
     reply_markup,
@@ -198,3 +201,39 @@ async def test_download_file_refuses_large_files(announced: int) -> None:
     with pytest.raises(TelegramError) as caught:
         await client.download_file("F1", max_bytes=100)
     assert caught.value.status == 413
+
+
+# --- Command menu -------------------------------------------------------------------------------
+
+
+class _CommandsBot:
+    def __init__(self, current: list[dict[str, str]]) -> None:
+        self.current = current
+        self.calls: list[tuple[str, dict[str, object]]] = []
+
+    async def call(self, method: str, **params: object) -> object:
+        self.calls.append((method, params))
+        return self.current if method == "getMyCommands" else True
+
+
+async def test_command_menu_is_set_when_it_differs() -> None:
+    bot = _CommandsBot([])
+    assert await ensure_commands(bot) is True
+    methods = [m for m, _ in bot.calls]
+    assert methods == ["getMyCommands", "setMyCommands", "setChatMenuButton"]
+    sent = bot.calls[1][1]["commands"]
+    assert sent == [{"command": c, "description": d} for c, d in BOT_COMMANDS]
+    assert bot.calls[2][1] == {"menu_button": {"type": "commands"}}
+
+
+async def test_command_menu_left_alone_when_it_matches() -> None:
+    bot = _CommandsBot([{"command": c, "description": d} for c, d in BOT_COMMANDS])
+    assert await ensure_commands(bot) is False
+    assert [m for m, _ in bot.calls] == ["getMyCommands"]
+
+
+def test_menu_commands_are_valid_telegram_commands() -> None:
+    # Telegram: 1-32 chars of a-z, 0-9 and _; description 1-256 chars.
+    for command, description in BOT_COMMANDS:
+        assert re.fullmatch(r"[a-z0-9_]{1,32}", command)
+        assert 1 <= len(description) <= 256
