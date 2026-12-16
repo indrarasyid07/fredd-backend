@@ -197,3 +197,10 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Konteks:** Dashboard tanpa pilihan menggabungkan semua struktur dengan tata letak pertanian, sehingga workspace peternakan, lab, atau keuangan bingung. D17 menunda 11.3b sampai ada permintaan klien; pemilik produk memintanya sekarang.
 - **Keputusan:** Dua tabel di modul `dashboard`: `dashboard_layouts` (daftar datar widget dari katalog per struktur, divalidasi terhadap isian versi terkini) dan `dashboard_settings` (struktur yang dibuka pertama kali). Hanya admin/form_editor yang mengubah; peninjau membaca. Tetap tanpa query bebas: angka dihitung backend.
 - **Akibat:** Tanpa baris tata letak, bawaan sektor tetap berlaku. Isian yang dihapus dari struktur membuat widgetnya hilang saat dibaca (tidak error). Tata letak berlaku untuk seluruh workspace, bukan per orang.
+
+### B-XXX — Tombol kamera lewat Mini App Telegram (15 Desember 2026)
+
+- **Konteks:** Penyuluh harus menekan 📎 → Kamera di setiap pertanyaan foto, dan tidak ada cara membuka kamera dari chat dengan suara. Bot API tidak punya tombol minta foto (hanya lokasi/kontak), dan bot tidak bisa membuka kamera bawaan.
+- **Keputusan:** Pertanyaan foto membawa tombol inline `web_app` **📷 Buka kamera** yang membuka halaman frontend `/tg/camera`. Halaman mengambil foto lalu mengunggahnya ke `POST /api/v1/telegram-camera/photos` dengan `initData` bertanda tangan; server memverifikasi HMAC (kunci = HMAC("WebAppData", token bot)), menyimpan foto sebagai pesan masuk biasa milik chat itu, dan menjalankan job chat yang sama. Dipakai tombol inline, bukan reply keyboard, karena hanya tombol inline yang memberi `initData` bertanda tangan.
+- **Akibat:** Tidak ada jalur laporan kedua: mesin, album, buram, dan foto sebelum `mulai` tidak berubah. Butuh `APP_BASE_URL` https (lokal: tombol tidak muncul). Halaman `/tg/*` melonggarkan header keamanan frontend (izin kamera, skrip `telegram.org`, boleh di-embed `web.telegram.org`). WhatsApp tetap memakai 📎.
+

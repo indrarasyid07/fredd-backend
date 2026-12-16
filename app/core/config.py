@@ -110,6 +110,13 @@ class Settings(BaseSettings):
     def is_development(self) -> bool:
         return self.environment == "development"
 
+    @property
+    def telegram_camera_url(self) -> str:
+        """The in-chat camera page (Telegram Mini App). Telegram only opens https pages, so it is
+        empty (no camera button) while the web app is served over plain http."""
+        base = self.app_base_url.rstrip("/")
+        return f"{base}/tg/camera" if base.startswith("https://") else ""
+
     @cached_property
     def trusted_origins(self) -> frozenset[str]:
         extra = (o.strip().rstrip("/") for o in self.allowed_origins.split(","))

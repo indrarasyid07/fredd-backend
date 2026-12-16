@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 API = "https://api.telegram.org"
 CALLBACK_DATA_MAX_BYTES = 64
 LOCATION_BUTTON = "📍 Kirim lokasi"
+OPEN_CAMERA = "📷 Buka kamera"
 
 Kind = Literal["text", "button", "location", "photo", "video", "voice", "document", "other"]
 
@@ -160,6 +161,7 @@ def render_html(text: str) -> str:
 
 
 def reply_markup(out: Outbound) -> dict[str, Any] | None:
+    camera = _camera_row(out)
     if out.buttons:
         for b in out.buttons:
             if len(b.value.encode()) > CALLBACK_DATA_MAX_BYTES:
@@ -167,8 +169,10 @@ def reply_markup(out: Outbound) -> dict[str, Any] | None:
         buttons = [{"text": b.label, "callback_data": b.value} for b in out.buttons]
         # Short yes/no style answers share a row; anything longer gets its own row.
         if len(buttons) <= 3 and all(len(b.label) <= 14 for b in out.buttons):
-            return {"inline_keyboard": [buttons]}
-        return {"inline_keyboard": [[b] for b in buttons]}
+            return {"inline_keyboard": [*camera, buttons]}
+        return {"inline_keyboard": [*camera, *([b] for b in buttons)]}
+    if camera:
+        return {"inline_keyboard": camera}
     if out.ask_location:
         return {
             "keyboard": [[{"text": LOCATION_BUTTON, "request_location": True}]],
@@ -176,6 +180,16 @@ def reply_markup(out: Outbound) -> dict[str, Any] | None:
             "one_time_keyboard": True,
         }
     return None
+
+
+def _camera_row(out: Outbound) -> list[list[dict[str, Any]]]:
+    """The in-chat camera button on a photo question: an inline `web_app` button, the kind whose
+    page gets the signed user data the upload needs (a reply-keyboard `web_app` button does not
+    reliably). None while the web app has no https address (Telegram refuses plain http)."""
+    url = settings.telegram_camera_url
+    if not out.ask_photo or not url:
+        return []
+    return [[{"text": OPEN_CAMERA, "web_app": {"url": url}}]]
 
 
 class TelegramError(Exception):

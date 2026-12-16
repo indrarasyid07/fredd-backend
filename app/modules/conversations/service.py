@@ -72,7 +72,7 @@ MAX_MESSAGES_PER_MINUTE = 30
 RATE_WINDOW_SECONDS = 60
 
 
-async def _count_message(channel_id: uuid.UUID, chat_id: str) -> int:
+async def count_message(channel_id: uuid.UUID, chat_id: str) -> int:
     """This chat's messages in the current minute, this one included; 0 when Redis is down
     (an outage must not silence every chat)."""
     key = f"chat-rate:{channel_id}:{chat_id}"
@@ -105,7 +105,7 @@ async def receive_telegram(db: AsyncSession, update: dict[str, object]) -> Recei
 
 async def _store(db: AsyncSession, upd: InboundUpdate) -> Received:
     channel = await channels.telegram_channel(db)
-    count = await _count_message(channel.id, upd.chat_id)
+    count = await count_message(channel.id, upd.chat_id)
     if count > MAX_MESSAGES_PER_MINUTE:
         # Not stored, not processed. The first message over the limit gets one notice.
         if count == MAX_MESSAGES_PER_MINUTE + 1:
@@ -303,6 +303,7 @@ def _payload(reply: Outbound, answers: object = None) -> dict[str, object]:
     payload: dict[str, object] = {
         "buttons": [{"label": b.label, "value": b.value} for b in reply.buttons],
         "ask_location": reply.ask_location,
+        "ask_photo": reply.ask_photo,
         "purpose": reply.purpose,
     }
     if reply.reaction:
@@ -315,7 +316,10 @@ def _payload(reply: Outbound, answers: object = None) -> dict[str, object]:
 def _outbound(message: Message) -> Outbound:
     buttons = tuple(Button(b["label"], b["value"]) for b in message.payload.get("buttons", []))
     return Outbound(
-        message.body or "", buttons=buttons, ask_location=bool(message.payload.get("ask_location"))
+        message.body or "",
+        buttons=buttons,
+        ask_location=bool(message.payload.get("ask_location")),
+        ask_photo=bool(message.payload.get("ask_photo")),
     )
 
 

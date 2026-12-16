@@ -756,7 +756,9 @@ def _media(
             more = high is None or len(files) < high
             reply = copy.media_received(current.type, len(files), more)
             done = (Button(copy.DONE, "done"),) if len(files) >= max(low, 1) else ()
-            step = Step(s, replies=(Outbound(reply, done, progress=True, purpose="collect"),))
+            again = more and current.type == "photo"  # the camera button for the next one
+            out = Outbound(reply, done, ask_photo=again, progress=True, purpose="collect")
+            step = Step(s, replies=(out,))
         step = replace(step, replies=(*notes, *step.replies))
         return replace(step, read_photo=message.media.ref, read_keys=keys) if keys else step
     if text in _DONE or message.button == "done":
@@ -1021,7 +1023,13 @@ def _question(s: ConversationState, definition: FormDefinition, f: FieldDefiniti
     if not _is_required(s, f):
         text = f"{text} {copy.OPTIONAL_HINT}"
         buttons.append(Button(copy.SKIP, "skip"))
-    return Outbound(text, tuple(buttons), ask_location=f.type == "location", purpose="collect")
+    return Outbound(
+        text,
+        tuple(buttons),
+        ask_location=f.type == "location",
+        ask_photo=f.type == "photo",
+        purpose="collect",
+    )
 
 
 def _confirm_question(f: FieldDefinition, display: str, turn: int = 0) -> Outbound:

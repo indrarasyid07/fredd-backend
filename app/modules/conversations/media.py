@@ -74,6 +74,15 @@ async def store(client: BotApi, message: Message, workspace_id: uuid.UUID) -> by
         else:
             logger.warning("telegram file download failed: %s", exc.status)
         return None
+    return await store_bytes(message, workspace_id, data)
+
+
+async def store_bytes(message: Message, workspace_id: uuid.UUID, data: bytes) -> bytes | None:
+    """Check, clean and store a file already in hand (downloaded from Telegram, or uploaded by
+    the camera page): sets `media_key`, or marks why it was refused. None when not stored."""
+    if len(data) > settings.media_max_bytes:
+        message.payload = {**message.payload, "media_refused": TOO_LARGE}
+        return None
     found = sniff(message.kind, data)
     if found is None:
         message.payload = {**message.payload, "media_refused": WRONG_TYPE}
