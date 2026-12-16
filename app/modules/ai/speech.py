@@ -2,6 +2,8 @@
 notes to OpenAI's transcription endpoint; `STT_PROVIDER=fake` (the default) reads the "audio"
 as the words spoken, so development, the devtools chat and tests run without an API key."""
 
+import logging
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -10,6 +12,8 @@ import openai
 from app.core.config import settings
 from app.core.errors import AppError
 from app.modules.ai import openai_client
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -77,13 +81,35 @@ class OpenAISpeechToText:
             # Field reports: farming words, numbers and units are the likely content.
             prompt=TRANSCRIPTION_HINT,
         )
-        return Transcript(result.text.strip(), language, self.name)
+        text = result.text.strip()
+        if is_hint_echo(text):
+            # Short or quiet audio: the model returns the prompt instead of speech. Saving it
+            # would record the hint as the worker's answer; no speech is the honest result.
+            logger.warning("transcript was the prompt hint, treated as no speech")
+            text = ""
+        return Transcript(text, language, self.name)
 
 
 TRANSCRIPTION_HINT = (
     "Laporan lapangan penyuluh pertanian: nama petani, luas lahan dalam hektar, "
     "kondisi tanaman, hama dan penyakit, padi, jagung, cabai, angka dan tanggal."
 )
+# A real answer can share a few words with the hint ("padi", "hama dan penyakit"); a run this
+# long taken word for word from it is the model echoing the prompt.
+_ECHO_MIN_WORDS = 4
+
+
+def _words(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def is_hint_echo(text: str) -> bool:
+    """The transcript is the prompt hint, whole or a run of it, rather than what was said."""
+    words = _words(text)
+    long_enough = len(words.split()) >= _ECHO_MIN_WORDS
+    return long_enough and f" {words} " in f" {_words(TRANSCRIPTION_HINT)} "
+
+
 _EXTENSIONS = {"audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav"}
 
 
