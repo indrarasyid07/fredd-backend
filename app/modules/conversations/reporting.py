@@ -266,14 +266,16 @@ def to_inbound(message: Message) -> Inbound | None:
         accuracy = p.get("accuracy_m")
         return Inbound(location=Location(lat, lng, float(accuracy) if accuracy else None))
     if message.kind == "voice" and p.get("transcript") is not None:
-        if p.get("transcribed_as") == "answer" and message.media_key:
+        # The stored copy, or the Telegram file while the storage is down (as for photos).
+        ref = message.media_key or (f"telegram:{p['file_id']}" if p.get("file_id") else None)
+        if p.get("transcribed_as") == "answer" and ref:
             # A spoken answer (roadmap 12.7): the words answer a typed question, the file
             # answers a voice question; the engine confirms what it heard before saving.
             return Inbound(
                 text=str(p["transcript"]),
                 spoken=True,
                 audio=message.media_key,
-                media=Media("voice", message.media_key),
+                media=Media("voice", ref),
             )
         # A voice note of a voice-mode topic, transcribed (Voice Lab, roadmap 12.3).
         return Inbound(text=str(p["transcript"]), spoken=True, audio=message.media_key)

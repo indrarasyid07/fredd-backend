@@ -256,12 +256,17 @@ async def _store_media(
     if assignment is None:
         return
     data = await media.store(client, message, assignment.workspace_id)
+    problem = message.payload.get(media.MEDIA_ERROR)
+    if problem and message.media_key is None:
+        # The storage (or the download) failed: readable on the AI diagnostics page.
+        job: ai_errors.Job = "media_storage" if data is not None else "voice_download"
+        await ai_errors.record(job, RuntimeError(str(problem)))
     if message.kind != "voice":
         return
-    if data is None:  # the download failed: nothing to transcribe
-        await ai_errors.record(
-            "voice_download", RuntimeError("the voice note could not be downloaded or stored")
-        )
+    if data is None:  # not downloaded, or refused (not an Ogg file, too large)
+        if not problem:
+            refused = message.payload.get("media_refused") or "not downloaded"
+            await ai_errors.record("voice_download", RuntimeError(f"voice note {refused}"))
         _voice_status(message, "failed")
         return
     form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
