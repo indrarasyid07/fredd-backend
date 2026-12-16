@@ -24,6 +24,7 @@ from typing import Any, Protocol
 import openai
 
 from app.core.config import settings
+from app.modules.ai import errors as ai_errors
 from app.modules.ai import openai_client
 
 logger = logging.getLogger(__name__)
@@ -175,9 +176,11 @@ class OpenAIPhotoChecker:
             logger.warning(
                 "photo check failed: status %s, request %s", exc.status_code, exc.request_id
             )
+            await ai_errors.record("photo_check", exc)
             return None
         except openai.APIConnectionError as exc:  # includes timeouts
             logger.warning("photo check unreachable: %s", type(exc).__name__)
+            await ai_errors.record("photo_check", exc)
             return None
         if not response.choices:
             return None

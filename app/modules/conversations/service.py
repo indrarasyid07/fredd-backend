@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.redis import redis
 from app.core.time import now_utc
 from app.modules.agent import service as agent_settings
+from app.modules.ai import errors as ai_errors
 from app.modules.ai import speech
 from app.modules.channels import send_limits
 from app.modules.channels import service as channels
@@ -258,6 +259,9 @@ async def _store_media(
     if message.kind != "voice":
         return
     if data is None:  # the download failed: nothing to transcribe
+        await ai_errors.record(
+            "voice_download", RuntimeError("the voice note could not be downloaded or stored")
+        )
         _voice_status(message, "failed")
         return
     form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
@@ -291,8 +295,9 @@ async def _transcribe(message: Message, audio: bytes, *, as_answer: bool = False
     content_type = str(message.payload.get("content_type") or "audio/ogg")
     try:
         transcript = await speech.get_speech_to_text().transcribe(audio, content_type)
-    except Exception:  # any provider failure: never lose the message over it
+    except Exception as exc:  # any provider failure: never lose the message over it
         logger.warning("voice note not transcribed", exc_info=True)
+        await ai_errors.record("speech", exc)
         _voice_status(message, "failed")
         return
     message.payload = {
