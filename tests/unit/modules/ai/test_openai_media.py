@@ -50,6 +50,23 @@ async def test_transcribes_a_voice_note_in_indonesian() -> None:
     assert sent["language"] == "id"
 
 
+async def test_an_echoed_prompt_hint_is_no_speech() -> None:
+    # Short or quiet audio: gpt-4o-mini-transcribe answers with the prompt it was given.
+    recorder = _Recorder(SimpleNamespace(text=speech.TRANSCRIPTION_HINT))
+    client = SimpleNamespace(audio=SimpleNamespace(transcriptions=recorder))
+    stt = OpenAISpeechToText(client, "gpt-4o-mini-transcribe")  # type: ignore[arg-type]
+    assert (await stt.transcribe(b"OggS\x00audio", "audio/ogg")).text == ""
+
+
+def test_hint_echo_needs_a_long_run_of_the_hint() -> None:
+    assert speech.is_hint_echo(speech.TRANSCRIPTION_HINT)
+    assert speech.is_hint_echo("nama petani, luas lahan dalam hektar.")
+    assert not speech.is_hint_echo("Padi.")
+    assert not speech.is_hint_echo("Hama dan penyakit")
+    assert not speech.is_hint_echo("Luas lahan dua hektar, padinya sehat.")
+    assert not speech.is_hint_echo("")
+
+
 def test_fake_provider_only_transcribes_voice_lab(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(speech, "override", None)
     monkeypatch.setattr(speech.settings, "stt_provider", "fake")

@@ -776,7 +776,7 @@ def _read(f: FieldDefinition, message: Inbound, ctx: EngineContext) -> tuple[Any
         return copy.TYPE_INSTEAD  # the admin turned voice off for this question (roadmap 2.10)
     if message.media and message.media.kind == "voice" and f.type != "voice":
         if not _heard(message):
-            return copy.VOICE_LATER  # not transcribed: no speech provider, or it failed
+            return _voice_unheard(message)
     raw = strip_emoji(message.text or "")
     if f.type in ("short_text", "long_text"):
         cleaned = raw.strip()
@@ -844,6 +844,17 @@ def _heard(message: Inbound) -> bool:
     """A voice note with its transcript, answering a question (roadmap 12.7)."""
     media = message.media
     return media is not None and media.kind == "voice" and bool((message.text or "").strip())
+
+
+def _voice_unheard(message: Inbound) -> str:
+    """Why a voice note did not answer: say which, so the worker knows whether to resend."""
+    if message.spoken:
+        return copy.VOICE_EMPTY  # transcribed, but no words in it
+    if message.voice_status == "off":
+        return copy.VOICE_OFF
+    if message.voice_status == "failed":
+        return copy.VOICE_FAILED
+    return copy.VOICE_LATER
 
 
 def _unreadable(f: FieldDefinition, message: Inbound, reason: str) -> bool:

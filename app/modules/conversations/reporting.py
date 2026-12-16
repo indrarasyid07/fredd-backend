@@ -277,7 +277,11 @@ def to_inbound(message: Message) -> Inbound | None:
         # A camera-page photo has only the stored copy.
         ref = message.media_key or f"telegram:{p['file_id']}"
         group = p.get("media_group_id")
-        return Inbound(media=Media(message.kind, ref, str(group) if group else None))  # type: ignore[arg-type]
+        status = p.get("voice_status")
+        return Inbound(
+            media=Media(message.kind, ref, str(group) if group else None),  # type: ignore[arg-type]
+            voice_status=str(status) if status else None,
+        )
     return None
 
 

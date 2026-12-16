@@ -255,18 +255,33 @@ async def _store_media(
     if assignment is None:
         return
     data = await media.store(client, message, assignment.workspace_id)
-    if message.kind == "voice" and data is not None:
-        form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
-        if (form.settings or {}).get("input_mode") == "voice":
-            await client.typing(chat.chat_id)  # transcribing takes a few seconds
-            await _transcribe(message, data)
-        elif speech.transcribes_every_voice_note():
-            # Any other topic: the voice note answers the open question like typed text, when
-            # the organization lets its agent take voice notes (Pengaturan agent).
-            agent = await agent_settings.get_settings(db, assignment.workspace_id)
-            if agent.voice_and_photos:
-                await client.typing(chat.chat_id)
-                await _transcribe(message, data, as_answer=True)
+    if message.kind != "voice":
+        return
+    if data is None:  # the download failed: nothing to transcribe
+        _voice_status(message, "failed")
+        return
+    form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
+    if (form.settings or {}).get("input_mode") == "voice":
+        await client.typing(chat.chat_id)  # transcribing takes a few seconds
+        await _transcribe(message, data)
+        return
+    # Any other topic: the voice note answers the open question like typed text, when the
+    # server has a speech provider and the organization lets its agent take voice notes
+    # (Pengaturan agent). Otherwise the bot says voice is not on for this topic.
+    if not speech.transcribes_every_voice_note():
+        _voice_status(message, "off")
+        return
+    agent = await agent_settings.get_settings(db, assignment.workspace_id)
+    if not agent.voice_and_photos:
+        _voice_status(message, "off")
+        return
+    await client.typing(chat.chat_id)
+    await _transcribe(message, data, as_answer=True)
+
+
+def _voice_status(message: Message, status: str) -> None:
+    """Why the voice note has no transcript (Inbound.voice_status)."""
+    message.payload = {**message.payload, "voice_status": status}
 
 
 async def _transcribe(message: Message, audio: bytes, *, as_answer: bool = False) -> None:
@@ -278,6 +293,7 @@ async def _transcribe(message: Message, audio: bytes, *, as_answer: bool = False
         transcript = await speech.get_speech_to_text().transcribe(audio, content_type)
     except Exception:  # any provider failure: never lose the message over it
         logger.warning("voice note not transcribed", exc_info=True)
+        _voice_status(message, "failed")
         return
     message.payload = {
         **message.payload,
