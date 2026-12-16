@@ -39,6 +39,19 @@ AGENT_PAUSED = (
 THREE_FAILS = "Saya masih belum paham jawabannya. Pilih salah satu di bawah ya."
 TYPE_INSTEAD = "Untuk yang ini, tolong diketik saja jawabannya ya."
 VOICE_LATER = "Pesan suaranya belum bisa saya baca untuk yang ini. Tolong diketik saja ya."
+# Why a spoken answer was not read (roadmap 12.7): voice off for the topic, provider failure,
+# or a recording without speech. VOICE_LATER stays for chats that do not say why.
+VOICE_OFF = (
+    "Maaf, fitur pesan suara belum aktif untuk topik ini, jadi rekaman Anda belum bisa saya "
+    "dengar. Tolong ketik jawabannya ya."
+)
+VOICE_FAILED = (
+    "Maaf, rekaman suaranya gagal saya proses. Coba kirim ulang, atau ketik jawabannya ya."
+)
+VOICE_EMPTY = (
+    "Saya tidak menangkap ucapan apa pun di rekaman itu. Coba rekam ulang lebih dekat ke "
+    "mikrofon, atau ketik jawabannya ya."
+)
 # Put on a thank-you after a report as a reaction, not sent as a message (Outbound.reaction).
 THUMBS_UP = "👍"
 ALREADY_SAVED = "Laporannya sudah saya simpan. Kalau mau lapor lagi, ketik *mulai*."

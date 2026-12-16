@@ -71,6 +71,10 @@ class Inbound:
     # A language model's reading of a free-text reply against the open question (after
     # `Step.check_reply`): "answer", or "wait", "question" or "chatter" when it is not one.
     ai_kind: str | None = None
+    # Why a voice note has no transcript, so the bot can say so: "off" (voice is not turned on
+    # for this topic: no speech provider, or the organization turned it off) or "failed" (the
+    # provider or the download failed). None when unknown (simulator, test chats).
+    voice_status: str | None = None
 
 
 # --- Out ----------------------------------------------------------------------------------------
