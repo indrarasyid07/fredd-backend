@@ -102,7 +102,9 @@ def test_photo_question_gets_the_camera_button() -> None:
 
 def test_no_camera_button_without_an_https_page(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Settings, "telegram_camera_url", property(lambda self: ""))
-    assert telegram.reply_markup(Outbound("Foto lahannya", ask_photo=True)) is None
+    assert telegram.reply_markup(Outbound("Foto lahannya", ask_photo=True)) == {
+        "remove_keyboard": True
+    }
 
 
 async def test_the_photo_question_asks_for_the_camera(

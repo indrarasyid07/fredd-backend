@@ -179,7 +179,9 @@ def reply_markup(out: Outbound) -> dict[str, Any] | None:
             "resize_keyboard": True,
             "one_time_keyboard": True,
         }
-    return None
+    # A reply keyboard stays until a message removes it; one_time_keyboard only collapses it after
+    # a tap. Without this the location button follows the worker through every later question.
+    return {"remove_keyboard": True}
 
 
 def _camera_row(out: Outbound) -> list[list[dict[str, Any]]]:

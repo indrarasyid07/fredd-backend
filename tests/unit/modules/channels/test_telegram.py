@@ -114,6 +114,10 @@ def test_location_request_keyboard() -> None:
     assert markup["keyboard"][0][0]["request_location"] is True
 
 
+def test_plain_message_removes_the_location_keyboard() -> None:
+    assert reply_markup(Outbound("2/5 Berapa luasnya?")) == {"remove_keyboard": True}
+
+
 # --- Bot API calls ------------------------------------------------------------------------------
 
 TOKEN = "123456:SECRET-TOKEN"
@@ -134,7 +138,12 @@ async def test_send_posts_html_and_returns_the_message_id() -> None:
     assert await client.send("700100200", Outbound("Luas *2 ha*")) == "77"
     sent = json.loads(seen[0].content)
     assert seen[0].url.path == f"/bot{TOKEN}/sendMessage"
-    assert sent == {"chat_id": "700100200", "text": "Luas <b>2 ha</b>", "parse_mode": "HTML"}
+    assert sent == {
+        "chat_id": "700100200",
+        "text": "Luas <b>2 ha</b>",
+        "parse_mode": "HTML",
+        "reply_markup": {"remove_keyboard": True},
+    }
 
 
 async def test_api_error_keeps_the_code_but_never_the_token() -> None:
