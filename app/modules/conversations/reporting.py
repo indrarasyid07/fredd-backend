@@ -12,6 +12,7 @@ reply rows commit together.
 
 import datetime as dt
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field, replace
 from zoneinfo import ZoneInfo
@@ -80,7 +81,13 @@ _STOP_REPORT = {"stop", "/stop", "keluar", "/keluar"}
 _CANCEL = {"batal", "/batal", "batalkan"}
 _TOPIC = {"topik", "/topik", "ganti topik"}
 _RESTART = {"mulai ulang", "/ulang", "ulang dari awal"}
-_HELP_LIST = {"bantuan", "/bantuan", "help", "/help"}
+_HELP_LIST = {
+    "bantuan", "/bantuan", "help", "/help", "menu", "/menu", "perintah", "/perintah",
+    "daftar perintah",
+}  # fmt: skip
+# Outside a report, a sentence about the menu ("menu ada apa saja ya") also gets the list.
+# Mid-report it stays an answer: "menu" may be what a question asks for.
+_MENU_QUESTION = re.compile(r"^(menu|perintah)\b|\b(menu|perintah)(nya)? (apa|ada apa)\b")
 _START = {"mulai", "/mulai", "/start", "start", "lapor", "laporan baru"}
 _PROGRESS = {"rekap", "/rekap", "progres", "progress", "laporan saya", "rekap laporan"}
 _DRAFT = ("asking", "confirming_summary")
@@ -328,7 +335,7 @@ async def _command(run: _Run, inbound: Inbound) -> list[Outbound] | None:
     if button == RESUME:
         return await _engine(run, Inbound(text="lanjut"))
 
-    if text in _HELP_LIST:
+    if text in _HELP_LIST or (state.status not in _DRAFT and _MENU_QUESTION.search(text)):
         return [Outbound(copy.HELP_TEXT, (Button(copy.HELP, "help"),))]
     if text in _PROGRESS:
         return [Outbound(await _progress(run, state))]
