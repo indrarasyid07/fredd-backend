@@ -2,12 +2,16 @@
 checked with the form's description and the reported numbers, never its free text."""
 
 import json
+from decimal import Decimal
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ai import vision
+from app.modules.ai.models import AiCall
 from app.modules.auth.models import User
 from app.modules.extension_workers.models import ExtensionWorker
 from app.modules.forms import service as forms
@@ -15,7 +19,7 @@ from app.modules.forms.models import FormVersion
 from app.modules.forms.schemas import FormDefinition
 from app.modules.reports import photo_checks
 from app.modules.reports import service as reports
-from app.modules.reports.models import ReportPhoto
+from app.modules.reports.models import Report, ReportPhoto
 from app.modules.workspaces.models import Workspace
 from scripts import demo_structures
 from tests.conftest import MemoryStorage
@@ -38,13 +42,9 @@ class FakeChecker:
         return "Perlu dicek (berbeda dengan laporan): layar alat menunjukkan pH 7,4."
 
 
-async def test_lab_photo_is_checked_against_the_reported_values(
-    db: AsyncSession,
-    organization: Workspace,
-    user: User,
-    media_store: MemoryStorage,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def _lab_report(
+    db: AsyncSession, organization: Workspace, user: User, media_store: MemoryStorage
+) -> Report:
     definition = FormDefinition.model_validate(LAB["definition"])
     form = await forms.create_form(
         db, organization.id, user.id, LAB["name"], definition, description=LAB["description"]
@@ -67,6 +67,17 @@ async def test_lab_photo_is_checked_against_the_reported_values(
         conversation_id=None,
         answers={"nomor_sampel": "S-2041", "ph": "6.8", "suhu": "25", "foto_sampel": [key]},
     )
+    return report
+
+
+async def test_lab_photo_is_checked_against_the_reported_values(
+    db: AsyncSession,
+    organization: Workspace,
+    user: User,
+    media_store: MemoryStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    report = await _lab_report(db, organization, user, media_store)
     checker = FakeChecker()
     monkeypatch.setattr(vision, "override", checker)
 
@@ -79,3 +90,34 @@ async def test_lab_photo_is_checked_against_the_reported_values(
     assert list(context.answers) == ["pH: 6,8", "Suhu: 25 °C"]  # no free text (sample, names)
     photo = await db.scalar(select(ReportPhoto))
     assert photo is not None and photo.ai_note is not None and "7,4" in photo.ai_note
+
+
+class _Completions:
+    async def create(self, **kwargs: Any) -> Any:
+        content = json.dumps({"issue": "mismatch", "note": "layar alat menunjukkan pH 7,4."})
+        message = SimpleNamespace(content=content, refusal=None)
+        usage = SimpleNamespace(prompt_tokens=400, completion_tokens=30, prompt_tokens_details=None)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=message)], usage=usage
+        )
+
+
+async def test_the_check_is_saved_in_the_ai_call_log_for_its_report(
+    db: AsyncSession,
+    organization: Workspace,
+    user: User,
+    media_store: MemoryStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    report = await _lab_report(db, organization, user, media_store)
+    client = SimpleNamespace(chat=SimpleNamespace(completions=_Completions()))
+    checker = vision.OpenAIPhotoChecker(client, "gpt-5.4-mini")  # type: ignore[arg-type]
+    monkeypatch.setattr(vision, "override", checker)
+
+    assert await photo_checks.check_report_photos(db, organization.id, report.id) == 1
+
+    call = await db.scalar(select(AiCall))
+    assert call is not None
+    assert (call.origin, call.job, call.status) == ("job", "photo_check", "ok")
+    assert (call.report_id, call.conversation_id) == (report.id, None)
+    assert call.cost_usd == Decimal("0.000435")  # 400 × 0.75 + 30 × 4.50, per million

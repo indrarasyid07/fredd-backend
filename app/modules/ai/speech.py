@@ -10,7 +10,7 @@ import openai
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.modules.ai import openai_client
+from app.modules.ai import calls, openai_client
 from app.modules.ai.speech_hints import DEFAULT, SpeechHint, words
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,12 @@ class SpeechToText(Protocol):
     name: str
 
     async def transcribe(
-        self, audio: bytes, content_type: str, language: str = "id", hint: SpeechHint | None = None
+        self,
+        audio: bytes,
+        content_type: str,
+        language: str = "id",
+        hint: SpeechHint | None = None,
+        seconds: float | None = None,
     ) -> Transcript: ...
 
 
@@ -49,7 +54,12 @@ class FakeSpeechToText:
     name = "fake"
 
     async def transcribe(
-        self, audio: bytes, content_type: str, language: str = "id", hint: SpeechHint | None = None
+        self,
+        audio: bytes,
+        content_type: str,
+        language: str = "id",
+        hint: SpeechHint | None = None,
+        seconds: float | None = None,
     ) -> Transcript:
         audio = audio.removeprefix(FAKE_AUDIO_PREFIX)
         return Transcript(audio.decode("utf-8", errors="replace").strip(), language, self.name)
@@ -75,17 +85,38 @@ class OpenAISpeechToText:
         self._model = model
 
     async def transcribe(
-        self, audio: bytes, content_type: str, language: str = "id", hint: SpeechHint | None = None
+        self,
+        audio: bytes,
+        content_type: str,
+        language: str = "id",
+        hint: SpeechHint | None = None,
+        seconds: float | None = None,
     ) -> Transcript:
+        """`seconds`: the recording's length as the chat gave it, for models billed by time."""
         hint = hint or DEFAULT
         ext = _EXTENSIONS.get(content_type.split(";")[0].strip(), "ogg")
-        result = await self._client.audio.transcriptions.create(
-            model=self._model,
-            file=(f"voice.{ext}", audio, content_type),
-            language=language,
-            # The words this voice note likely holds: the topic's options, units, local names.
-            prompt=hint.text,
-        )
+        timer = calls.Timer()
+        endpoint = calls.endpoint_of(self._client)
+        # The hint differs per voice note; its wording is versioned through DEFAULT's.
+        prompt = calls.prompt_version(DEFAULT.text, "speech")
+        try:
+            result = await self._client.audio.transcriptions.create(
+                model=self._model,
+                file=(f"voice.{ext}", audio, content_type),
+                language=language,
+                # The words this voice note likely holds: the topic's options, units, names.
+                prompt=hint.text,
+            )
+        except Exception as exc:
+            calls.record(
+                "speech", endpoint=endpoint, model=self._model, prompt=prompt, timer=timer,
+                status="failed", error=exc, usage=calls.Usage(audio_seconds=seconds),
+            )  # fmt: skip
+            raise
+        calls.record(
+            "speech", endpoint=endpoint, model=self._model, prompt=prompt, timer=timer,
+            status="ok", usage=calls.transcription_usage(result, seconds),
+        )  # fmt: skip
         text = result.text.strip()
         if is_hint_echo(text, hint):
             # Short or quiet audio: the model returns the prompt instead of speech. Saving it

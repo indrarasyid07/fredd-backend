@@ -3084,6 +3084,90 @@
         }
       }
     },
+    "/api/v1/agent/ai-usage": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Ai Usage",
+        "description": "The organization's AI call log over the last `days`: calls, failures, cost (chat and\nbackground jobs, the test chat apart), cost per report, median speed per job, what workers\ndid with the models' answers, and cost per model. Admin only.",
+        "operationId": "ai_usage_api_v1_agent_ai_usage_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me.",
+              "title": "X-Workspace-Id"
+            },
+            "description": "Workspace aktif; harus salah satu `memberships` dari /auth/me."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AiUsageOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/analytics/summary": {
       "get": {
         "tags": [
@@ -15756,6 +15840,200 @@
         ],
         "title": "AiError"
       },
+      "AiUsageJobOut": {
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "answer",
+              "sentence",
+              "photo_read",
+              "explain",
+              "reply_check",
+              "speech",
+              "photo_check"
+            ],
+            "title": "Job"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "median_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Latency Ms"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/OutcomesOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "calls",
+          "failed",
+          "median_latency_ms",
+          "cost_usd",
+          "outcomes"
+        ],
+        "title": "AiUsageJobOut"
+      },
+      "AiUsageModelOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "endpoint",
+          "calls",
+          "cost_usd",
+          "unpriced_calls"
+        ],
+        "title": "AiUsageModelOut"
+      },
+      "AiUsageOut": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AiUsageTotalsOut"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/OutcomesOut"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/AiUsageJobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AiUsageModelOut"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "since",
+          "totals",
+          "outcomes",
+          "jobs",
+          "models"
+        ],
+        "title": "AiUsageOut"
+      },
+      "AiUsageTotalsOut": {
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "test_cost_usd": {
+            "type": "number",
+            "title": "Test Cost Usd"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "audio_seconds": {
+            "type": "number",
+            "title": "Audio Seconds"
+          },
+          "reports": {
+            "type": "integer",
+            "title": "Reports"
+          },
+          "cost_per_report_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Report Usd"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls",
+          "failed",
+          "cost_usd",
+          "test_cost_usd",
+          "input_tokens",
+          "output_tokens",
+          "audio_seconds",
+          "reports",
+          "cost_per_report_usd",
+          "unpriced_calls"
+        ],
+        "title": "AiUsageTotalsOut"
+      },
       "AnalyticsChannelsOut": {
         "properties": {
           "total": {
@@ -16342,6 +16620,54 @@
           "meta"
         ],
         "title": "ApiResponse[AiDiagnosticsOut]"
+      },
+      "ApiResponse_AiUsageOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiUsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "errors",
+          "meta"
+        ],
+        "title": "ApiResponse[AiUsageOut]"
       },
       "ApiResponse_AnalyticsSummaryOut_": {
         "properties": {
@@ -26547,6 +26873,43 @@
         ],
         "title": "OperatingHours",
         "description": "Working days (1 = Monday ... 7 = Sunday) and hours."
+      },
+      "OutcomesOut": {
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "default": 0
+          },
+          "changed": {
+            "type": "integer",
+            "title": "Changed",
+            "default": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected",
+            "default": 0
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped",
+            "default": 0
+          },
+          "accepted_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Pct"
+          }
+        },
+        "type": "object",
+        "title": "OutcomesOut"
       },
       "Pagination": {
         "properties": {

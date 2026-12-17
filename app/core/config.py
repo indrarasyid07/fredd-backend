@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     # Empty = api.openai.com; set for Azure OpenAI or another OpenAI-compatible endpoint.
     openai_base_url: str = ""
     llm_model: str = "gpt-5.4-mini"
+    # Model prices beyond OpenAI's in ai/prices.py, as JSON ({"<model>": {"input": …, "output":
+    # …}} per 1M tokens, or {"per_minute": …}); for the AI call log's cost.
+    ai_prices: str = ""
     # Per-job models, so each job can use the cheapest model that does it well. Empty = LLM_MODEL.
     # Both must accept images: the first reads receipts and slips (small print), the second
     # only judges a report photo (blurry, dark, off topic).

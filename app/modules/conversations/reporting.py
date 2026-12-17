@@ -14,7 +14,9 @@ import datetime as dt
 import logging
 import re
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +30,7 @@ from app.modules.agent import service as agent_settings
 from app.modules.agent.rules_schemas import EscalationRule
 from app.modules.agent.schemas import AgentSettings
 from app.modules.ai import answers, vision
+from app.modules.ai import calls as ai_calls
 from app.modules.audit import service as audit
 from app.modules.channels.models import Channel
 from app.modules.conversations import escalation, joining, media, reminders, repository
@@ -75,6 +78,11 @@ LEAVE_PREFIX, LEAVE_YES_PREFIX = "leave:", "leave-yes:"
 NEW_REPORTS = "conversations.new_reports"
 # `db.info` key: how to show "typing…" in this chat (set by the service per run).
 TYPING = "conversations.typing"
+# The AI call log id (ai.calls) of a voice note's transcription, in the message payload.
+AI_CALL = "ai_call"
+# In a value waiting for the worker's "Ya" (pending, batch, ai_suggested): the AI calls that gave
+# it, so what the worker does with it is recorded on them (`_ai_outcomes`).
+_CALLS = "calls"
 
 _STOP = {"berhenti", "/berhenti"}
 # Not an opt-out: someone typing "stop" mostly means this report. "berhenti" is the opt-out.
@@ -121,7 +129,14 @@ async def handle(db: AsyncSession, chat: joining.Chat, message: Message) -> list
     paused = await agent_pause.paused_since(db, run.conversation.workspace_id)
     if paused is not None:
         return _paused_reply(run, paused)
-    replies = await _handle(run, message, back_to)
+    conversation = run.conversation
+    before = _waiting(ConversationState.from_json(conversation.state))
+    with ai_calls.scope(db, conversation.workspace_id, "chat", conversation_id=conversation.id):
+        replies = await _handle(run, message, back_to)
+    # What the worker did with the models' values that were waiting for "Ya", whichever way the
+    # message went (an answer, "batal", "ulang", stopping the topic).
+    after = ConversationState.from_json(conversation.state)
+    await ai_calls.decide(db, _ai_outcomes(before, after))
     # The worker wrote: an open draft gets a fresh reminder, anything else none (roadmap 7.1).
     await reminders.schedule(db, run.conversation, message.channel_sent_at or now_utc())
     return replies
@@ -496,25 +511,34 @@ async def _engine(
     if closed is not None:
         return [closed]
     ctx = await _context(run)
+    waiting = _waiting(current)
+    # Values from a model call, to tag once the step is final: (call id, field keys).
+    given: list[tuple[str, set[str]]] = []
     step = machine.handle(current, inbound, ctx)
     if step.unread_many and inbound.text and run.agent.read_free_answers:
         # "Jawab sekaligus": one reading of the whole message for every field it may answer, in
         # place of reading the open question alone. When it finds nothing, the checks below
         # still run on the rules' step.
         await _show_typing(run.db)
+        mark = ai_calls.last_call()
         values = await _ai_sentence(ctx, step.unread_many, inbound.text, current.step)
         if values:
+            _given(given, mark, values)
             inbound = replace(inbound, ai_values=values)
             step = machine.handle(current, inbound, ctx)
     if step.unread is not None and inbound.text and run.agent.read_free_answers:
         await _show_typing(run.db)
+        mark = ai_calls.last_call()
         rewrite = await _ai_reading(ctx, step.unread, inbound.text)
         if rewrite is not None:
+            _given(given, mark, [step.unread])
             step = machine.handle(current, replace(inbound, ai_text=rewrite), ctx)
     elif step.unread_voice and inbound.text and run.agent.read_free_answers:
         await _show_typing(run.db)
+        mark = ai_calls.last_call()
         values = await _ai_sentence(ctx, step.unread_voice, inbound.text)
         if values:
+            _given(given, mark, values)
             step = machine.handle(current, replace(inbound, ai_values=values), ctx)
     elif step.off_script and inbound.text and run.agent.read_free_answers:
         await _show_typing(run.db)
@@ -525,10 +549,100 @@ async def _engine(
         step = await _checked(run, ctx, current, inbound, step, step.check_reply)
     elif step.read_photo and run.agent.voice_and_photos:
         await _show_typing(run.db)
+        mark = ai_calls.last_call()
         photo_values = await _ai_photo(ctx, step.read_photo, step.read_keys)
         if photo_values is not None:  # {} = read, nothing found: the engine says so
+            _given(given, mark, photo_values)
             step = machine.handle(current, replace(inbound, ai_values=photo_values), ctx)
+    heard = run.message.payload.get(AI_CALL) if inbound.spoken else None
+    _tag(step.state, given, waiting, heard=str(heard) if heard else None)
     return await _apply(run, step, ctx)
+
+
+# --- What the worker did with a model's values (AI call log, ai.calls) ------------------------
+
+_DRAFT = ("asking", "confirming_summary")
+
+
+def _given(given: list[tuple[str, set[str]]], mark: object, keys: Iterable[str]) -> None:
+    """The values for `keys` came from the call made since `mark` (the last call before it)."""
+    call = ai_calls.last_call()
+    if call is not None and call != mark:
+        given.append((str(call), set(keys)))
+
+
+def _entries(state: ConversationState) -> list[tuple[str, dict[str, Any]]]:
+    """Every value waiting for the worker's "Ya", with its field key."""
+    found: list[tuple[str, dict[str, Any]]] = []
+    if state.pending and isinstance(state.pending.get("field"), str):
+        found.append((state.pending["field"], state.pending))
+    for entry in (state.batch or {}).get("values", []):
+        if isinstance(entry, dict) and isinstance(entry.get("key"), str):
+            found.append((entry["key"], entry))
+    for key, entry in state.ai_suggested.items():
+        if isinstance(entry, dict):
+            found.append((key, entry))
+    return found
+
+
+@dataclass(frozen=True)
+class _Waiting:
+    """Before the message: the tagged values waiting for "Ya" ((call, field) → value), the
+    fields with any value waiting, and the answers so far."""
+
+    tagged: dict[tuple[str, str], Any]
+    keys: frozenset[str]
+    answers: dict[str, Any]
+
+
+def _waiting(state: ConversationState) -> _Waiting:
+    entries = _entries(state)
+    tagged = {
+        (str(call), key): entry.get("value")
+        for key, entry in entries
+        for call in entry.get(_CALLS) or []
+    }
+    return _Waiting(tagged, frozenset(key for key, _ in entries), dict(state.answers))
+
+
+def _tag(
+    state: ConversationState,
+    given: list[tuple[str, set[str]]],
+    before: _Waiting,
+    *,
+    heard: str | None,
+) -> None:
+    """Mark the values now waiting for "Ya" with the calls that gave them: a reading's fields,
+    and every value new since the message when it was a transcribed voice note."""
+    for key, entry in _entries(state):
+        tags = {str(c) for c in entry.get(_CALLS) or []}
+        tags.update(call for call, keys in given if key in keys)
+        if heard is not None and key not in before.keys:
+            tags.add(heard)
+        if tags:
+            entry[_CALLS] = sorted(tags)
+
+
+def _ai_outcomes(
+    before: _Waiting, after: ConversationState
+) -> dict[uuid.UUID, dict[str, ai_calls.Outcome]]:
+    """For each tagged value no longer waiting: kept (saved as given), changed (the field saved
+    with another value), rejected (the field still open), or dropped (the draft was reset,
+    finished or left without it)."""
+    still = {(call, key) for key, e in _entries(after) for call in e.get(_CALLS) or []}
+    reset = bool(before.answers) and not set(before.answers) <= set(after.answers)
+    decided: dict[uuid.UUID, dict[str, ai_calls.Outcome]] = {}
+    for (call, key), value in before.tagged.items():
+        if (call, key) in still:
+            continue
+        if key in after.answers and not reset:
+            outcome: ai_calls.Outcome = "kept" if after.answers[key] == value else "changed"
+        elif reset or after.status not in _DRAFT:
+            outcome = "dropped"
+        else:
+            outcome = "rejected"
+        decided.setdefault(uuid.UUID(call), {})[key] = outcome
+    return decided
 
 
 async def _checked(

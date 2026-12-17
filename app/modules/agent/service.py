@@ -34,6 +34,7 @@ from app.modules.agent.schemas import (
     TestAnswerOut,
 )
 from app.modules.ai import answers, openai_client
+from app.modules.ai import calls as ai_calls
 from app.modules.audit import service as audit
 from app.modules.conversations.engine import copy, machine
 from app.modules.conversations.engine.types import (
@@ -223,7 +224,23 @@ async def _replay(
     agent: AgentSettings,
     messages: list[ChatInput],
 ) -> tuple[list[ChatTurnOut], ConversationState, int | None]:
-    """Turns, the final state, and the index of the message that saved the report (if any)."""
+    """Turns, the final state, and the index of the message that saved the report (if any).
+    The models it calls are paid for like the chat's: saved in the AI call log as "test"."""
+    with ai_calls.scope(db, workspace_id, "test") as made:
+        replayed = await _turns(db, workspace_id, form, definition, agent, messages)
+    if made.made:
+        await db.commit()
+    return replayed
+
+
+async def _turns(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    form: Form,
+    definition: FormDefinition,
+    agent: AgentSettings,
+    messages: list[ChatInput],
+) -> tuple[list[ChatTurnOut], ConversationState, int | None]:
     tz = ZoneInfo(await workspaces_repo.get_timezone(db, workspace_id) or "Asia/Jakarta")
     voice_mode = (form.settings or {}).get("input_mode") == "voice"
     ctx = EngineContext(

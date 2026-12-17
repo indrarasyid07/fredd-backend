@@ -16,8 +16,9 @@ from app.modules.agent.schemas import (
     AgentTestOut,
 )
 from app.modules.agent.stats_schemas import AgentStatsOut
-from app.modules.ai import diagnostics
+from app.modules.ai import diagnostics, usage
 from app.modules.ai.diagnostics import AiDiagnosticsOut, Check
+from app.modules.ai.usage import AiUsageOut
 
 router = APIRouter()
 
@@ -137,3 +138,19 @@ async def ai_diagnostics(
     settings. Admin only; the settings and errors are the server's, not the organization's."""
     del member
     return ok(await diagnostics.diagnose(check or []))
+
+
+@router.get(
+    "/ai-usage",
+    response_model=ApiResponse[AiUsageOut],
+    responses={401: _ERR, 403: _ERR, 422: _ERR},
+)
+async def ai_usage(
+    member: AdminMember,
+    db: DB,
+    days: Annotated[int, Query(ge=1, le=90)] = 30,
+):
+    """The organization's AI call log over the last `days`: calls, failures, cost (chat and
+    background jobs, the test chat apart), cost per report, median speed per job, what workers
+    did with the models' answers, and cost per model. Admin only."""
+    return ok(await usage.usage(db, member.workspace_id, days))
