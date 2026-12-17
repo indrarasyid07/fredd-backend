@@ -1,6 +1,8 @@
 """GET /agent/ai-diagnostics: why voice notes or AI reading fail on a server, readable by an
 admin without shell access. Keys never appear; the provider's own message does."""
 
+from typing import Any
+
 import httpx2
 import openai
 import pytest
@@ -29,14 +31,18 @@ def _auth_error() -> openai.AuthenticationError:
 class _FailingSpeech:
     name = "openai"
 
-    async def transcribe(self, audio: bytes, content_type: str, language: str = "id") -> Transcript:
+    async def transcribe(
+        self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+    ) -> Transcript:
         raise _auth_error()
 
 
 class _Speech:
     name = "openai"
 
-    async def transcribe(self, audio: bytes, content_type: str, language: str = "id") -> Transcript:
+    async def transcribe(
+        self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+    ) -> Transcript:
         assert content_type == "audio/wav" and audio.startswith(b"RIFF")
         return Transcript("", language, self.name)
 

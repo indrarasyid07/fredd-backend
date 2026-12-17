@@ -222,3 +222,9 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Konteks:** Fase 3 jawab sekaligus membuat kalimat di ringkasan ("luasnya 3 ha bukan 2") mengubah jawaban. Fase 1 dan 2 selalu menunggu "Ya" sebelum menyimpan nilai dari satu pesan.
 - **Keputusan:** Di ringkasan, perubahan langsung dipakai dan ringkasan baru ditampilkan dengan kalimat "Sudah saya ubah: …". Ringkasan itu yang menjadi konfirmasi: tidak ada yang terkirim sebelum penyuluh menekan **Kirim**, dan ia bisa mengubah lagi dengan kalimat atau tombol **Ubah jawaban**.
 - **Akibat:** Satu ketukan lebih sedikit per koreksi, tanpa nilai yang tersimpan diam-diam, karena laporan belum terkirim. Perubahan di ringkasan belum dicatat sebagai kejadian Aktivitas tersendiri.
+
+### B-XXX — Petunjuk kosakata STT dari struktur dan data milik organisasi (17 Desember 2026)
+
+- **Konteks:** Model STT menulis kata umum yang mirip untuk nama lokal, nama kelompok tani, dan label pilihan, sehingga jawaban tidak cocok dengan pilihan. Petunjuk sebelumnya satu kalimat tetap ("padi, jagung, cabai…") untuk semua organisasi.
+- **Keputusan:** Petunjuk disusun per pesan suara dari struktur topik, pertanyaan yang sedang ditanyakan (paling akhir), jawaban penyuluh sendiri di laporan terakhir, dan data rujukan milik organisasi (kelompok tani, komoditas, beserta alias). Baris platform tidak ikut. Nama subjek (daftar petani, pasien) **tidak** dikirim: satu pesan suara akan membuka puluhan nama orang lain ke penyedia STT, padahal hanya satu yang diucapkan.
+- **Akibat:** Admin memperbaiki salah dengar dengan menambah data rujukan sendiri (nama kelompok tani, alias komoditas seperti "pari") atau `voice_cues` dan `unit_aliases` pada isian, tanpa perubahan kode. Petunjuk berupa teks biasa, jadi tetap berlaku saat pindah ke Whisper di Groq. Pencocokan nama subjek dengan ejaan yang mirip tetap dikerjakan aturan setelah transkripsi.

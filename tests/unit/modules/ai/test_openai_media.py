@@ -9,7 +9,7 @@ import httpx2
 import openai
 import pytest
 
-from app.modules.ai import openai_client, speech, vision
+from app.modules.ai import openai_client, speech, speech_hints, vision
 from app.modules.ai.speech import OpenAISpeechToText
 from app.modules.ai.vision import OpenAIPhotoChecker, PhotoContext, as_note, describe, image_type
 
@@ -52,14 +52,14 @@ async def test_transcribes_a_voice_note_in_indonesian() -> None:
 
 async def test_an_echoed_prompt_hint_is_no_speech() -> None:
     # Short or quiet audio: gpt-4o-mini-transcribe answers with the prompt it was given.
-    recorder = _Recorder(SimpleNamespace(text=speech.TRANSCRIPTION_HINT))
+    recorder = _Recorder(SimpleNamespace(text=speech_hints.DEFAULT.text))
     client = SimpleNamespace(audio=SimpleNamespace(transcriptions=recorder))
     stt = OpenAISpeechToText(client, "gpt-4o-mini-transcribe")  # type: ignore[arg-type]
     assert (await stt.transcribe(b"OggS\x00audio", "audio/ogg")).text == ""
 
 
 def test_hint_echo_needs_a_long_run_of_the_hint() -> None:
-    assert speech.is_hint_echo(speech.TRANSCRIPTION_HINT)
+    assert speech.is_hint_echo(speech_hints.DEFAULT.text)
     assert speech.is_hint_echo("nama petani, luas lahan dalam hektar.")
     assert not speech.is_hint_echo("Padi.")
     assert not speech.is_hint_echo("Hama dan penyakit")

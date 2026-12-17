@@ -187,3 +187,19 @@ async def unit_aliases(
     """(unit code, name, aliases) of every unit the workspace sees."""
     query = select(_R.code, _R.value, _R.aliases).where(_visible(workspace_id), _R.type == "unit")
     return [(r[0] or r[1], r[1], list(r[2] or [])) for r in (await db.execute(query)).all()]
+
+
+async def own_names(
+    db: AsyncSession, workspace_id: uuid.UUID, types: Sequence[str], limit: int
+) -> list[tuple[str, list[str]]]:
+    """(name, aliases) of the workspace's own rows of these types, in the order of `types`,
+    most recently changed first."""
+    order = {t: i for i, t in enumerate(types)}
+    query = (
+        select(_R.type, _R.value, _R.aliases)
+        .where(_R.workspace_id == workspace_id, _R.type.in_(types))
+        .order_by(_R.updated_at.desc())
+        .limit(limit)
+    )
+    rows = sorted((await db.execute(query)).all(), key=lambda r: order[r[0]])
+    return [(r[1], list(r[2] or [])) for r in rows]

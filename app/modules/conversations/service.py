@@ -21,7 +21,7 @@ from app.core.redis import redis
 from app.core.time import now_utc
 from app.modules.agent import service as agent_settings
 from app.modules.ai import errors as ai_errors
-from app.modules.ai import speech
+from app.modules.ai import speech, speech_hints
 from app.modules.channels import send_limits
 from app.modules.channels import service as channels
 from app.modules.channels.models import Channel
@@ -38,8 +38,11 @@ from app.modules.conversations.engine import copy
 from app.modules.conversations.engine.types import Button, ConversationState, Outbound
 from app.modules.conversations.models import Conversation, Message
 from app.modules.extension_workers import service as workers
+from app.modules.extension_workers.models import FormAssignment
 from app.modules.extension_workers.schemas import ExtensionWorkerOut
 from app.modules.forms import service as forms
+from app.modules.forms.models import Form
+from app.modules.reference_data import service as reference_data
 from app.modules.reports import jobs as report_jobs
 from app.modules.reports import photo_checks
 from app.modules.workspaces import service as workspaces
@@ -272,7 +275,7 @@ async def _store_media(
     form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
     if (form.settings or {}).get("input_mode") == "voice":
         await client.typing(chat.chat_id)  # transcribing takes a few seconds
-        await _transcribe(message, data)
+        await _transcribe(message, data, await _speech_hint(db, assignment, form))
         return
     # Any other topic: the voice note answers the open question like typed text, when the
     # server has a speech provider and the organization lets its agent take voice notes
@@ -285,7 +288,7 @@ async def _store_media(
         _voice_status(message, "off")
         return
     await client.typing(chat.chat_id)
-    await _transcribe(message, data, as_answer=True)
+    await _transcribe(message, data, await _speech_hint(db, assignment, form), as_answer=True)
 
 
 def _voice_status(message: Message, status: str) -> None:
@@ -293,13 +296,50 @@ def _voice_status(message: Message, status: str) -> None:
     message.payload = {**message.payload, "voice_status": status}
 
 
-async def _transcribe(message: Message, audio: bytes, *, as_answer: bool = False) -> None:
+async def _speech_hint(
+    db: AsyncSession, assignment: FormAssignment, form: Form
+) -> speech_hints.SpeechHint:
+    """The words the voice note likely holds (speech_hints): the topic's fields, the question
+    being asked last, and the organization's own names. A hint that cannot be built is no
+    reason to lose the note: the general one is sent instead."""
+    try:
+        conversation = await repository.get_conversation(
+            db, assignment.extension_worker_id, assignment.form_id
+        )
+        state = ConversationState.from_json(conversation.state if conversation else None)
+        draft = state.status in ("asking", "confirming_summary")
+        version_id = (
+            conversation.form_version_id
+            if draft and conversation is not None and conversation.form_version_id is not None
+            else form.current_version_id
+        )
+        definition = (
+            (await forms.get_version_definition(db, form.workspace_id, version_id)).definition
+            if version_id is not None
+            else None
+        )
+        asking = state.step if state.status == "asking" else None
+        return speech_hints.build(
+            form.name,
+            definition,
+            asking=asking,
+            remembered=state.remembered.get(asking) if asking else None,
+            vocabulary=await reference_data.spoken_names(db, form.workspace_id),
+        )
+    except Exception:
+        logger.warning("speech hint not built, the general one is sent", exc_info=True)
+        return speech_hints.DEFAULT
+
+
+async def _transcribe(
+    message: Message, audio: bytes, hint: speech_hints.SpeechHint, *, as_answer: bool = False
+) -> None:
     """A voice note as text: a voice-mode topic's report sentence (Voice Lab, roadmap 12.3), or
     (`as_answer`) a spoken answer in any other topic (roadmap 12.7). A failing provider leaves
     the note untranscribed; the bot then asks to resend or type it."""
     content_type = str(message.payload.get("content_type") or "audio/ogg")
     try:
-        transcript = await speech.get_speech_to_text().transcribe(audio, content_type)
+        transcript = await speech.get_speech_to_text().transcribe(audio, content_type, hint=hint)
     except Exception as exc:  # any provider failure: never lose the message over it
         logger.warning("voice note not transcribed", exc_info=True)
         await ai_errors.record("speech", exc)

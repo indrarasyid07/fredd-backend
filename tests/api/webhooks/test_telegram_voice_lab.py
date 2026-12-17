@@ -12,13 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.time import now_utc
 from app.modules.ai import answers, speech
 from app.modules.ai import errors as ai_errors
-from app.modules.ai.speech import fake_voice_note
+from app.modules.ai.speech import Transcript, fake_voice_note
 from app.modules.conversations.engine import copy
 from app.modules.forms import service as forms
 from app.modules.forms.models import Form, FormVersion
 from app.modules.forms.schemas import FormDefinition
 from app.modules.join_codes import repository as join_code_repo
 from app.modules.join_codes.models import JoinCode
+from app.modules.reference_data.models import ReferenceData
 from app.modules.reports.models import Report, ReportPhoto
 from app.modules.workspaces.models import Workspace
 from scripts import demo_structures
@@ -130,7 +131,9 @@ async def test_failing_speech_provider_asks_to_resend(
     class Broken:
         name = "broken"
 
-        async def transcribe(self, audio: bytes, content_type: str, language: str = "id") -> Any:
+        async def transcribe(
+            self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+        ) -> Any:
             raise RuntimeError("provider down")
 
     await _join(chat, db, organization)
@@ -315,3 +318,66 @@ async def test_spoken_answer_is_read_while_the_storage_is_down(
     replies = await chat.voice("v1")
     assert any("S-1" in r for r in replies), replies  # heard and confirmed, not "gagal"
     assert copy.VOICE_FAILED not in replies
+
+
+class HintedSpeech(speech.FakeSpeechToText):
+    """A real provider that keeps the hint each voice note was sent with."""
+
+    def __init__(self) -> None:
+        self.hints: list[str] = []
+
+    async def transcribe(
+        self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+    ) -> Transcript:
+        self.hints.append(hint.text)
+        return await super().transcribe(audio, content_type, language, hint)
+
+
+async def test_a_spoken_answer_is_heard_with_the_question_and_the_organizations_names(
+    chat: LabChat,
+    db: AsyncSession,
+    organization: Workspace,
+    bot: FakeTelegram,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    heard = HintedSpeech()
+    monkeypatch.setattr(speech, "override", heard)
+    db.add_all(
+        [
+            ReferenceData(
+                workspace_id=organization.id,
+                type="farmer_group",
+                value="Poktan Sri Rejeki",
+                aliases=["sri rejeki"],
+            ),
+            # Platform words the speech model knows already: not hinted.
+            ReferenceData(workspace_id=None, type="commodity", code="hint-test", value="Sorgum"),
+        ]
+    )
+    await _join(chat, db, organization, mode="chat")
+    await chat.say("mulai")
+    bot.files["v1"] = fake_voice_note("S-1")
+    await chat.voice("v1")
+
+    (hint,) = heard.hints
+    assert hint.startswith("Laporan lapangan Uji Sampel Air:")
+    assert "Istilah: Poktan Sri Rejeki, sri rejeki." in hint and "Sorgum" not in hint
+    assert "Isian: pH; Suhu (°C, derajat)." in hint
+    assert hint.endswith("Pertanyaan: Nomor sampel? Kata: sampel.")  # what is asked goes last
+
+
+async def test_a_voice_lab_sentence_is_heard_with_every_field(
+    chat: LabChat,
+    db: AsyncSession,
+    organization: Workspace,
+    bot: FakeTelegram,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    heard = HintedSpeech()
+    monkeypatch.setattr(speech, "override", heard)
+    await _join(chat, db, organization)
+    bot.files["v1"] = fake_voice_note("sampel S-2041, pH 6,8, suhu 25 derajat")
+    await chat.voice("v1")
+    (hint,) = heard.hints
+    assert "Isian: Nomor sampel (sampel); pH; Suhu (°C, derajat)." in hint
+    assert "Pertanyaan" not in hint  # one sentence for the whole report
