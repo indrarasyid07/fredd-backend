@@ -71,6 +71,10 @@ class Inbound:
     # A language model's reading of a free-text reply against the open question (after
     # `Step.check_reply`): "answer", or "wait", "question" or "chatter" when it is not one.
     ai_kind: str | None = None
+    # The text sent with a photo, video or document ("Pak Slamet, 2 ha, terserang"). Kept apart
+    # from `text` so a caption is never taken for a command, a code or an answer to the open
+    # question; read only for the values it gives other fields (multi-answer-chat.md).
+    caption: str | None = None
     # Why a voice note has no transcript, so the bot can say so: "off" (voice is not turned on
     # for this topic: no speech provider, or the organization turned it off) or "failed" (the
     # provider or the download failed). None when unknown (simulator, test chats).
@@ -229,8 +233,9 @@ class ConversationState:
     batch: dict[str, Any] | None = None
     # The "Bisa juga dijawab sekaligus" hint was shown in this report.
     hinted: bool = False
-    # Values a language model read from a Voice Lab sentence or a photo, by field key ({value,
-    # display}); each becomes a "Ya / Ubah" confirmation when the bot reaches its field.
+    # Values a language model read from a Voice Lab sentence or a photo, or a photo's caption
+    # gave, by field key ({value, display}); each becomes a "Ya / Ubah" confirmation when the bot
+    # reaches its field.
     ai_suggested: dict[str, Any] = field(default_factory=dict)
     # Back to the summary after re-answering one field.
     editing: bool = False
@@ -238,6 +243,9 @@ class ConversationState:
     # came in, so the rest of that album joins them (conversation-engine.md "Foto sebelum mulai").
     held_media: list[str] = field(default_factory=list)
     media_group: str | None = None
+    # What the worker wrote before a topic was chosen (a message, or the caption of the photos
+    # held): read for its answers once the report starts (multi-answer-chat.md).
+    held_text: str | None = None
     # The media field an album sent on its question fills; photos of that album still arriving
     # after the field is full or answered stay with it (roadmap 3.5b).
     media_field: str | None = None
@@ -284,6 +292,10 @@ class Step:
     # Voice Lab: keys of the spoken fields a voice-mode sentence did not fill for sure. The
     # service may ask a language model and run the message again with `Inbound.ai_values`.
     unread_voice: tuple[str, ...] = ()
+    # "Jawab sekaligus": a long chat message the rules did not read whole may answer these
+    # fields (the open question first). The service may ask a language model to read it and run
+    # the message again with `Inbound.ai_values`; the values join the one confirmation.
+    unread_many: tuple[str, ...] = ()
     # "Baca struk dan foto": a photo the service may have read by a language model for the
     # fields in `read_keys`, then run the message again with `Inbound.ai_values`.
     read_photo: str | None = None

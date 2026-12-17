@@ -3,7 +3,8 @@
 for the effects (join codes, topic choice, saving the report) with in-memory data."""
 
 import datetime as dt
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.modules.conversations.engine import machine
@@ -69,6 +70,11 @@ class Simulator:
     multi_answers: bool = False
     agent: AgentVoice = field(default_factory=AgentVoice)
     read_together: list[ReadTogether] = field(default_factory=list)
+    # A stand-in for the language model that reads a whole message for several fields (the
+    # service's part after `Step.unread_many`): (keys, message) → values. Every time the engine
+    # would have asked it is recorded in `model_asked`.
+    read_many: Callable[[tuple[str, ...], str], Mapping[str, str]] | None = None
+    model_asked: list[tuple[str, ...]] = field(default_factory=list)
 
     # --- what the worker does -------------------------------------------------------------------
 
@@ -87,8 +93,10 @@ class Simulator:
         """A voice note whose transcript is `text` (Voice Lab)."""
         return self._receive(Inbound(text=text, spoken=True, audio=audio))
 
-    def send_media(self, kind: Any, ref: str, group: str | None = None) -> list[Outbound]:
-        return self._receive(Inbound(media=Media(kind, ref, group)))
+    def send_media(
+        self, kind: Any, ref: str, group: str | None = None, caption: str | None = None
+    ) -> list[Outbound]:
+        return self._receive(Inbound(media=Media(kind, ref, group), caption=caption))
 
     # --- the service's part ---------------------------------------------------------------------
 
@@ -116,7 +124,14 @@ class Simulator:
 
     def _receive(self, message: Inbound) -> list[Outbound]:
         before = len(self.channel.sent)
-        self._apply(machine.handle(self.state, message, self._context()))
+        ctx = self._context()
+        step = machine.handle(self.state, message, ctx)
+        if step.unread_many:
+            self.model_asked.append(step.unread_many)
+            values = self.read_many(step.unread_many, message.text or "") if self.read_many else {}
+            if values:
+                step = machine.handle(self.state, replace(message, ai_values=values), ctx)
+        self._apply(step)
         return self.channel.sent[before:]
 
     def _apply(self, step: Step) -> None:

@@ -255,6 +255,14 @@ _TOKEN = re.compile(r"[^\s,;]+")
 _RUPIAH = re.compile(r"(?<![\w])rp\.?\s*\d[\d.]*(?:,\d+)?(?:,-)?", re.IGNORECASE)
 # Unit codes that are the same unit written two ways.
 _SAME_UNIT = {"rp": "rupiah"}
+# Words that carry no answer of their own: what is left of a message once its values are read is
+# only worth a language model's reading when it holds other words.
+_NO_ANSWER = {
+    "ya", "iya", "yg", "yang", "dan", "atau", "di", "ke", "dari", "untuk", "nya", "sih", "nih",
+    "deh", "dong", "kak", "pak", "bu", "mas", "mbak", "tapi", "juga", "itu", "ini", "sudah",
+    "udah", "sekitar", "kira", "kira-kira", "kira2", "kurang", "lebih", "ok", "oke", "terima",
+    "kasih", "makasih", "tolong", "dicatat", "catat", "lapor", "laporan",
+}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -277,6 +285,9 @@ class LooseExtraction:
     # The same words when nothing marks where they end ("Tani Sehat Makmur"): a value inside
     # them may be part of the answer, so the engine reads the message as one answer instead.
     unclear_leading: str | None = None
+    # The words outside every value and outside the leading words ("padinya", "wereng"); the
+    # whole message when no value was found.
+    rest: str = ""
 
 
 def extract_loose(
@@ -305,26 +316,52 @@ def extract_loose(
     _by_option(said, fields, open_key, spans)
     _cued(said, [c for c in located if c[2].type == "short_text"], located, spans, day)
     spans.sort(key=lambda s: s.start)
-    out = LooseExtraction(values={s.value.field_key: s.value for s in spans})
+    out = LooseExtraction(values={s.value.field_key: s.value for s in spans}, rest=said)
     if spans:
-        _leading(out, said, spans[0])
+        lead_end = _leading(out, said, spans[0])
+        covered = [(0, lead_end), *((s.start, s.end) for s in spans)]
+        out.rest = _outside(said, covered)
     return out
 
 
-def _leading(out: LooseExtraction, said: str, first: _Span) -> None:
+def _outside(said: str, covered: list[tuple[int, int]]) -> str:
+    """The parts of `said` outside the `covered` ranges, joined by spaces."""
+    parts, pos = [], 0
+    for start, end in sorted(covered):
+        if start > pos:
+            parts.append(said[pos:start])
+        pos = max(pos, end)
+    parts.append(said[pos:])
+    return " ".join(p.strip(_TRIM) for p in parts if p.strip(_TRIM))
+
+
+def answer_words(text: str) -> int:
+    """How many words of `text` could hold an answer: not fillers like "ya", "sih", "kira-kira"
+    and not separators."""
+    return sum(
+        1
+        for token in _TOKEN.findall(text)
+        if (bare := token.strip(_TRIM + "!?()\"'").lower()) and bare not in _NO_ANSWER
+    )
+
+
+def _leading(out: LooseExtraction, said: str, first: _Span) -> int:
     """The words before the first value. They end cleanly at a separator ("Pak Slamet, padinya
     2 ha": "Pak Slamet"), at a field's name, or at a number with its unit, none of which is part
-    of a short answer. An option word may be ("Tani Sehat Makmur"): then they are unclear."""
+    of a short answer. An option word may be ("Tani Sehat Makmur"): then they are unclear.
+    Returns where the leading words end (0 when there are none)."""
     before = said[: first.start]
     cut = _SEPARATOR.search(before)
     clean = cut is not None or first.by in ("name", "unit")
-    words = _trim(_FILLER.sub("", _trim(before[: cut.start()] if cut else before)))
-    if not words:
-        return
+    end = cut.start() if cut else len(before)
+    words = _trim(_FILLER.sub("", _trim(before[:end])))
+    if not answer_words(words):
+        return end  # "kira-kira 2 ha": nothing there to answer with
     if clean:
         out.leading = words
     else:
         out.unclear_leading = words
+    return end
 
 
 def _confident(value: ExtractedValue | None) -> bool:

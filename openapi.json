@@ -20971,6 +20971,22 @@
               }
             ],
             "title": "Ai Text"
+          },
+          "ai_values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "type": "object",
+                "maxProperties": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Values"
           }
         },
         "additionalProperties": false,
@@ -21036,6 +21052,20 @@
               }
             ],
             "title": "Ai Text"
+          },
+          "ai_values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Values"
           }
         },
         "type": "object",

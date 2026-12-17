@@ -202,6 +202,22 @@ async def test_reads_the_missed_fields_of_a_voice_note() -> None:
     assert user.endswith(f"<transcript>\n{SAID}\n</transcript>")
 
 
+async def test_a_chat_message_names_the_question_the_bot_asked() -> None:
+    """Jawab sekaligus (multi-answer-chat.md): a typed message is read with the open question,
+    which it usually opens with the answer to."""
+    reader, completions = _reader(_sentence_response({"sample": "S-7", "ph": 6.8, "temp": 25}))
+    said = "S-7, ph nya enam koma delapan"
+    values = await reader.read_sentence(
+        LAB, ["sample", "ph", "temp"], said, today=TODAY, asked="sample"
+    )
+    assert values == {"sample": "S-7", "ph": "6,8", "temp": "25"}
+    sent = completions.calls[0]
+    user = sent["messages"][1]["content"]
+    assert "The bot just asked: ? (key: sample)" in user
+    assert user.endswith(f"<message>\n{said}\n</message>")
+    assert "typed or a voice note" in sent["messages"][0]["content"]
+
+
 async def test_text_values_come_back_trimmed() -> None:
     reader, _ = _reader(_sentence_response({"sample": "  S-7 "}))
     assert await reader.read_sentence(LAB, ["sample"], SAID, today=TODAY) == {"sample": "S-7"}

@@ -136,7 +136,13 @@ Struktur dengan `check_every_hours` (cakupan penyuluh): saat waktu sejak laporan
 
 ## Jawab sekaligus
 
-Bila `multi_answers` hidup, pesan yang menjawab isian saat ini **dan** isian lain ("Pak Slamet, 2 ha, terserang") dibaca sekaligus dan dikonfirmasi dalam satu pesan (`ConversationState.batch`, efek `ReadTogether` → kejadian `answers_read_together`). Pesan yang hanya menjawab satu isian dibaca seperti biasa. Rincian: [multi-answer-chat.md](multi-answer-chat.md).
+Bila `multi_answers` hidup, pesan yang menjawab isian saat ini **dan** isian lain ("Pak Slamet, 2 ha, terserang") dibaca sekaligus dan dikonfirmasi dalam satu pesan (`ConversationState.batch`, efek `ReadTogether` → kejadian `answers_read_together`). Pesan yang hanya menjawab satu isian dibaca seperti biasa.
+
+- **Pesan panjang (≥ 5 kata):** bila aturan menyisakan kata yang bisa berisi jawaban, `Step.unread_many` meminta layanan membacanya sekali dengan model bahasa (`read_sentence`, `Inbound.ai_values`).
+- **Takarir foto:** `Inbound.caption` mengisi saran untuk isian berikutnya.
+- **Beberapa topik:** pesan yang dikirim sebelum topik dipilih menunggu di `held_text` dan dibaca untuk topik yang dipilih.
+
+Rincian: [multi-answer-chat.md](multi-answer-chat.md).
 
 ## Jawaban yang dibaca AI (Langkah 12.7)
 

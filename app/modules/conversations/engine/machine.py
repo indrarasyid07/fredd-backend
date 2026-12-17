@@ -13,7 +13,7 @@ of stored references, a skipped optional field as null.
 
 import datetime as dt
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
@@ -22,6 +22,8 @@ from app.modules.ai.extraction import (
     CONFIDENT,
     LOOSE_TYPES,
     SHORT_TEXT_WORDS,
+    LooseExtraction,
+    answer_words,
     example_without_name,
     extract,
     extract_loose,
@@ -159,6 +161,7 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
         if s.status not in ("choosing_form", *_DRAFT) and message.media.kind == "photo":
             # A photo before "mulai" starts a report and answers its first photo field.
             s.held_media = [message.media.ref]
+            s.held_text = _held_text(message)
             s.media_group, s.media_field = message.media.group, None
             return _begin(s, ctx, message)
 
@@ -206,9 +209,12 @@ def start(state: ConversationState, ctx: EngineContext, message: Inbound | None 
     definition = ctx.definition
     if definition is None:
         s.held_media, s.media_group = list(state.held_media), state.media_group
+        s.held_text = state.held_text
         return Step(s)
     s.remembered = _remembered(definition, ctx.last_answers)
     notes = _use_held_media(s, state, definition)
+    if state.held_media:
+        notes = (*notes, *_caption_notes(s, ctx, definition, state.held_text))
     target = _first_photo_field(definition)
     keys: tuple[str, ...] = ()
     ref = state.held_media[0] if state.held_media else None
@@ -218,6 +224,12 @@ def start(state: ConversationState, ctx: EngineContext, message: Inbound | None 
     # A worker who opened with "pagi" is greeted with "Pagi", not "Halo".
     hello = parse_greeting(message.text or "") if message is not None else None
     step = _first_step(s, ctx, definition, notes, hello)
+    held = state.held_text if not state.held_media else None
+    if held and ctx.multi_answers and not ctx.voice_mode and step.state.status == "asking":
+        # "Lapor langsung" with several topics: the message sent before choosing this one.
+        values = _loose_values(definition, held, s.answers, Inbound(text=held), ctx)
+        if len(values) >= 2:
+            return _open_with_batch(step.state, ctx, definition, values, notes, hello)
     return replace(step, read_photo=ref, read_keys=keys) if keys else step
 
 
@@ -456,9 +468,11 @@ def report_saved(code: str, ctx: EngineContext) -> Outbound:
 def _begin(s: ConversationState, ctx: EngineContext, message: Inbound | None = None) -> Step:
     if s.topic_id is None and len(ctx.topics) == 1:
         s.topic_id = ctx.topics[0].id
-    if s.topic_id is None or len(ctx.topics) > 1 and s.status == "submitted":
+    if s.topic_id is None or _picks_topic(s, ctx):
         s.status = "choosing_form"
         s.topic_id = None
+        if message is not None and message.media is None:
+            s.held_text = _held_text(message)  # read for its answers once a topic is chosen
         buttons = tuple(Button(t.label, f"topic:{t.id}") for t in ctx.topics)
         return Step(s, replies=(Outbound(copy.CHOOSE_TOPIC, buttons, purpose="collect"),))
     if ctx.definition is None:
@@ -526,10 +540,28 @@ def _asking(
     chatter = _small_talk(s, message, ctx, definition, current)
     if chatter is not None:
         return chatter
-    together = _many(s, message, ctx, definition, current)
+    together, model_keys = _many(s, message, ctx, definition, current)
     if together is not None:
-        return together
+        return replace(together, unread_many=model_keys)
+    if current.type in LOOSE_TYPES and message.ai_text is None and message.ai_values:
+        # A language model read the message for several fields and found only the open
+        # question's answer: it is read as the rewrite of that one answer.
+        message = replace(message, ai_text=message.ai_values.get(current.key))
+    one = _one(s, message, ctx, definition, current)
+    if model_keys and one.off_script is None:
+        return replace(one, unread_many=model_keys)
+    return one
 
+
+def _one(
+    s: ConversationState,
+    message: Inbound,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    current: FieldDefinition,
+) -> Step:
+    """The message read as the answer to the open question alone."""
+    said = message.text or ""
     if current.type in _MEDIA_TYPES:
         return _media(s, message, ctx, definition, current)
     if message.media is not None and message.media.kind != "voice":
@@ -768,7 +800,9 @@ def _media(
         if message.media.group is not None:
             # The rest of this album stays with this field (3.5b).
             s.media_group, s.media_field = message.media.group, current.key
+        told = _caption_notes(s, ctx, definition, _held_text(message))
         notes, keys = _photo_values(s, message, ctx, definition, current)
+        notes = (*told, *notes)
         if high is not None and len(files) >= high:
             step = _committed(s, ctx, definition)
         else:
@@ -1026,22 +1060,33 @@ def _equals(answer: Any, expected: Any) -> bool:
 # --- Several answers in one message (multi-answer-chat.md) -------------------------------------
 
 
+# A message this long that the rules did not read whole may hold answers they cannot place
+# ("lahan pak slamet kira-kira dua hektaran, kena wereng"): a language model may read it.
+_MODEL_WORDS = 5
+
+
 def _many(
     s: ConversationState,
     message: Inbound,
     ctx: EngineContext,
     definition: FormDefinition,
     current: FieldDefinition,
-) -> Step | None:
+) -> tuple[Step | None, tuple[str, ...]]:
     """ "Jawab sekaligus": a message that answers the open question and other fields ("Pak
     Slamet, 2 ha, terserang"). Each value is read with the chat's own parsers, then all of them
-    are confirmed with one tap. None when the message answers the open question only: it is
-    then read as before."""
+    are confirmed with one tap. The step is None when the message answers the open question
+    only: it is then read as before.
+
+    Also the keys a language model may read the message for (`Step.unread_many`): a long
+    message whose words the rules did not all use. On the second run (`Inbound.ai_values`) the
+    model's values join the rules' ones; a value the rules placed for sure (by its field's name,
+    unit or option) keeps the rules' reading."""
     said = strip_emoji(message.text or "")
     if not _may_read_many(message, ctx, said) or s.editing or current.type not in LOOSE_TYPES:
-        return None
+        return None, ()
     if _is_voice_note(message) and not _allows(current, "voice"):
-        return None
+        return None, ()
+    open_keys = _open_keys(s, definition, current, message)
     found = extract_loose(
         said,
         definition,
@@ -1055,62 +1100,190 @@ def _many(
         for key, value in found.values.items()
         if key != current.key and (read := _read_words(definition, key, value.heard, message, ctx))
     }
-    if not others:
-        return None
+    sure_own, own, unread = _own_answer(found, said, definition, current, message, ctx)
+    model_keys: tuple[str, ...] = ()
+    if message.ai_values is None:
+        # A question ("dihitung per petak atau semuanya?") is answered, not read for values.
+        worth = (
+            len(said.split()) >= _MODEL_WORDS and answer_words(unread) > 0 and not is_question(said)
+        )
+        model_keys = open_keys if worth and len(open_keys) > 1 else ()
+    else:
+        read = {
+            key: value
+            for key, words in message.ai_values.items()
+            if key in open_keys and (value := _read_words(definition, key, words, message, ctx))
+        }
+        if not sure_own:
+            # The model tells a name from the words around it ("lahan pak slamet"), and says
+            # when the leading words were no answer at all.
+            own = read.get(current.key)
+        added = {key: v for key, v in read.items() if key != current.key and key not in others}
+        others = {**added, **others}
+    if not others or own is None and found.unclear_leading and current.type == "short_text":
+        return None, model_keys  # "Tani Sehat Makmur": the option word may be part of it
+    values = {**({current.key: own} if own is not None else {}), **others}
+    if len(values) < 2 and message.ai_values is None:
+        return None, model_keys
+    s.hinted = True  # the worker already knows
+    return _ask_batch(s, ctx, definition, values), model_keys
+
+
+def _open_keys(
+    s: ConversationState, definition: FormDefinition, current: FieldDefinition, message: Inbound
+) -> tuple[str, ...]:
+    """The fields one message may still answer: the open question first, then every field not
+    answered yet that a chat message can fill (and a voice note, when it is one)."""
+    voice = _is_voice_note(message)
+    rest = tuple(
+        f.key
+        for f in definition.fields
+        if f.key != current.key
+        and f.asked
+        and f.type in LOOSE_TYPES
+        and f.key not in s.answers
+        and f.key not in s.ai_suggested
+        and (not voice or _allows(f, "voice"))
+    )
+    return (current.key, *rest)
+
+
+def _own_answer(
+    found: LooseExtraction,
+    said: str,
+    definition: FormDefinition,
+    current: FieldDefinition,
+    message: Inbound,
+    ctx: EngineContext,
+) -> tuple[bool, dict[str, Any] | None, str]:
+    """The open question's answer the rules read from the message: (read for sure, by its
+    name, unit or option; the answer; the words left unread)."""
     opened = found.values.get(current.key)
-    words = opened.heard if opened is not None else found.leading
-    if words is None and found.unclear_leading is not None and current.type == "short_text":
-        return None  # "Tani Sehat Makmur": the option word may be part of the answer
+    if opened is not None:
+        own = _read_words(definition, current.key, opened.heard, message, ctx)
+        return own is not None, own, found.rest
+    if not found.values:  # nothing placed: the message is one answer to the open question
+        own = _read_words(definition, current.key, said, message, ctx)
+        whole = own is not None and (
+            current.type != "short_text" or len(said.split()) <= SHORT_TEXT_WORDS
+        )
+        return False, own, "" if whole else said
+    words = found.leading
     own = _read_words(definition, current.key, words, message, ctx) if words else None
     if own is not None and current.type == "short_text":
         own = own if len(str(own["value"]).split()) <= SHORT_TEXT_WORDS else None
-    values = {**({current.key: own} if own is not None else {}), **others}
-    if len(values) < 2:
-        return None
-    s.hinted = True  # the worker already knows
-    return _ask_batch(s, ctx, definition, values)
+    unused = "" if own is not None else (words or found.unclear_leading or "")
+    return False, own, f"{unused} {found.rest}".strip()
 
 
 def _report_with_values(s: ConversationState, message: Inbound, ctx: EngineContext) -> Step | None:
     """ "Lapor langsung": outside a report, a message that already gives several answers ("lapor,
-    2 ha terserang") starts the report with them, to confirm with one tap. Only with one topic:
-    with several, the worker picks the topic first and the message is not kept."""
+    2 ha terserang") starts the report on the active topic with them, to confirm with one tap.
+    When a new report asks which topic first, the message waits in `held_text` and is read
+    against the chosen topic."""
     definition = ctx.definition
     said = strip_emoji(message.text or "")
-    text = normalize(said)
     if (
         definition is None
-        or len(ctx.topics) != 1
         or message.media is not None
+        or message.ai_values is not None
         or s.held_media
-        or text in _START | _RESUME | _RESTART | _HELP | _SKIP | _DONE
+        or _is_command(said)
         or not _may_read_many(message, ctx, said)
     ):
         return None
-    found = extract_loose(
-        said, definition, open_key=None, answered=(), today=ctx.today, units=ctx.units
-    )
-    values = {
-        key: read
-        for key, value in found.values.items()
-        if (read := _read_words(definition, key, value.heard, message, ctx))
-    }
+    values = _loose_values(definition, said, (), message, ctx)
     if len(values) < 2:
         return None
+    if _picks_topic(s, ctx):
+        return _begin(s, ctx, message)  # "Mau lapor yang mana?", holding the message
     s.topic_id = s.topic_id or ctx.topics[0].id
     begun = start(s, ctx).state
     if begun.status != "asking":
         return None
+    return _open_with_batch(begun, ctx, definition, values)
+
+
+def _picks_topic(s: ConversationState, ctx: EngineContext) -> bool:
+    """A new report asks which topic first: no active topic among several, or a report on one
+    of several was just sent."""
+    several = len(ctx.topics) > 1
+    return several and (s.topic_id is None or s.status == "submitted")
+
+
+def _is_command(said: str) -> bool:
+    return normalize(said) in _START | _RESUME | _RESTART | _HELP | _SKIP | _DONE
+
+
+def _loose_values(
+    definition: FormDefinition,
+    said: str,
+    answered: Collection[str],
+    message: Inbound,
+    ctx: EngineContext,
+) -> dict[str, dict[str, Any]]:
+    """The values a message gives, outside any question: {value, display} by field key."""
+    found = extract_loose(
+        said, definition, open_key=None, answered=answered, today=ctx.today, units=ctx.units
+    )
+    return {
+        key: read
+        for key, value in found.values.items()
+        if (read := _read_words(definition, key, value.heard, message, ctx))
+    }
+
+
+def _open_with_batch(
+    begun: ConversationState,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    values: Mapping[str, dict[str, Any]],
+    notes: tuple[Outbound, ...] = (),
+    hello: str | None = None,
+) -> Step:
+    """A new report that opens with "Saya catat: … Betul?" instead of its first question."""
     begun.hinted = True
     step = _ask_batch(begun, ctx, definition, values)
     first = step.replies[0]
-    opening = copy.greet(ctx.salutation, ctx.topic_label, first.text, ctx.agent.style)
-    return replace(step, replies=(replace(first, text=opening),))
+    opening = copy.greet(ctx.salutation, ctx.topic_label, first.text, ctx.agent.style, hello)
+    return replace(step, replies=(*notes, replace(first, text=opening)))
+
+
+def _held_text(message: Inbound | None) -> str | None:
+    """What a worker wrote before choosing a topic, kept to read once the report starts: a
+    message that is not a command, or a photo's caption."""
+    if message is None or message.button:
+        return None
+    if message.media is not None:
+        said = strip_emoji(message.caption or "").strip()
+    else:
+        said = strip_emoji(message.text or "").strip()
+        if _is_command(said):
+            return None
+    return said or None
+
+
+def _caption_notes(
+    s: ConversationState, ctx: EngineContext, definition: FormDefinition, caption: str | None
+) -> tuple[Outbound, ...]:
+    """A photo's caption ("Pak Slamet, 2 ha, terserang") gives values to the fields not answered
+    yet. They are kept as suggestions, each confirmed when the bot reaches its question, like
+    the values read off a photo."""
+    if not caption or not ctx.multi_answers or ctx.voice_mode:
+        return ()
+    answered = {*s.answers, *s.ai_suggested}
+    values = _loose_values(definition, caption, answered, Inbound(text=caption), ctx)
+    if not values:
+        return ()
+    s.ai_suggested.update(values)
+    shown = [(_label(definition, key), v["display"]) for key, v in values.items()]
+    return (Outbound(copy.caption_read(shown), purpose="collect"),)
 
 
 def _may_read_many(message: Inbound, ctx: EngineContext, said: str) -> bool:
-    """Typed text or a spoken answer, the organization turned the feature on, and not a second
-    run with a language model's reading (that reads the open question only)."""
+    """Typed text or a spoken answer, the organization turned the feature on, and not a run
+    again with a language model's reading of the open question alone (`ai_values` is the
+    reading of the whole message, made for this)."""
     return (
         ctx.multi_answers
         and not ctx.voice_mode
@@ -1118,7 +1291,6 @@ def _may_read_many(message: Inbound, ctx: EngineContext, said: str) -> bool:
         and not message.button
         and (message.media is None or _heard(message))
         and message.ai_text is None
-        and message.ai_values is None
         and message.ai_reply is None
         and message.ai_kind is None
     )

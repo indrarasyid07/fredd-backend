@@ -9,6 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.ai import answers
 from app.modules.audit.models import AuditLog
 from app.modules.conversations.models import Conversation
 from app.modules.reports.models import Report
@@ -148,3 +149,48 @@ async def test_the_agent_test_chat_still_replays_the_published_version(
     data = response.json()["data"]
     assert data["status"] == "asking" and "answers" not in data
     assert "1/3 Berapa luas lahannya?" in data["turns"][-1]["replies"][0]["text"]
+
+
+async def test_the_agent_test_chat_returns_and_replays_a_reading_of_several_answers(
+    client: AsyncClient, organization: Workspace, user: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Jawab sekaligus (multi-answer-chat.md): the model's reading of a long message comes back
+    as `ai_values`; sent back with the message, the replay uses it instead of asking again."""
+    read: list[str] = []
+
+    class Model:
+        name = "fake"
+
+        async def read_sentence(self, definition: Any, keys: Any, said: str, **_: Any) -> Any:
+            read.append(said)
+            return {"luas": "2.5", "kondisi": "sehat"}
+
+    monkeypatch.setattr(answers, "sentence_override", Model())
+    await sign_in(client, user.email, organization.id)
+    form_id = await _draft(client, SURVEY)
+    assert (await client.post(f"{URL}/{form_id}/publish")).status_code == 200
+    stored = (await client.get("/api/v1/agent/settings")).json()["data"]
+    settings = {
+        k: v
+        for k, v in stored.items()
+        if k not in ("updated_at", "ai_available", "voice_available")
+    }
+    settings["multi_answers"] = True
+    said = "lahannya kurang lebih dua hektaran lebih sedikit, kondisinya bagus"
+    messages: list[dict[str, Any]] = [{"text": "mulai"}, {"text": said}]
+    body = {"form_id": form_id, "settings": settings, "messages": messages}
+    data = (await client.post("/api/v1/agent/test", json=body)).json()["data"]
+    turn = data["turns"][-1]
+    assert turn["ai_values"] == {"luas": "2.5", "kondisi": "sehat"}
+    # The rules read the area by its unit and keep it; the condition is the model's.
+    assert (
+        turn["replies"][0]["text"]
+        == "Saya catat:\n• Luas lahan: *2 ha*\n• Kondisi: *Sehat*\nBetul?"
+    )
+    assert any("sekaligus" in e for e in turn["events"])
+    assert read == [said]
+
+    messages[1]["ai_values"] = turn["ai_values"]
+    again = (await client.post("/api/v1/agent/test", json=body)).json()["data"]
+    assert again["turns"][-1]["replies"] == turn["replies"]
+    assert read == [said]  # not asked again
