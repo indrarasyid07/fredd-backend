@@ -3652,7 +3652,8 @@
                     "reminder_sent",
                     "draft_archived",
                     "rule_alert",
-                    "clarification_asked"
+                    "clarification_asked",
+                    "answers_read_together"
                   ],
                   "type": "string"
                 },
@@ -14960,7 +14961,8 @@
               "reminder_sent",
               "draft_archived",
               "rule_alert",
-              "clarification_asked"
+              "clarification_asked",
+              "answers_read_together"
             ],
             "title": "Type"
           },
@@ -15290,6 +15292,11 @@
             "type": "boolean",
             "title": "Read Free Answers",
             "default": true
+          },
+          "multi_answers": {
+            "type": "boolean",
+            "title": "Multi Answers",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -15336,6 +15343,11 @@
             "type": "boolean",
             "title": "Read Free Answers",
             "default": true
+          },
+          "multi_answers": {
+            "type": "boolean",
+            "title": "Multi Answers",
+            "default": false
           },
           "updated_at": {
             "anyOf": [

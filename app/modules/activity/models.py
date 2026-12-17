@@ -18,6 +18,7 @@ ACTIVITY_TYPES = (
     "draft_archived",
     "rule_alert",
     "clarification_asked",
+    "answers_read_together",
 )
 ACTIVITY_STATUSES = ("done", "needs_review", "needs_help")
 
@@ -56,5 +57,6 @@ class ActivityEvent(UUIDPrimaryKey, WorkspaceOwned, Base):
     # reminder_sent {reminder, form_name}; draft_archived {answered, form_name} (roadmap 7.1);
     # rule_alert {rule_id, rule_name, priority, form_name, …} (roadmap 6.7; needs_help may also
     # carry reason "rule" with the rule's id, name and priority); clarification_asked {field,
-    # field_label, attempt, form_name}.
+    # field_label, attempt, form_name}; answers_read_together {fields, count, fixed, form_name}
+    # (multi-answer-chat.md).
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))

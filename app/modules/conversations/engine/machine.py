@@ -18,7 +18,15 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
-from app.modules.ai.extraction import CONFIDENT, extract, read_value
+from app.modules.ai.extraction import (
+    CONFIDENT,
+    LOOSE_TYPES,
+    SHORT_TEXT_WORDS,
+    example_without_name,
+    extract,
+    extract_loose,
+    read_value,
+)
 from app.modules.conversations.engine import copy
 from app.modules.conversations.engine.parsers import (
     DEFAULT_UNITS,
@@ -48,6 +56,7 @@ from app.modules.conversations.engine.types import (
     Inbound,
     NeedsHelp,
     Outbound,
+    ReadTogether,
     SelectTopic,
     Step,
     SubmitReport,
@@ -153,6 +162,10 @@ def _after_voice(s: ConversationState, message: Inbound, ctx: EngineContext) -> 
             s.media_group, s.media_field = message.media.group, None
             return _begin(s, ctx, message)
 
+    if s.status not in ("choosing_form", *_DRAFT):
+        direct = _report_with_values(s, message, ctx)
+        if direct is not None:
+            return direct
     if s.status == "choosing_form":
         return _choose_topic(s, message, ctx)
     if s.status == "asking" and ctx.definition is not None:
@@ -225,7 +238,7 @@ def _first_step(
         summary = _show_summary(s, definition, ctx)
         return Step(summary.state, replies=(*notes, *summary.replies))
     s.step = first.key
-    question = _ask(s, definition, first)
+    question = _with_hint(s, ctx, definition, first, _ask(s, definition, first))
     opening = copy.greet(ctx.salutation, ctx.topic_label, question.text, ctx.agent.style, hello)
     greeting = replace(question, text=opening)
     return Step(s, replies=(*notes, greeting))
@@ -484,6 +497,8 @@ def _asking(
         return _advance(s, ctx, definition)
     text = normalize(message.text or "")
 
+    if s.batch is not None:
+        return _resolve_batch(s, message, ctx, definition, current)
     if s.pending is not None:
         return _resolve_pending(s, message, ctx, definition, current)
     if text in _RESUME or text in _START:
@@ -511,6 +526,9 @@ def _asking(
     chatter = _small_talk(s, message, ctx, definition, current)
     if chatter is not None:
         return chatter
+    together = _many(s, message, ctx, definition, current)
+    if together is not None:
+        return together
 
     if current.type in _MEDIA_TYPES:
         return _media(s, message, ctx, definition, current)
@@ -938,7 +956,9 @@ def _advance(s: ConversationState, ctx: EngineContext, definition: FormDefinitio
     if following is None:
         return _show_summary(s, definition, ctx)
     s.step = following.key
-    return Step(s, replies=(_ask(s, definition, following),))
+    return Step(
+        s, replies=(_with_hint(s, ctx, definition, following, _ask(s, definition, following)),)
+    )
 
 
 def _ask(s: ConversationState, definition: FormDefinition, f: FieldDefinition) -> Outbound:
@@ -1001,6 +1021,262 @@ def _equals(answer: Any, expected: Any) -> bool:
         except ArithmeticError:
             return False
     return str(answer) == str(expected)
+
+
+# --- Several answers in one message (multi-answer-chat.md) -------------------------------------
+
+
+def _many(
+    s: ConversationState,
+    message: Inbound,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    current: FieldDefinition,
+) -> Step | None:
+    """ "Jawab sekaligus": a message that answers the open question and other fields ("Pak
+    Slamet, 2 ha, terserang"). Each value is read with the chat's own parsers, then all of them
+    are confirmed with one tap. None when the message answers the open question only: it is
+    then read as before."""
+    said = strip_emoji(message.text or "")
+    if not _may_read_many(message, ctx, said) or s.editing or current.type not in LOOSE_TYPES:
+        return None
+    if _is_voice_note(message) and not _allows(current, "voice"):
+        return None
+    found = extract_loose(
+        said,
+        definition,
+        open_key=current.key,
+        answered={*s.answers, *s.ai_suggested},
+        today=ctx.today,
+        units=ctx.units,
+    )
+    others = {
+        key: read
+        for key, value in found.values.items()
+        if key != current.key and (read := _read_words(definition, key, value.heard, message, ctx))
+    }
+    if not others:
+        return None
+    opened = found.values.get(current.key)
+    words = opened.heard if opened is not None else found.leading
+    if words is None and found.unclear_leading is not None and current.type == "short_text":
+        return None  # "Tani Sehat Makmur": the option word may be part of the answer
+    own = _read_words(definition, current.key, words, message, ctx) if words else None
+    if own is not None and current.type == "short_text":
+        own = own if len(str(own["value"]).split()) <= SHORT_TEXT_WORDS else None
+    values = {**({current.key: own} if own is not None else {}), **others}
+    if len(values) < 2:
+        return None
+    s.hinted = True  # the worker already knows
+    return _ask_batch(s, ctx, definition, values)
+
+
+def _report_with_values(s: ConversationState, message: Inbound, ctx: EngineContext) -> Step | None:
+    """ "Lapor langsung": outside a report, a message that already gives several answers ("lapor,
+    2 ha terserang") starts the report with them, to confirm with one tap. Only with one topic:
+    with several, the worker picks the topic first and the message is not kept."""
+    definition = ctx.definition
+    said = strip_emoji(message.text or "")
+    text = normalize(said)
+    if (
+        definition is None
+        or len(ctx.topics) != 1
+        or message.media is not None
+        or s.held_media
+        or text in _START | _RESUME | _RESTART | _HELP | _SKIP | _DONE
+        or not _may_read_many(message, ctx, said)
+    ):
+        return None
+    found = extract_loose(
+        said, definition, open_key=None, answered=(), today=ctx.today, units=ctx.units
+    )
+    values = {
+        key: read
+        for key, value in found.values.items()
+        if (read := _read_words(definition, key, value.heard, message, ctx))
+    }
+    if len(values) < 2:
+        return None
+    s.topic_id = s.topic_id or ctx.topics[0].id
+    begun = start(s, ctx).state
+    if begun.status != "asking":
+        return None
+    begun.hinted = True
+    step = _ask_batch(begun, ctx, definition, values)
+    first = step.replies[0]
+    opening = copy.greet(ctx.salutation, ctx.topic_label, first.text, ctx.agent.style)
+    return replace(step, replies=(replace(first, text=opening),))
+
+
+def _may_read_many(message: Inbound, ctx: EngineContext, said: str) -> bool:
+    """Typed text or a spoken answer, the organization turned the feature on, and not a second
+    run with a language model's reading (that reads the open question only)."""
+    return (
+        ctx.multi_answers
+        and not ctx.voice_mode
+        and bool(said.strip())
+        and not message.button
+        and (message.media is None or _heard(message))
+        and message.ai_text is None
+        and message.ai_values is None
+        and message.ai_reply is None
+        and message.ai_kind is None
+    )
+
+
+def _read_words(
+    definition: FormDefinition, key: str, words: str, message: Inbound, ctx: EngineContext
+) -> dict[str, Any] | None:
+    """`words` read as the answer to field `key`, by the rules a typed (or spoken) answer to its
+    question would meet: {value, display}, or None when they would not be accepted."""
+    f = definition.field(key)
+    if f is None:
+        return None
+    outcome = _read(f, Inbound(text=words, spoken=message.spoken), ctx)
+    if isinstance(outcome, str):
+        return None
+    value, display, _ = outcome
+    return {"value": value, "display": display}
+
+
+def _ask_batch(
+    s: ConversationState,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    values: Mapping[str, dict[str, Any]],
+) -> Step:
+    # A list, not a mapping: the state is stored as JSONB, which does not keep key order.
+    ordered = [{"key": f.key, **values[f.key]} for f in definition.fields if f.key in values]
+    s.batch = {"values": ordered, "choosing": False}
+    s.pending = None
+    return Step(s, replies=(_batch_question(s, ctx, definition),))
+
+
+def _batch_question(
+    s: ConversationState, ctx: EngineContext, definition: FormDefinition
+) -> Outbound:
+    values = _batch_values(s)
+    lines = [(_label(definition, key), v["display"]) for key, v in values.items()]
+    buttons = (Button(copy.BATCH_YES, "batch:yes"), Button(copy.BATCH_FIX, "batch:no"))
+    return Outbound(copy.batch_confirm(lines, ctx.agent.style), buttons, purpose="collect")
+
+
+def _batch_which(s: ConversationState, definition: FormDefinition) -> Outbound:
+    values = _batch_values(s)
+    buttons = tuple(Button(_label(definition, key), f"batch:fix:{key}") for key in values)
+    return Outbound(copy.BATCH_WHICH, buttons, purpose="clarify")
+
+
+def _batch_values(s: ConversationState) -> dict[str, dict[str, Any]]:
+    """The values waiting for "Ya", by field key, in the order the form asks them."""
+    return {v["key"]: v for v in (s.batch or {}).get("values", [])}
+
+
+def _label(definition: FormDefinition, key: str) -> str:
+    f = definition.field(key)
+    return f.label if f is not None else key
+
+
+def _resolve_batch(
+    s: ConversationState,
+    message: Inbound,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    current: FieldDefinition,
+) -> Step:
+    """The answer to "Saya catat: … Betul?": "Ya" keeps every value; "Ada yang salah" asks which
+    one, then asks that field again and keeps the rest. Anything else drops them all and is read
+    as the answer to the open question, like a new answer while a guess waits for "Ya"."""
+    batch = s.batch or {}
+    values = _batch_values(s)
+    choosing = bool(batch.get("choosing"))
+    button = message.button or ""
+    text = normalize(message.text or "")
+    if button.startswith("batch:fix:") and button.removeprefix("batch:fix:") in values:
+        return _commit_batch(s, ctx, definition, fixed=button.removeprefix("batch:fix:"))
+    if text in _RESUME or text in _START:
+        return Step(
+            s,
+            replies=(
+                _batch_which(s, definition) if choosing else _batch_question(s, ctx, definition),
+            ),
+        )
+    if choosing and message.text:
+        labels = [Choice(key, _label(definition, key)) for key in values]
+        picked = parse_choice(message.text, labels)
+        if picked is not None and not picked.needs_confirmation:
+            return _commit_batch(s, ctx, definition, fixed=picked.value)
+    answer = {"batch:yes": True, "batch:no": False}.get(button)
+    if answer is None and not choosing and message.text:
+        answer = parse_yes_no(message.text)
+    if answer is True:
+        return _commit_batch(s, ctx, definition)
+    if answer is False:
+        if len(values) == 1:
+            s.batch = None
+            return Step(s, replies=(_question(s, definition, current),))
+        s.batch = {**batch, "choosing": True}
+        return Step(s, replies=(_batch_which(s, definition),))
+    if message.text or message.media is not None or message.location is not None:
+        s.batch = None
+        return _asking(s, message, ctx, definition)
+    confirm_first = Outbound(copy.BATCH_CONFIRM_FIRST, purpose="clarify")
+    return Step(s, replies=(confirm_first, _batch_question(s, ctx, definition)))
+
+
+def _commit_batch(
+    s: ConversationState,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    fixed: str | None = None,
+) -> Step:
+    """Keep the confirmed values (all but `fixed`, which is asked again), apply the rules, note
+    any value outside its specification, then ask what is still open."""
+    values = _batch_values(s)
+    s.batch = None
+    kept = [key for key in values if key != fixed]
+    for key in kept:
+        s.answers[key] = values[key]["value"]
+    s.failed_attempts = 0
+    s.doubt = None
+    _evaluate_rules(s, definition)
+    notes = tuple(note for key in kept if (note := _spec_note(definition, s, key)) is not None)
+    again = definition.field(fixed) if fixed is not None else None
+    if again is not None and again.key not in s.answers:
+        s.step = again.key
+        step = Step(s, replies=(_question(s, definition, again),))
+    else:
+        step = _advance(s, ctx, definition)
+    effect = ReadTogether(tuple(values), fixed)
+    return replace(step, replies=(*notes, *step.replies), effects=(*step.effects, effect))
+
+
+def _with_hint(
+    s: ConversationState,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    f: FieldDefinition,
+    question: Outbound,
+) -> Outbound:
+    """Under the first question of a worker's first report on the topic that can be answered
+    together with others: "Bisa juga dijawab sekaligus, misalnya: *Nama petani, 2 ha, Sehat*"."""
+    if (
+        not ctx.multi_answers
+        or ctx.voice_mode
+        or s.hinted
+        or s.pending is not None
+        or ctx.last_answers
+        or ctx.agent.style == "brief"
+        or f.type not in LOOSE_TYPES
+    ):
+        return question
+    rest = [x for x in definition.fields if x.key != f.key and x.asked and x.key not in s.answers]
+    others = [e for x in rest if (e := example_without_name(x)) is not None][:2]
+    if not others:
+        return question
+    s.hinted = True
+    example = ", ".join([example_without_name(f) or f.label, *others])
+    return replace(question, text=f"{question.text}\n{copy.multi_hint(example)}")
 
 
 # --- Questions and summary ----------------------------------------------------------------------
@@ -1141,7 +1417,7 @@ def display(f: FieldDefinition, value: Any) -> str:
 def resume(state: ConversationState, definition: FormDefinition | None) -> Step:
     """An admin handed the chat back (roadmap 6.4): carry on from the open question, the summary,
     or a fresh start. A chat that was waiting for help gets its three attempts back."""
-    s = replace(state, answers=dict(state.answers), failed_attempts=0, pending=None)
+    s = replace(state, answers=dict(state.answers), failed_attempts=0, pending=None, batch=None)
     current = definition.field(s.step) if definition is not None and s.step else None
     if s.status in ("asking", "needs_help", "taken_over") and current is not None:
         s.status = "asking"

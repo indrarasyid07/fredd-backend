@@ -8,6 +8,7 @@ from typing import Any
 
 from app.modules.conversations.engine import machine
 from app.modules.conversations.engine.types import (
+    AgentVoice,
     ClaimCode,
     ConversationState,
     Effect,
@@ -17,6 +18,7 @@ from app.modules.conversations.engine.types import (
     Media,
     NeedsHelp,
     Outbound,
+    ReadTogether,
     SelectTopic,
     Step,
     SubmitReport,
@@ -63,6 +65,10 @@ class Simulator:
     bound: list[str] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
     help_requests: list[NeedsHelp] = field(default_factory=list)
+    # The organization's "Jawab sekaligus" setting, and what the worker confirmed with it.
+    multi_answers: bool = False
+    agent: AgentVoice = field(default_factory=AgentVoice)
+    read_together: list[ReadTogether] = field(default_factory=list)
 
     # --- what the worker does -------------------------------------------------------------------
 
@@ -96,6 +102,8 @@ class Simulator:
             definition=active.definition if active else None,
             topic_label=active.label if active else "",
             voice_mode=bool(active and active.voice_mode),
+            multi_answers=self.multi_answers,
+            agent=self.agent,
             last_answers=next(
                 (
                     r["answers"]
@@ -146,3 +154,5 @@ class Simulator:
             self.channel.send(machine.report_saved(code, self._context()))
         elif isinstance(effect, NeedsHelp):
             self.help_requests.append(effect)
+        elif isinstance(effect, ReadTogether):
+            self.read_together.append(effect)

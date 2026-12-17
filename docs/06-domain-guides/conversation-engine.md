@@ -134,6 +134,10 @@ Tes: tabel kasus + tes properti **hypothesis** (bilangan bulat berpemisah ribuan
 
 Struktur dengan `check_every_hours` (cakupan penyuluh): saat waktu sejak laporan terakhir (atau sejak bergabung) lewat dari interval, bot mengirim satu pengingat dengan tombol **Lapor sekarang** (`lapor`), lalu tidak lagi sampai ada laporan baru. Hanya bila penyuluh aktif, topik aktif chat adalah struktur itu, tidak ada draf terbuka, tidak diambil alih, agent tidak dijeda, di luar jam tenang, dan dalam anggaran kirim. Kejadian `reminder_sent` dengan `details.kind = "schedule"`. Cron `conversations.send_schedule_reminders` tiap 15 menit. Sisi supervisor tetap temuan `missed_check`.
 
+## Jawab sekaligus
+
+Bila `multi_answers` hidup, pesan yang menjawab isian saat ini **dan** isian lain ("Pak Slamet, 2 ha, terserang") dibaca sekaligus dan dikonfirmasi dalam satu pesan (`ConversationState.batch`, efek `ReadTogether` → kejadian `answers_read_together`). Pesan yang hanya menjawab satu isian dibaca seperti biasa. Rincian: [multi-answer-chat.md](multi-answer-chat.md).
+
 ## Jawaban yang dibaca AI (Langkah 12.7)
 
 Parser tetap yang pertama membaca. AI (`LLM_PROVIDER=openai`, `app/modules/ai/answers.py`) hanya dipanggil bila parser **tidak mengerti** jawaban untuk isian angka, pilihan, pilihan ganda, atau tanggal (mis. "kira2 setengah hektar lebih dikit", "daunnya bolong dimakan ulat"). Jawaban yang terbaca tetapi tidak sah (di luar rentang, satuan lain) tidak dikirim ke model.
@@ -158,6 +162,7 @@ Satu pengaturan per organisasi di `workspaces.settings["agent"]` (modul `app/mod
 | `greeting` (null = bawaan gaya) | Sapaan sendiri setelah bergabung |
 | `read_free_answers` | AI membaca jawaban tidak baku (di atas) |
 | `voice_and_photos` | Transkripsi pesan suara sebagai jawaban dan catatan AI pada foto |
+| `multi_answers` (bawaan mati) | Jawab sekaligus: satu pesan mengisi beberapa isian, dikonfirmasi sekali tekan ([multi-answer-chat.md](multi-answer-chat.md)) |
 
 - Nilai bawaan menghasilkan kalimat lama **persis sama**. Pertanyaan tetap dari struktur data; pengaturan ini hanya mengubah kalimat di sekitarnya (`engine/copy.py`: `greet`, `report_saved`, `after_keep`; `EngineContext.agent` berisi `AgentVoice`).
 - Nilai tersimpan yang tidak sah lagi (versi lama) diabaikan dan diganti nilai bawaan.
