@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.redis import redis
 from app.core.time import now_utc
 from app.modules.agent import service as agent_settings
+from app.modules.ai import calls as ai_calls
 from app.modules.ai import errors as ai_errors
 from app.modules.ai import speech, speech_hints
 from app.modules.channels import send_limits
@@ -275,7 +276,7 @@ async def _store_media(
     form = await forms.get_form(db, assignment.workspace_id, assignment.form_id)
     if (form.settings or {}).get("input_mode") == "voice":
         await client.typing(chat.chat_id)  # transcribing takes a few seconds
-        await _transcribe(message, data, await _speech_hint(db, assignment, form))
+        await _transcribe(db, assignment, message, data, await _speech_hint(db, assignment, form))
         return
     # Any other topic: the voice note answers the open question like typed text, when the
     # server has a speech provider and the organization lets its agent take voice notes
@@ -288,7 +289,8 @@ async def _store_media(
         _voice_status(message, "off")
         return
     await client.typing(chat.chat_id)
-    await _transcribe(message, data, await _speech_hint(db, assignment, form), as_answer=True)
+    hint = await _speech_hint(db, assignment, form)
+    await _transcribe(db, assignment, message, data, hint, as_answer=True)
 
 
 def _voice_status(message: Message, status: str) -> None:
@@ -332,14 +334,39 @@ async def _speech_hint(
 
 
 async def _transcribe(
-    message: Message, audio: bytes, hint: speech_hints.SpeechHint, *, as_answer: bool = False
+    db: AsyncSession,
+    assignment: FormAssignment,
+    message: Message,
+    audio: bytes,
+    hint: speech_hints.SpeechHint,
+    *,
+    as_answer: bool = False,
 ) -> None:
     """A voice note as text: a voice-mode topic's report sentence (Voice Lab, roadmap 12.3), or
     (`as_answer`) a spoken answer in any other topic (roadmap 12.7). A failing provider leaves
-    the note untranscribed; the bot then asks to resend or type it."""
+    the note untranscribed; the bot then asks to resend or type it. The call is saved in the AI
+    call log (ai.calls), and its id kept on the message, so the report flow can record whether
+    the worker kept what was heard."""
     content_type = str(message.payload.get("content_type") or "audio/ogg")
+    duration = message.payload.get("duration")
+    seconds = float(duration) if isinstance(duration, int | float) else None
+    conversation = await repository.get_conversation(
+        db, assignment.extension_worker_id, assignment.form_id
+    )
     try:
-        transcript = await speech.get_speech_to_text().transcribe(audio, content_type, hint=hint)
+        with ai_calls.scope(
+            db,
+            assignment.workspace_id,
+            "chat",
+            conversation_id=conversation.id if conversation is not None else None,
+        ):
+            stt = speech.get_speech_to_text()
+            try:
+                transcript = await stt.transcribe(audio, content_type, hint=hint, seconds=seconds)
+            finally:
+                call = ai_calls.last_call()
+        if call is not None:
+            message.payload = {**message.payload, reporting.AI_CALL: str(call)}
     except Exception as exc:  # any provider failure: never lose the message over it
         logger.warning("voice note not transcribed", exc_info=True)
         await ai_errors.record("speech", exc)

@@ -2,6 +2,7 @@
 
 from app.db.base import Base
 from app.modules.activity.models import ActivityEvent
+from app.modules.ai.models import AiCall
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import AuthToken, Session, User
 from app.modules.channels.models import Channel
@@ -32,6 +33,7 @@ from app.modules.workspaces.models import Member, Workspace
 
 __all__ = [
     "ActivityEvent",
+    "AiCall",
     "AuditLog",
     "AuthToken",
     "Base",

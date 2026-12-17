@@ -24,8 +24,8 @@ from typing import Any, Protocol
 import openai
 
 from app.core.config import settings
+from app.modules.ai import calls, openai_client
 from app.modules.ai import errors as ai_errors
-from app.modules.ai import openai_client
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,22 @@ class OpenAIPhotoChecker:
         extra: dict[str, Any] = {}
         if self._reasoning_effort:
             extra["reasoning_effort"] = self._reasoning_effort
+        timer = calls.Timer()
+
+        def done(
+            status: calls.Status, response: Any = None, error: Exception | None = None
+        ) -> None:
+            calls.record(
+                "photo_check",
+                endpoint=calls.endpoint_of(self._client),
+                model=self._model,
+                prompt=calls.prompt_version(SYSTEM_PROMPT, "photo_check"),
+                timer=timer,
+                status=status,
+                usage=calls.chat_usage(response),
+                error=error,
+            )
+
         try:
             response = await self._client.chat.completions.create(
                 model=self._model,
@@ -176,22 +192,29 @@ class OpenAIPhotoChecker:
             logger.warning(
                 "photo check failed: status %s, request %s", exc.status_code, exc.request_id
             )
+            done("failed", error=exc)
             await ai_errors.record("photo_check", exc)
             return None
         except openai.APIConnectionError as exc:  # includes timeouts
             logger.warning("photo check unreachable: %s", type(exc).__name__)
+            done("failed", error=exc)
             await ai_errors.record("photo_check", exc)
             return None
         if not response.choices:
+            done("invalid", response)
             return None
         choice = response.choices[0]
         if choice.finish_reason != "stop" or choice.message.refusal:
             logger.info("photo check stopped: %s", choice.finish_reason)
+            done("refused", response)
             return None
         try:
-            return as_note(json.loads(choice.message.content or ""))
+            result = json.loads(choice.message.content or "")
         except json.JSONDecodeError:
+            done("invalid", response)
             return None
+        done("ok", response)
+        return as_note(result)
 
 
 # Tests set this, so every caller uses the same fake.

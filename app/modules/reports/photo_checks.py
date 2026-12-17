@@ -14,12 +14,14 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import get_storage
+from app.modules.ai import calls as ai_calls
 from app.modules.ai import vision
 from app.modules.forms import service as forms
 from app.modules.forms.errors import FormNotFound, FormVersionNotFound
+from app.modules.forms.models import Form
 from app.modules.forms.schemas import FormDefinition
 from app.modules.reports import repository
-from app.modules.reports.models import Report
+from app.modules.reports.models import Report, ReportPhoto
 from app.modules.reports.service import display
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,20 @@ async def check_report_photos(
         return 0
     definition = version.definition
     answers = _comparable_answers(definition, report.answers or {})
+    with ai_calls.scope(db, workspace_id, "job", report_id=report.id):
+        written = await _note(checker, form, definition, answers, photos)
+    await db.commit()
+    return written
+
+
+async def _note(
+    checker: vision.PhotoChecker,
+    form: Form,
+    definition: FormDefinition,
+    answers: list[str],
+    photos: list[ReportPhoto],
+) -> int:
+    """Check each photo; how many notes were written."""
     written = 0
     for photo in photos:
         field = definition.field(photo.field_key)
@@ -78,7 +94,6 @@ async def check_report_photos(
         if note:
             photo.ai_note = note
             written += 1
-    await db.commit()
     return written
 
 

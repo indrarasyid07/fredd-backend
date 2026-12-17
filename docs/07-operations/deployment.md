@@ -52,6 +52,7 @@ Satu image dipakai untuk `api` dan `migrate` (dan `worker` nanti) dengan command
 | `OPENAI_BASE_URL` | Kosong = api.openai.com; isi untuk Azure OpenAI atau endpoint lain yang kompatibel |
 | `LLM_MODEL` | Bawaan `gpt-5.4-mini`; harus menerima gambar (catatan foto) |
 | `LLM_PHOTO_MODEL`, `LLM_PHOTO_CHECK_MODEL` | Opsional; kosong = `LLM_MODEL`. Model (harus menerima gambar) untuk membaca struk/slip dan untuk catatan foto laporan, supaya tiap pekerjaan bisa memakai model termurah yang cukup baik |
+| `AI_PRICES` | Opsional, JSON. Harga model yang tidak ada di tabel bawaan (`app/modules/ai/prices.py`, harga OpenAI 17 Des 2026) atau menggantinya: `{"<model>": {"input": …, "cached_input": …, "output": …, "audio_input": …}}` per 1 juta token, atau `{"<model>": {"per_minute": …}}`. Isi saat pindah ke Gemma/Whisper di penyedia lain; panggilan model tanpa harga tetap dicatat tanpa biaya. Lihat [ai-call-log.md](../06-domain-guides/ai-call-log.md) |
 | `LLM_REASONING_EFFORT` | Bawaan `low`; hanya dikirim bila diisi (model penalaran menerimanya, model lain menolak). Kosongkan untuk model non-penalaran |
 | `LLM_TIMEOUT_SECONDS` | Bawaan 15; lewat batas = bot bertanya ulang seperti tanpa AI |
 | `STT_PROVIDER` | `fake` (bawaan: hanya pengembangan, tes, dan topik Voice Lab) / `openai`: mentranskripsi setiap pesan suara di chat |

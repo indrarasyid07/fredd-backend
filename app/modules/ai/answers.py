@@ -34,8 +34,8 @@ import openai
 from openai.types.chat import ChatCompletionContentPartParam, ChatCompletionUserMessageParam
 
 from app.core.config import settings
+from app.modules.ai import calls, openai_client
 from app.modules.ai import errors as ai_errors
-from app.modules.ai import openai_client
 from app.modules.forms.schemas import FieldDefinition, FormDefinition
 
 logger = logging.getLogger(__name__)
@@ -393,6 +393,7 @@ class OpenAIAnswerReader:
             "field_answer",
             answer_schema(field),
             "answer",
+            fields=[field.key],
         )
         if not isinstance(result, dict) or "answer" not in result:
             return None
@@ -415,7 +416,8 @@ class OpenAIAnswerReader:
             describe_sentence(fields, said, today, asked),
             "voice_note_fields",
             sentence_schema(fields),
-            "voice note",
+            "sentence",
+            fields=[f.key for f in fields],
         )
         if not isinstance(result, dict):
             return {}
@@ -450,7 +452,8 @@ class OpenAIAnswerReader:
             content,
             "photo_fields",
             sentence_schema(fields),
-            "photo",
+            "photo_read",
+            fields=[f.key for f in fields],
             model=self._photo_model,
         )
         if not isinstance(result, dict):
@@ -468,17 +471,37 @@ class OpenAIAnswerReader:
         user: str | list[ChatCompletionContentPartParam],
         name: str,
         schema: dict[str, Any],
-        what: str,
+        job: calls.Job,
         *,
+        fields: Sequence[str],
         model: str | None = None,
     ) -> Any:
-        """The model's JSON reply under `schema`; None on any failure."""
+        """The model's JSON reply under `schema`; None on any failure. Every call is recorded
+        (ai.calls) with its usage and result."""
         extra: dict[str, Any] = {}
         if self._reasoning_effort:
             extra["reasoning_effort"] = self._reasoning_effort
+        model = model or self._model
+        timer = calls.Timer()
+
+        def done(
+            status: calls.Status, response: Any = None, error: Exception | None = None
+        ) -> None:
+            calls.record(
+                job,
+                endpoint=calls.endpoint_of(self._client),
+                model=model,
+                prompt=calls.prompt_version(system, name),
+                timer=timer,
+                status=status,
+                usage=calls.chat_usage(response),
+                error=error,
+                fields=fields,
+            )
+
         try:
             response = await self._client.chat.completions.create(
-                model=model or self._model,
+                model=model,
                 messages=[
                     {"role": "system", "content": system},
                     ChatCompletionUserMessageParam(role="user", content=user),
@@ -493,26 +516,33 @@ class OpenAIAnswerReader:
         except openai.APIStatusError as exc:
             logger.warning(
                 "llm %s reading failed: status %s, request %s",
-                what,
+                job,
                 exc.status_code,
                 exc.request_id,
             )
+            done("failed", error=exc)
             await ai_errors.record("answers", exc)
             return None
         except openai.APIConnectionError as exc:  # includes timeouts
-            logger.warning("llm %s reading unreachable: %s", what, type(exc).__name__)
+            logger.warning("llm %s reading unreachable: %s", job, type(exc).__name__)
+            done("failed", error=exc)
             await ai_errors.record("answers", exc)
             return None
         if not response.choices:
+            done("invalid", response)
             return None
         choice = response.choices[0]
         if choice.finish_reason != "stop" or choice.message.refusal:
-            logger.info("llm %s reading stopped: %s", what, choice.finish_reason)
+            logger.info("llm %s reading stopped: %s", job, choice.finish_reason)
+            done("refused", response)
             return None
         try:
-            return json.loads(choice.message.content or "")
+            result = json.loads(choice.message.content or "")
         except json.JSONDecodeError:
+            done("invalid", response)
             return None
+        done("ok", response)
+        return result
 
     async def explain(
         self, field: FieldDefinition, said: str, *, topic: str, agent_name: str
@@ -524,7 +554,8 @@ class OpenAIAnswerReader:
             describe_question(field, said, topic=topic, agent_name=agent_name),
             "question_reply",
             EXPLAIN_SCHEMA,
-            "question",
+            "explain",
+            fields=[field.key],
         )
         if not isinstance(result, dict):
             return None
@@ -540,7 +571,8 @@ class OpenAIAnswerReader:
             describe_question(field, said, topic=topic, agent_name="-", context=context),
             "reply_kind",
             KIND_SCHEMA,
-            "reply kind",
+            "reply_check",
+            fields=[field.key],
         )
         kind = result.get("kind") if isinstance(result, dict) else None
         return kind if kind in REPLY_KINDS else None

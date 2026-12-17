@@ -32,7 +32,12 @@ class _FailingSpeech:
     name = "openai"
 
     async def transcribe(
-        self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+        self,
+        audio: bytes,
+        content_type: str,
+        language: str = "id",
+        hint: Any = None,
+        seconds: Any = None,
     ) -> Transcript:
         raise _auth_error()
 
@@ -41,7 +46,12 @@ class _Speech:
     name = "openai"
 
     async def transcribe(
-        self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+        self,
+        audio: bytes,
+        content_type: str,
+        language: str = "id",
+        hint: Any = None,
+        seconds: Any = None,
     ) -> Transcript:
         assert content_type == "audio/wav" and audio.startswith(b"RIFF")
         return Transcript("", language, self.name)

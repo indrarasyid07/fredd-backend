@@ -132,7 +132,12 @@ async def test_failing_speech_provider_asks_to_resend(
         name = "broken"
 
         async def transcribe(
-            self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+            self,
+            audio: bytes,
+            content_type: str,
+            language: str = "id",
+            hint: Any = None,
+            seconds: Any = None,
         ) -> Any:
             raise RuntimeError("provider down")
 
@@ -327,10 +332,15 @@ class HintedSpeech(speech.FakeSpeechToText):
         self.hints: list[str] = []
 
     async def transcribe(
-        self, audio: bytes, content_type: str, language: str = "id", hint: Any = None
+        self,
+        audio: bytes,
+        content_type: str,
+        language: str = "id",
+        hint: Any = None,
+        seconds: Any = None,
     ) -> Transcript:
         self.hints.append(hint.text)
-        return await super().transcribe(audio, content_type, language, hint)
+        return await super().transcribe(audio, content_type, language, hint, seconds)
 
 
 async def test_a_spoken_answer_is_heard_with_the_question_and_the_organizations_names(
