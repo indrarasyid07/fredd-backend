@@ -141,6 +141,7 @@ Bila `multi_answers` hidup, pesan yang menjawab isian saat ini **dan** isian lai
 - **Pesan panjang (≥ 5 kata):** bila aturan menyisakan kata yang bisa berisi jawaban, `Step.unread_many` meminta layanan membacanya sekali dengan model bahasa (`read_sentence`, `Inbound.ai_values`).
 - **Takarir foto:** `Inbound.caption` mengisi saran untuk isian berikutnya.
 - **Beberapa topik:** pesan yang dikirim sebelum topik dipilih menunggu di `held_text` dan dibaca untuk topik yang dipilih.
+- **Di ringkasan:** "luasnya 3 ha bukan 2" mengubah jawaban itu dan menampilkan ringkasan lagi (`_summary_change`); tidak ada yang terkirim sebelum "Kirim".
 
 Rincian: [multi-answer-chat.md](multi-answer-chat.md).
 

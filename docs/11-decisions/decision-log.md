@@ -216,3 +216,9 @@ Format: satu baris per keputusan; keputusan yang diganti ditandai, tidak dihapus
 - **Konteks:** Fase 2 jawab sekaligus memanggil model bahasa untuk pesan panjang yang tidak terbaca utuh oleh aturan. Model dan aturan bisa memberi nilai berbeda untuk isian yang sama.
 - **Keputusan:** Nilai yang aturan temukan pasti (lewat nama isian, satuan yang hanya dimiliki satu isian, atau label pilihan) tidak bisa diganti model. Model menggantikan tebakan aturan untuk jawaban isian saat ini dari kata di depan kalimat, dan mengisi isian yang tidak ditemukan aturan. Model dipanggil sekali per pesan (`read_sentence` dengan `asked`); bila tidak menemukan apa pun, pemeriksaan lama tetap berjalan. Takarir foto dibaca hanya dengan aturan, sebagai saran satu per satu.
 - **Akibat:** Bacaan aturan tetap bisa diramalkan dan dites. Model hanya menambah, dan setiap nilainya tetap dikonfirmasi penyuluh. Pesan yang dibaca model tetapi tidak menghasilkan apa pun bisa memakai dua panggilan (pembaca kalimat, lalu pembaca satu isian atau pemeriksa jawaban).
+
+### B-XXX — Ubah jawaban di ringkasan tanpa konfirmasi tambahan (17 Desember 2026)
+
+- **Konteks:** Fase 3 jawab sekaligus membuat kalimat di ringkasan ("luasnya 3 ha bukan 2") mengubah jawaban. Fase 1 dan 2 selalu menunggu "Ya" sebelum menyimpan nilai dari satu pesan.
+- **Keputusan:** Di ringkasan, perubahan langsung dipakai dan ringkasan baru ditampilkan dengan kalimat "Sudah saya ubah: …". Ringkasan itu yang menjadi konfirmasi: tidak ada yang terkirim sebelum penyuluh menekan **Kirim**, dan ia bisa mengubah lagi dengan kalimat atau tombol **Ubah jawaban**.
+- **Akibat:** Satu ketukan lebih sedikit per koreksi, tanpa nilai yang tersimpan diam-diam, karena laporan belum terkirim. Perubahan di ringkasan belum dicatat sebagai kejadian Aktivitas tersendiri.
