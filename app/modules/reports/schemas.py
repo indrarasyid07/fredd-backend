@@ -68,6 +68,11 @@ class ReportFieldOut(BaseModel):
     """Filled by a person on the dashboard; the report cannot be verified while it is empty."""
 
 
+class DuplicateOfOut(BaseModel):
+    report_id: uuid.UUID
+    code: str
+
+
 class ReportPhotoOut(BaseModel):
     id: uuid.UUID
     field_key: str
@@ -84,6 +89,9 @@ class ReportPhotoOut(BaseModel):
     # "Perlu dicek (…)" prefix when it is blurry, dark, off topic or contradicts the answers.
     # Advice only; null until checked, or when the check is off or failed.
     ai_note: str | None = None
+    # The earlier report of the organization holding the same photo (reports/duplicates.py);
+    # null when none, or when that report was deleted.
+    duplicate_of: DuplicateOfOut | None = None
 
 
 class ReportLocationOut(BaseModel):

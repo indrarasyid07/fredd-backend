@@ -8,15 +8,24 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.redis import redis
+from app.modules.activity.models import ActivityEvent
 from app.modules.agent.rules_schemas import suggested_rules
 from app.modules.conversations import jobs, media, service
 from app.modules.conversations.engine import copy
 from app.modules.conversations.models import Message
-from app.modules.reports.models import ReportPhoto
+from app.modules.reports import service as reports
+from app.modules.reports.models import Report, ReportPhoto
 from app.modules.workspaces.models import Workspace
 from tests import images
-from tests.api.webhooks.test_telegram_report_flow import Worker, _conversation, _joined
+from tests.api.webhooks.test_telegram_join import _dashed
+from tests.api.webhooks.test_telegram_report_flow import (
+    Worker,
+    _conversation,
+    _joined,
+    _topic,
+)
 from tests.conftest import MemoryStorage
 from tests.telegram_fixtures import FakeTelegram, telegram_update
 
@@ -270,3 +279,86 @@ async def test_blurry_photo_in_an_album_is_not_asked_again(
     for f in ("p1", "p2"):
         assert copy.PHOTO_BLURRY not in await chat.photo(f, group="album-3")
     assert len((await _conversation(db)).state["answers"]["photos"]) == 2
+
+
+async def _report_with_photo(chat: PhotoChat, bot: FakeTelegram, file_id: str, data: bytes) -> None:
+    await _to_photo_question(chat)
+    bot.files[file_id] = data
+    await chat.photo(file_id)
+    await chat.tap("done")
+    await chat.tap("submit")
+
+
+async def _reports(db: AsyncSession) -> list[Report]:
+    return list(await db.scalars(select(Report).order_by(Report.received_at, Report.id)))
+
+
+async def test_a_photo_from_an_earlier_report_sends_the_new_report_to_review(
+    chat: PhotoChat, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    await _joined(chat, db, organization)
+    await _report_with_photo(chat, bot, "visit-1", images.field())
+    # A week later the same photo again, resized and recompressed by the phone.
+    await _report_with_photo(chat, bot, "visit-2", images.resent())
+
+    first, second = await _reports(db)
+    assert first.review_reasons == [] and first.review_status == "auto_approved"
+    assert second.needs_review and second.review_status == "needs_review"
+    assert second.review_reasons == [f"duplicate_photo:{first.code}"]
+
+    detail = await reports.get_report_detail(db, organization.id, second.id)
+    assert detail.review.reasons == [f"Foto sama dengan laporan {first.code}"]
+    (photo,) = detail.photos
+    assert photo.duplicate_of is not None
+    assert (photo.duplicate_of.report_id, photo.duplicate_of.code) == (first.id, first.code)
+    earlier = await reports.get_report_detail(db, organization.id, first.id)
+    assert earlier.photos[0].duplicate_of is None  # the first one is not the copy
+    received = await db.scalar(
+        select(ActivityEvent)
+        .where(ActivityEvent.type == "report_received")
+        .where(ActivityEvent.details["report_id"].astext == str(second.id))
+    )
+    assert received is not None and received.status == "needs_review"
+
+
+async def test_a_new_photo_is_not_flagged(
+    chat: PhotoChat, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    await _joined(chat, db, organization)
+    await _report_with_photo(chat, bot, "visit-1", images.field())
+    await _report_with_photo(chat, bot, "visit-2", images.field(seed=11))
+    second = (await _reports(db))[1]
+    assert second.review_reasons == [] and second.review_status == "auto_approved"
+
+
+async def test_photos_of_another_organization_are_never_compared(
+    chat: PhotoChat, db: AsyncSession, organization: Workspace, bot: FakeTelegram
+) -> None:
+    """One person reporting for two organizations sends the same photo to both: each
+    organization's photos are only compared with its own."""
+    await _joined(chat, db, organization)
+    await _report_with_photo(chat, bot, "visit-1", images.field())
+    other = Workspace(name="Dinas Peternakan Garut", type="organization")
+    db.add(other)
+    await db.flush()
+    await chat.say(_dashed(await _topic(db, other, "Survei Garut")))
+    await chat.tap(next(b for b in chat.buttons() if b.startswith("join:keep:")))
+    await _report_with_photo(chat, bot, "visit-2", images.field())
+
+    first, second = await _reports(db)
+    assert second.workspace_id == other.id
+    assert first.review_reasons == [] and second.review_reasons == []
+
+
+async def test_the_check_can_be_turned_off(
+    chat: PhotoChat,
+    db: AsyncSession,
+    organization: Workspace,
+    bot: FakeTelegram,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "photo_duplicate_distance", -1)
+    await _joined(chat, db, organization)
+    await _report_with_photo(chat, bot, "visit-1", images.field())
+    await _report_with_photo(chat, bot, "visit-2", images.field())
+    assert all(r.review_reasons == [] for r in await _reports(db))

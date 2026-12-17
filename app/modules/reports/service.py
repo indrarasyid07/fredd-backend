@@ -35,7 +35,7 @@ from app.modules.forms import service as forms
 from app.modules.forms.constants import CONDITION_VALUES
 from app.modules.forms.schemas import ApprovalStep, FieldDefinition, FormDefinition
 from app.modules.reference_data import service as reference_data
-from app.modules.reports import exports, repository
+from app.modules.reports import duplicates, exports, repository
 from app.modules.reports.errors import (
     ApprovalNotSet,
     ApprovalRequired,
@@ -65,6 +65,7 @@ from app.modules.reports.schemas import (
     ApprovePassingOut,
     ApprovePassingRequest,
     CorrectValueRequest,
+    DuplicateOfOut,
     NamedRef,
     ReportApprovalOut,
     ReportCorrectionOut,
@@ -161,12 +162,14 @@ async def create_report(
             subject_id=subject_id,
             items=[(key, _spec_title(definition, key, answers)) for key in flagged],
         )
+    photos: list[ReportPhoto] = []
     for f in definition.fields:
         if f.type in _PHOTO_TYPES:
             for position, ref in enumerate(answers.get(f.key) or []):
                 if isinstance(ref, str) and ref:
                     stored = (files or {}).get(ref, {})
-                    db.add(
+                    fingerprint = stored.get("photo_hash")
+                    photos.append(
                         ReportPhoto(
                             report_id=report.id,
                             field_key=f.key,
@@ -174,14 +177,17 @@ async def create_report(
                             object_key=ref,
                             blur_score=stored.get("blur_score"),
                             thumb_key=stored.get("thumb_key"),
+                            photo_hash=duplicates.to_signed(fingerprint) if fingerprint else None,
                         )
                     )
+    db.add_all(photos)
     db.add_all(_values(report, definition, answers))
     await db.flush()
+    await duplicates.flag(db, report, photos)
     events.emit(db, workspace_id, "report.created", {
         "id": report.id, "code": report.code, "form_id": form_id, "region_id": region_id,
         "condition": report.condition, "lat": report.latitude, "lng": report.longitude,
-        "received_at": received, "needs_review": needs_review,
+        "received_at": received, "needs_review": report.needs_review,
     })  # fmt: skip
     events.emit(db, workspace_id, "worker.activity", {
         "worker_id": extension_worker_id, "last_report_at": received,
@@ -514,7 +520,11 @@ async def _photos(db: AsyncSession, report_id: uuid.UUID) -> list[ReportPhotoOut
     seconds = settings.storage_presign_expiry_seconds
     storage = get_storage()
     out: list[ReportPhotoOut] = []
-    for photo in await repository.list_photos(db, report_id):
+    photos = await repository.list_photos(db, report_id)
+    earlier = await repository.photo_reports(
+        db, [p.duplicate_of_id for p in photos if p.duplicate_of_id is not None]
+    )
+    for photo in photos:
         url = thumb_url = None
         if not photo.object_key.startswith("telegram:"):
             url = await storage.signed_url(photo.object_key, seconds)
@@ -531,9 +541,17 @@ async def _photos(db: AsyncSession, report_id: uuid.UUID) -> list[ReportPhotoOut
                 blurry=photo.blur_score is not None and photo.blur_score < threshold,
                 expires_at=now_utc() + timedelta(seconds=seconds) if url else None,
                 ai_note=photo.ai_note,
+                duplicate_of=_duplicate_of(earlier, photo.duplicate_of_id),
             )
         )
     return out
+
+
+def _duplicate_of(
+    earlier: dict[uuid.UUID, tuple[uuid.UUID, str]], photo_id: uuid.UUID | None
+) -> DuplicateOfOut | None:
+    found = earlier.get(photo_id) if photo_id is not None else None
+    return DuplicateOfOut(report_id=found[0], code=found[1]) if found else None
 
 
 def _fields(definition: FormDefinition, answers: dict[str, Any]) -> list[ReportFieldOut]:
@@ -639,7 +657,7 @@ def _place(value: Any) -> str:
 
 def _reason(definition: FormDefinition, reason: str) -> str:
     """Why a report waits for review: "review_above:<field>", "out_of_spec:<field>",
-    "human_only:<field>" or "rule:<index>"."""
+    "human_only:<field>", "duplicate_photo:<earlier report code>" or "rule:<index>"."""
     kind, _, ref = reason.partition(":")
     if kind == "review_above" and (f := definition.field(ref)) and f.review_above is not None:
         limit = _number(f.review_above)
@@ -648,6 +666,8 @@ def _reason(definition: FormDefinition, reason: str) -> str:
         return f"{f.label} di luar batas spesifikasi"
     if kind == "human_only" and (f := definition.field(ref)):
         return f"{f.label} menunggu diisi petugas"
+    if kind == duplicates.REASON and ref:
+        return f"Foto sama dengan laporan {ref}"
     if kind == "rule" and ref.isdigit() and int(ref) < len(definition.rules):
         rule = definition.rules[int(ref)]
         f = definition.field(rule.if_.field)
