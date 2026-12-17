@@ -16,7 +16,20 @@ Analis atau peneliti lab merekam hasil kerjanya dengan suara lewat bot Telegram/
 
 ## Mengubah suara jadi teks (`app/modules/ai/speech.py`)
 
-`get_speech_to_text().transcribe(audio, content_type, language="id") -> Transcript(text, language, provider, confidence)`. `STT_PROVIDER=fake` (bawaan) membaca byte audio sebagai teks UTF-8 yang diucapkan, untuk pengembangan, simulator `/devtools`, dan tes. `STT_PROVIDER=openai` mentranskripsi dengan `STT_MODEL` (bawaan `gpt-4o-mini-transcribe`) lewat klien OpenAI bersama (`ai/openai_client.py`), dengan petunjuk kosakata laporan lapangan berbahasa Indonesia; transkripsi dipakai untuk **setiap** pesan suara di chat yang punya topik aktif, bukan hanya topik Voice Lab (lihat [conversation-engine.md](conversation-engine.md#jawaban-yang-dibaca-ai-langkah-127)). Penyedia tidak diatur → `503 speech_unavailable`. Tes mengganti penyedia lewat `speech.override`.
+`get_speech_to_text().transcribe(audio, content_type, language="id", hint=None) -> Transcript(text, language, provider, confidence)`. `STT_PROVIDER=fake` (bawaan) membaca byte audio sebagai teks UTF-8 yang diucapkan, untuk pengembangan, simulator `/devtools`, dan tes. `STT_PROVIDER=openai` mentranskripsi dengan `STT_MODEL` (bawaan `gpt-4o-mini-transcribe`) lewat klien OpenAI bersama (`ai/openai_client.py`), dengan petunjuk kosakata per pesan (lihat [Petunjuk kosakata](#petunjuk-kosakata-aispeech_hintspy)); transkripsi dipakai untuk **setiap** pesan suara di chat yang punya topik aktif, bukan hanya topik Voice Lab (lihat [conversation-engine.md](conversation-engine.md#jawaban-yang-dibaca-ai-langkah-127)). Penyedia tidak diatur → `503 speech_unavailable`. Tes mengganti penyedia lewat `speech.override`.
+
+### Petunjuk kosakata (`app/modules/ai/speech_hints.py`)
+
+Setiap pesan suara dikirim ke model STT bersama petunjuk berisi kata yang mungkin diucapkan, supaya nama lokal, nama kelompok tani, dan label pilihan tidak terdengar sebagai kata umum yang mirip. `conversations/service.py::_speech_hint` menyusunnya dari:
+
+1. nama topik ("Laporan lapangan Pemantauan Hama: angka, satuan, tanggal dan nama.");
+2. **Istilah**: kelompok tani dan komoditas milik organisasi sendiri beserta aliasnya (`reference_data.spoken_names`, paling banyak 40 baris, kelompok tani dulu). Baris platform tidak ikut: isinya kata umum yang sudah dikenal model;
+3. **Isian**: isian lain yang bisa diucapkan (`SPOKEN_TYPES`, tanpa rumus dan isian khusus orang), dengan label pilihan, `voice_cues`, satuan, dan `unit_aliases`;
+4. **Pertanyaan** yang sedang ditanyakan (status `asking`) beserta **Pilihan**/**Kata**-nya dan jawaban penyuluh di laporan terakhir (`remembered`), diletakkan **paling akhir**.
+
+Model Whisper (termasuk lewat Groq) hanya membaca ±224 token terakhir, jadi petunjuk dibatasi 600 karakter dan dipotong dari bagian yang paling kecil kemungkinannya diucapkan (istilah, lalu isian lain); pertanyaan tidak pernah dipotong selain teksnya yang lebih dari 160 karakter. Voice Lab (satu kalimat untuk seluruh laporan) tidak punya bagian Pertanyaan. Petunjuk yang gagal disusun diganti petunjuk umum (`speech_hints.DEFAULT`), pesan suara tetap ditranskripsi.
+
+Petunjuk yang terbaca balik (audio pendek atau sunyi) tetap dianggap "tidak ada ucapan" (`speech.is_hint_echo`), dicocokkan dengan petunjuk yang benar-benar dikirim. Rangkaian yang hanya berisi kata dari daftar (pilihan, satuan, istilah) tidak dianggap gema, karena penyuluh bisa menyebut tiga pilihan berurutan. Nama subjek (petani, pasien) tidak dikirim: lihat keputusan "Petunjuk kosakata STT" di [decision-log.md](../11-decisions/decision-log.md).
 
 ## Mengambil isian (`app/modules/ai/extraction.py`)
 

@@ -504,3 +504,17 @@ async def unit_aliases(db: AsyncSession, workspace_id: uuid.UUID) -> dict[str, s
         for word in (value, *aliases):
             words[word.lower()] = code.lower()
     return words
+
+
+# Farmer group names first: a speech model knows commodity words, never a group's name.
+_SPOKEN_NAME_TYPES = ("farmer_group", "commodity")
+
+
+async def spoken_names(db: AsyncSession, workspace_id: uuid.UUID, limit: int = 40) -> list[str]:
+    """The organization's own farmer groups and commodities with the other names people say for
+    them ("pari", "gabah"), for the speech hint. Platform rows are left out: they hold ordinary
+    words the speech model already knows, and would crowd out the organization's own."""
+    names: list[str] = []
+    for value, aliases in await repository.own_names(db, workspace_id, _SPOKEN_NAME_TYPES, limit):
+        names.extend([value, *aliases])
+    return names
