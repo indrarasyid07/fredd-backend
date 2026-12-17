@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -138,6 +139,13 @@ class ReportPhoto(UUIDPrimaryKey, Timestamps, Base):
     # Edge variance when it arrived (app/core/images.py); lower = blurrier.
     blur_score: Mapped[float | None] = mapped_column(Float)
     ai_note: Mapped[str | None] = mapped_column(String(500))
+    # The image's fingerprint (app/core/images.py) as a signed 64-bit number; null for files,
+    # flat images and photos stored before it.
+    photo_hash: Mapped[int | None] = mapped_column(BigInteger)
+    # The earlier report's photo this one matches (reports/duplicates.py); null when none.
+    duplicate_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("report_photos.id", ondelete="SET NULL")
+    )
 
 
 class ReportCodeCounter(Base):

@@ -797,7 +797,8 @@ async def _submit(run: _Run, effect: SubmitReport, ctx: EngineContext) -> Outbou
     await _event(
         run,
         "report_received",
-        "needs_review" if effect.needs_review else "done",
+        # The report's own state: a reused photo sends it to review too (reports.duplicates).
+        "needs_review" if report.needs_review else "done",
         report_id=str(report.id),
         code=report.code,
     )

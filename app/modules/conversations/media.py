@@ -127,6 +127,8 @@ async def _check_and_store(
             return None, False
         data, thumb = cleaned.data, cleaned.thumbnail
         extra = {"blur_score": cleaned.blur_score, "thumb_key": images.thumb_key(key)}
+        if cleaned.fingerprint is not None:
+            extra["photo_hash"] = cleaned.fingerprint
         threshold = settings.photo_blur_threshold
         if message.kind == "photo" and threshold > 0 and cleaned.blur_score < threshold:
             extra["blurry"] = True

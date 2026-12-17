@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     # Photos scoring below this (edge variance, app/core/images.py) are blurry: the bot asks once
     # for a sharper one. 0 turns the check off.
     photo_blur_threshold: float = 20.0
+    # A new report's photo whose fingerprint differs from an earlier report's photo in this many
+    # bits or fewer is the same photo (reports/duplicates.py): the report goes to review.
+    # Recompressing or resizing changes up to 3 of 64; different photos differ in 12 or more.
+    # Negative turns the check off.
+    photo_duplicate_distance: int = 5
 
     # Speech to text (roadmap 12, D7). "fake" reads the audio as the spoken text (development,
     # devtools, tests) and only runs for Voice Lab topics; "openai" transcribes every voice note

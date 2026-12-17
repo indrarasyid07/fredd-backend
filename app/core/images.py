@@ -5,6 +5,10 @@
 - A blur score: the variance of edges (a Laplacian filter) on a smaller grey copy. Sharp photos
   have many strong edges; blurry ones score low. The threshold is `PHOTO_BLUR_THRESHOLD`.
 - A small thumbnail for galleries.
+- A fingerprint (difference hash): 64 bits saying, on a 9×8 grey copy, whether each pixel is
+  brighter than the one to its right. Recompressing, resizing or brightening a photo changes
+  at most a few bits; a different photo changes about half. Reports reusing a photo are found
+  by comparing fingerprints (reports.duplicates).
 
 Pillow is synchronous and CPU-bound: callers run `clean` in a thread.
 """
@@ -40,6 +44,8 @@ class CleanImage:
     data: bytes  # same format as the original, without metadata
     blur_score: float
     thumbnail: bytes  # JPEG
+    # None for an almost flat image (black, one colour), whose fingerprint says nothing.
+    fingerprint: str | None = None
 
 
 def clean(data: bytes, content_type: str) -> CleanImage:
@@ -57,13 +63,33 @@ def clean(data: bytes, content_type: str) -> CleanImage:
     out = io.BytesIO()
     # Nothing from `info` is passed on, so EXIF, XMP and comments are not written.
     upright.save(out, fmt, **({"quality": 90} if fmt in ("JPEG", "WEBP") else {}))
-    return CleanImage(out.getvalue(), blur_score(upright), thumbnail(upright))
+    return CleanImage(out.getvalue(), blur_score(upright), thumbnail(upright), fingerprint(upright))
 
 
 def blur_score(img: Image.Image) -> float:
     gray = img.convert("L")
     gray.thumbnail((_BLUR_SIDE, _BLUR_SIDE))
     return round(ImageStat.Stat(gray.filter(_LAPLACIAN)).var[0], 1)
+
+
+# Below this spread of grey levels on the 9×8 copy the image is too flat to fingerprint: a covered
+# lens, one colour, a low-contrast blur. Such a copy's bits follow noise, so a resent copy would
+# not match, and dark photos with the same vignette would match each other. Field photos measure
+# 25 and up.
+_FLAT_STDDEV = 8.0
+
+
+def fingerprint(img: Image.Image) -> str | None:
+    """The image's difference hash as 16 hex digits, or None when the image is flat."""
+    small = img.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+    if ImageStat.Stat(small).stddev[0] < _FLAT_STDDEV:
+        return None
+    px = small.tobytes()
+    bits = 0
+    for row in range(8):
+        for col in range(8):
+            bits = (bits << 1) | (px[row * 9 + col] > px[row * 9 + col + 1])
+    return f"{bits:016x}"
 
 
 def thumbnail(img: Image.Image) -> bytes:

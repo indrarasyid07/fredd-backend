@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -232,6 +233,20 @@ async def user_names(db: AsyncSession, user_ids: set[uuid.UUID]) -> dict[uuid.UU
         return {}
     rows = await db.execute(select(User.id, User.name).where(User.id.in_(user_ids)))
     return {uid: name for uid, name in rows.all()}
+
+
+async def photo_reports(
+    db: AsyncSession, photo_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
+    """The report (id, code) of each of these photos."""
+    if not photo_ids:
+        return {}
+    rows = await db.execute(
+        select(ReportPhoto.id, Report.id, Report.code)
+        .join(Report, Report.id == ReportPhoto.report_id)
+        .where(ReportPhoto.id.in_(photo_ids))
+    )
+    return {photo_id: (report_id, code) for photo_id, report_id, code in rows}
 
 
 async def list_photos_received_before(

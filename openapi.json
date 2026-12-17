@@ -22906,6 +22906,25 @@
         "title": "DraftFormDefinition",
         "description": "What autosave stores. Shape is checked, completeness is not (that is find_problems' and\nFormDefinition's job at validate/publish), so saving never fails halfway through an edit."
       },
+      "DuplicateOfOut": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Report Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_id",
+          "code"
+        ],
+        "title": "DuplicateOfOut"
+      },
       "EmailRequest": {
         "properties": {
           "email": {
@@ -28055,6 +28074,16 @@
               }
             ],
             "title": "Ai Note"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateOfOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -45,6 +45,8 @@ Satu image dipakai untuk `api` dan `migrate` (dan `worker` nanti) dengan command
 | `STORAGE_KEY_PREFIX` | Awalan kunci objek, bawaan `fluctuz/` (bucket boleh dipakai bersama aplikasi lain) |
 | `STORAGE_PRESIGN_EXPIRY_SECONDS` | Umur URL bertanda tangan (dipakai mulai Langkah 5.1) |
 | `MEDIA_DIR` | Folder media saat `STORAGE_ENABLED=false`, bawaan `var/media` |
+| `PHOTO_BLUR_THRESHOLD` | Bawaan 20; foto di bawah skor ini dianggap buram dan diminta ulang sekali. 0 = mati |
+| `PHOTO_DUPLICATE_DISTANCE` | Bawaan 5; foto laporan yang sidik jarinya berbeda sebanyak ini bit atau kurang dari foto laporan lain di organisasi yang sama dianggap foto yang sama, dan laporannya masuk antrean tinjau. Negatif = mati |
 | `LLM_PROVIDER` | `off` (bawaan: bot sepenuhnya berbasis aturan) / `openai`: membaca jawaban yang tidak terbaca parser dan memberi catatan pada foto laporan |
 | `OPENAI_API_KEY` | Rahasia; hanya di env server. Dipakai bersama oleh `LLM_PROVIDER` dan `STT_PROVIDER` |
 | `OPENAI_BASE_URL` | Kosong = api.openai.com; isi untuk Azure OpenAI atau endpoint lain yang kompatibel |

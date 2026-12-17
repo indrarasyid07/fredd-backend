@@ -39,3 +39,22 @@ def test_thumbnail_key_sits_beside_the_photo() -> None:
     assert images.thumb_key(key) == "workspaces/w/messages/2026/12/m.thumb.jpg"
     assert images.is_image_key(key) and not images.is_image_key(images.thumb_key(key))
     assert not images.is_image_key("workspaces/w/messages/2026/12/m.ogg")
+
+
+def _distance(a: str, b: str) -> int:
+    return (int(a, 16) ^ int(b, 16)).bit_count()
+
+
+def test_a_resent_photo_keeps_its_fingerprint_and_another_does_not() -> None:
+    first = images.clean(samples.field(), "image/jpeg").fingerprint
+    resent = images.clean(samples.resent(), "image/jpeg").fingerprint
+    other = images.clean(samples.field(seed=11), "image/jpeg").fingerprint
+    assert first is not None and resent is not None and other is not None
+    assert len(first) == 16
+    assert _distance(first, resent) <= 3  # resized and recompressed: the same photo
+    assert _distance(first, other) >= 12
+
+
+def test_an_almost_flat_photo_has_no_fingerprint() -> None:
+    # Every covered-lens photo would otherwise share one fingerprint.
+    assert images.clean(samples.dark(), "image/jpeg").fingerprint is None
