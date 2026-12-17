@@ -24,6 +24,7 @@ from app.modules.ai.extraction import (
     SHORT_TEXT_WORDS,
     LooseExtraction,
     answer_words,
+    as_correction,
     example_without_name,
     extract,
     extract_loose,
@@ -1543,6 +1544,9 @@ def _summary_step(
         return Step(s, replies=(_question(s, definition, f),))
     if text in _RESTART:
         return start(s, ctx)
+    changed, model_keys = _summary_change(s, message, ctx, definition)
+    if changed is not None:
+        return replace(changed, unread_many=model_keys)
     return Step(
         s,
         replies=(
@@ -1552,7 +1556,77 @@ def _summary_step(
                 purpose="clarify",
             ),
         ),
+        unread_many=model_keys,
     )
+
+
+def _summary_change(
+    s: ConversationState, message: Inbound, ctx: EngineContext, definition: FormDefinition
+) -> tuple[Step | None, tuple[str, ...]]:
+    """ "Jawab sekaligus" at the summary (multi-answer-chat.md, phase 3): "luasnya 3 ha bukan 2"
+    changes that answer and shows the summary again; nothing is sent before "Kirim". Read like a
+    message mid-report, every answered field open again; a long message the rules did not read
+    whole may be read by a language model too (`Step.unread_many`)."""
+    said = strip_emoji(message.text or "")
+    if not _may_read_many(message, ctx, said) or is_question(said):
+        return None, ()
+    words = as_correction(said)
+    found = extract_loose(
+        words, definition, open_key=None, answered=(), today=ctx.today, units=ctx.units
+    )
+    values = {
+        key: read
+        for key, value in found.values.items()
+        if (read := _read_words(definition, key, value.heard, message, ctx))
+    }
+    voice = _is_voice_note(message)
+    keys = tuple(
+        f.key
+        for f in definition.fields
+        if f.asked and f.type in LOOSE_TYPES and (not voice or _allows(f, "voice"))
+    )
+    model_keys: tuple[str, ...] = ()
+    if message.ai_values is None:
+        if len(said.split()) >= _MODEL_WORDS and answer_words(found.rest) > 0:
+            model_keys = keys
+    else:
+        read = {
+            key: value
+            for key, words in message.ai_values.items()
+            if key in keys and (value := _read_words(definition, key, words, message, ctx))
+        }
+        values = {**read, **values}  # what the rules read for sure stays theirs
+    if not values:
+        return None, model_keys
+    changes = {k: v for k, v in values.items() if v["value"] != s.answers.get(k)}
+    if not changes:
+        buttons = (Button(copy.SUBMIT, "submit"), Button(copy.EDIT, "edit"))
+        return Step(s, replies=(Outbound(copy.SUMMARY_SAME, buttons, purpose="clarify"),)), ()
+    return _apply_changes(s, ctx, definition, changes), model_keys
+
+
+def _apply_changes(
+    s: ConversationState,
+    ctx: EngineContext,
+    definition: FormDefinition,
+    changes: Mapping[str, dict[str, Any]],
+) -> Step:
+    """Keep the changed answers and say which they were; then the summary again, or first the
+    question a change made necessary ("Terserang" asks for photos)."""
+    ordered = [f.key for f in definition.fields if f.key in changes]
+    for key in ordered:
+        s.answers[key] = changes[key]["value"]
+    _evaluate_rules(s, definition)
+    lines = [(_label(definition, key), changes[key]["display"]) for key in ordered]
+    told = Outbound(copy.summary_changed(lines, ctx.agent.style), purpose="collect")
+    notes = tuple(n for key in ordered if (n := _spec_note(definition, s, key)) is not None)
+    following = _next_field(s, definition)
+    if following is not None:
+        s.status = "asking"
+        s.step = following.key
+        return Step(s, replies=(told, *notes, _question(s, definition, following)))
+    summary = _show_summary(s, definition, ctx)
+    return Step(summary.state, replies=(told, *notes, *summary.replies))
 
 
 def _summary_value(f: FieldDefinition, value: Any, flagged: list[str]) -> str:

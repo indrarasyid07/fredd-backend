@@ -285,8 +285,8 @@ class LooseExtraction:
     # The same words when nothing marks where they end ("Tani Sehat Makmur"): a value inside
     # them may be part of the answer, so the engine reads the message as one answer instead.
     unclear_leading: str | None = None
-    # The words outside every value and outside the leading words ("padinya", "wereng"); the
-    # whole message when no value was found.
+    # The words outside every value, every field's name and the leading words ("padinya",
+    # "wereng"); the whole message when no value was found.
     rest: str = ""
 
 
@@ -319,7 +319,9 @@ def extract_loose(
     out = LooseExtraction(values={s.value.field_key: s.value for s in spans}, rest=said)
     if spans:
         lead_end = _leading(out, said, spans[0])
-        covered = [(0, lead_end), *((s.start, s.end) for s in spans)]
+        # A field's name is no answer either ("kondisi terserang": the option is the value).
+        named = [(start, end) for start, end, _ in located]
+        covered = [(0, lead_end), *((s.start, s.end) for s in spans), *named]
         out.rest = _outside(said, covered)
     return out
 
@@ -557,6 +559,33 @@ def _strong(phrase: str) -> bool:
         and parse_yes_no(phrase) is None
         and not phrase.isdigit()
     )
+
+
+# Changing answers at the summary ("luasnya 3 ha bukan 2", "nama petaninya salah, harusnya Bu
+# Sari"): the old value after "bukan" ends at a separator or where the new one is introduced.
+_OLD_VALUE = re.compile(
+    r"\b(?:bukan|bkn)\s+.*?"
+    r"(?=[,;\n]|\s(?:tapi|tetapi|melainkan|harusnya|seharusnya|mestinya)\b|$)",
+    re.IGNORECASE,
+)
+# Words that only say an answer is wrong, with the separators around them.
+_CORRECTING = re.compile(
+    r"[\s,;:]*\b(?:yang benar|yg benar|benarnya|seharusnya|semestinya|harusnya|mestinya"
+    r"|(?:di)?(?:ganti|ubah)(?: jadi)?|salah|tapi|tetapi|melainkan|jadi)\b[\s,;:]*",
+    re.IGNORECASE,
+)
+# "petaninya", "luasnya": "-nya" stands apart, so the field's name is found.
+_NYA = re.compile(r"\b(\w{3,}?)nya\b", re.IGNORECASE)
+
+
+def as_correction(text: str) -> str:
+    """A correction at the summary, as `extract_loose` reads it: the old value after "bukan"
+    and the words that only say an answer is wrong are dropped ("luasnya 3 ha bukan 2" → "luas
+    nya 3 ha")."""
+    said = _OLD_VALUE.sub(" ", text)
+    said = _CORRECTING.sub(" ", said)
+    said = _NYA.sub(r"\1 nya", said)
+    return re.sub(r"\s+", " ", said).strip()
 
 
 def example_without_name(f: FieldDefinition) -> str | None:

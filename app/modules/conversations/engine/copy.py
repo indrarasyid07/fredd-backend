@@ -571,6 +571,17 @@ def photo_read(suggested: list[tuple[str, str]]) -> str:
     return f"Dari fotonya, sepertinya: {listed}. Saya pastikan satu-satu ya."
 
 
+def summary_changed(lines: list[tuple[str, str]], style: AgentStyle = "friendly") -> str:
+    """The answers a sentence at the summary changed ("luasnya 3 ha bukan 2")."""
+    listed = " · ".join(f"{label} *{value}*" for label, value in lines)
+    if style == "brief":
+        return f"Diubah: {listed}."
+    return f"Sudah saya ubah: {listed}."
+
+
+SUMMARY_SAME = "Itu sudah sama dengan yang tercatat. Kirim sekarang, atau ada yang mau diubah?"
+
+
 def caption_read(suggested: list[tuple[str, str]]) -> str:
     """What the text sent with a photo gave for other questions (confirmed next)."""
     listed = " · ".join(f"{label} *{value}*" for label, value in suggested)

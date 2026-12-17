@@ -6,7 +6,12 @@ from collections.abc import Collection
 
 import pytest
 
-from app.modules.ai.extraction import answer_words, example_without_name, extract_loose
+from app.modules.ai.extraction import (
+    answer_words,
+    as_correction,
+    example_without_name,
+    extract_loose,
+)
 from app.modules.forms.schemas import FormDefinition
 from tests.form_definitions import crop_survey
 
@@ -162,3 +167,30 @@ def test_leading_words_that_hold_no_answer_are_not_the_open_questions_answer() -
     found = extract_loose("kira2 setengah hektar", CROP, open_key="farmer_name", answered=())
     assert found.leading is None and found.unclear_leading is None
     assert found.values["land_area"].value == "0.5"
+
+
+# --- Corrections at the summary (phase 3) -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "read"),
+    [
+        # The old value after "bukan" goes, up to a separator or the new value.
+        ("luasnya 3 ha bukan 2 ha", "luas nya 3 ha"),
+        ("nama petani Bu Sari bukan Pak Slamet", "nama petani Bu Sari"),
+        ("kondisinya bukan sehat tapi terserang", "kondisi nya terserang"),
+        # Words that only say an answer is wrong.
+        ("nama petaninya salah, harusnya Bu Sari", "nama petani nya Bu Sari"),
+        ("ganti nama petani jadi Bu Sari", "nama petani Bu Sari"),
+        ("yang benar luasnya 1,5 ha", "luas nya 1,5 ha"),
+        # Short words ending in "nya" stay whole.
+        ("punya Bu Sari", "punya Bu Sari"),
+    ],
+)
+def test_a_correction_as_the_reader_reads_it(said: str, read: str) -> None:
+    assert as_correction(said) == read
+
+
+def test_a_field_name_is_not_left_unread() -> None:
+    found = extract_loose("nama petani Bu Sari, 2 ha", CROP, open_key=None, answered=())
+    assert found.rest == ""

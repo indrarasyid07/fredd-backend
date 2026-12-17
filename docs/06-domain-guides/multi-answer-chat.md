@@ -1,6 +1,6 @@
 # Jawab Sekaligus (multi-answer chat)
 
-**Status: fase 1 dan 2 dibangun (17 Desember 2026), di belakang sakelar `multi_answers` (bawaan mati); fase 3 belum.** Fitur ini membuat satu pesan penyuluh bisa mengisi beberapa isian sekaligus di struktur mode `chat`, bukan hanya di topik Voice Lab. Dokumen ini melengkapi [conversation-engine.md](conversation-engine.md) dan [voice-lab.md](voice-lab.md). Bagian "Yang berbeda dari rancangan" di bawah mencatat keputusan yang berubah saat dibangun.
+**Status: fase 1, 2, dan 3 dibangun (17 Desember 2026), di belakang sakelar `multi_answers` (bawaan mati).** Fitur ini membuat satu pesan penyuluh bisa mengisi beberapa isian sekaligus di struktur mode `chat`, bukan hanya di topik Voice Lab. Dokumen ini melengkapi [conversation-engine.md](conversation-engine.md) dan [voice-lab.md](voice-lab.md). Bagian "Yang berbeda dari rancangan" di bawah mencatat keputusan yang berubah saat dibangun.
 
 ## Masalah
 
@@ -222,6 +222,25 @@ Saran dipilih ketimbang konfirmasi gabungan karena pertanyaan foto masih bisa me
 
 `POST /agent/test` memutar ulang `unread_many`: `ChatTurnOut.ai_values` mengembalikan bacaan model (`{}` = sudah dibaca, tidak ada), dan dasbor mengirimnya kembali sebagai `ChatInput.ai_values`, jadi putaran ulang tidak memanggil model lagi. Uji di wizard (`/forms/{id}/test-sessions`) memakai pemutar ulang yang sama, tetapi frontend-nya belum menyimpan bacaan AI (sama seperti `ai_text`).
 
+## Yang dibangun di fase 3
+
+Di ringkasan, kalimat yang menyebut jawaban baru mengubahnya: "luasnya 3 ha bukan 2", "nama petaninya salah, harusnya Bu Sari", "kondisinya bukan sehat tapi terserang". Sebelumnya bot hanya menjawab "Kirim dulu atau ubah" dan penyuluh harus menekan **Ubah jawaban**, memilih isian, lalu menjawab ulang.
+
+- **Membaca:** `ai.extraction.as_correction` merapikan kalimat koreksi lebih dulu:
+  - nilai lama setelah "bukan" dibuang, sampai pemisah atau kata yang memperkenalkan nilai baru ("tapi", "harusnya");
+  - kata yang hanya menyatakan salah dibuang ("salah", "harusnya", "yang benar", "ganti jadi");
+  - "-nya" dipisah dari kata di depannya, agar "petaninya" dikenali sebagai nama isian.
+
+  Lalu `extract_loose` membacanya tanpa pertanyaan terbuka, dengan semua isian terbuka lagi (`answered=()`). Aturannya sama dengan fase 1: nama isian, satuan, label pilihan. Teks pendek hanya dengan nama isiannya.
+- **Model bahasa:** sama dengan fase 2. Pesan ≥ 5 kata yang menyisakan kata berisi jawaban mengisi `Step.unread_many` dengan semua isian yang bisa diubah; nilai yang aturan temukan tetap milik aturan. Nama isian yang disebut kini dihitung terbaca (`LooseExtraction.rest`), juga untuk fase 2.
+- **Konfirmasi:** tidak ada tombol "Ya" tambahan. Ringkasan itu sendiri konfirmasinya: bot menyebut yang diubah ("Sudah saya ubah: Luas lahan *3 ha*."), lalu menampilkan ringkasan baru dengan **Kirim** dan **Ubah jawaban**. Tidak ada yang terkirim sebelum "Kirim".
+- **Aturan dan batas:** berlaku untuk setiap isian yang berubah (`_evaluate_rules`, catatan di luar batas). Bila perubahan membuat isian lain wajib ("Terserang" meminta foto), bot menanyakannya dulu, lalu kembali ke ringkasan.
+- **Tidak ada yang berubah:**
+  - Nilai yang sama dengan yang tercatat → "Itu sudah sama dengan yang tercatat…".
+  - Pertanyaan, kalimat tanpa nilai, dan sakelar mati → jawaban lama "Kirim dulu atau ubah".
+  - Tombol **Ubah jawaban** tetap ada.
+- **Belum:** perubahan di ringkasan tidak dicatat sebagai kejadian Aktivitas sendiri; ukuran "isian yang diubah di ringkasan" (lihat Ukuran keberhasilan) belum bisa dihitung dari kejadian.
+
 ## Perubahan kode
 
 | Bagian | Perubahan |
@@ -244,7 +263,7 @@ Saran dipilih ketimbang konfirmasi gabungan karena pertanyaan foto masih bisa me
 |---|---|
 | 1 | Pembaca sekaligus deterministik (penanda + tanpa penanda), konfirmasi gabungan, "Ada yang salah", petunjuk, sakelar, kejadian `answers_read_together` |
 | 2 (dibangun) | Cadangan model bahasa untuk pesan panjang yang tidak terbaca utuh (`Step.unread_many`, satu `read_sentence` dengan `asked`); takarir foto (`Inbound.caption`, sebagai saran); "lapor langsung" dengan beberapa topik (`held_text`); `POST /agent/test` memutar ulang `ai_values`. Lihat "Yang dibangun di fase 2" |
-| 3 | Ubah jawaban dengan kalimat di ringkasan ("luasnya 3 ha bukan 2") memakai pembaca yang sama, dengan `answered` dikosongkan untuk isian yang disebut |
+| 3 (dibangun) | Ubah jawaban dengan kalimat di ringkasan ("luasnya 3 ha bukan 2"): `as_correction` + `extract_loose` dengan semua isian terbuka, ringkasan baru sebagai konfirmasi. Lihat "Yang dibangun di fase 3" |
 
 ## Tes
 
