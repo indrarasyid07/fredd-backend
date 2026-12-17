@@ -26,6 +26,9 @@ class AgentSettings(BaseModel):
     voice_and_photos: bool = True
     # Answers the rules cannot read are read by a language model, then confirmed.
     read_free_answers: bool = True
+    # "Jawab sekaligus": one message may answer several fields, confirmed with one tap
+    # (multi-answer-chat.md). Off by default while it is piloted.
+    multi_answers: bool = False
 
     @field_validator("style", mode="before")
     @classmethod

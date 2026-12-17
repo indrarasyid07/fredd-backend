@@ -44,6 +44,7 @@ from app.modules.conversations.engine.types import (
     Media,
     NeedsHelp,
     Outbound,
+    ReadTogether,
     SelectTopic,
     Step,
     SubmitReport,
@@ -675,6 +676,7 @@ async def _context(run: _Run) -> EngineContext:
         topic_label=titles.get(run.assignment.id, form),
         units=await reference_data.unit_aliases(run.db, run.conversation.workspace_id),
         voice_mode=run.voice_mode,
+        multi_answers=run.agent.multi_answers,
         agent=agent_settings.voice_of(run.agent),
         last_answers=await reports.last_answers(
             run.db, run.conversation.workspace_id, run.worker.id, run.assignment.form_id
@@ -718,6 +720,15 @@ async def _apply(run: _Run, step: Step, ctx: EngineContext) -> list[Outbound]:
                 field=effect.field,
                 field_label=field.label if field else None,
                 attempt=effect.attempt,
+            )
+        elif isinstance(effect, ReadTogether):
+            await _event(
+                run,
+                "answers_read_together",
+                "done",
+                fields=",".join(effect.fields),
+                count=len(effect.fields),
+                fixed=effect.fixed,
             )
         elif isinstance(effect, ClaimCode):
             # A bare code outside a question: joining decides (join, switch or add a topic).

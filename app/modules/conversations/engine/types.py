@@ -150,7 +150,16 @@ class AskedAgain:
     attempt: int
 
 
-Effect = ClaimCode | SelectTopic | SubmitReport | NeedsHelp | AskedAgain
+@dataclass(frozen=True)
+class ReadTogether:
+    """One message answered several fields and the worker confirmed them (multi-answer-chat.md,
+    "Jawab sekaligus"): their keys, and the one the worker said was wrong, asked again."""
+
+    fields: tuple[str, ...]
+    fixed: str | None = None
+
+
+Effect = ClaimCode | SelectTopic | SubmitReport | NeedsHelp | AskedAgain | ReadTogether
 
 
 # --- Context and state --------------------------------------------------------------------------
@@ -196,6 +205,9 @@ class EngineContext:
     agent: AgentVoice = field(default_factory=AgentVoice)
     # Answers of this worker's last report on the topic, offered again ("Sama: Pak Slamet").
     last_answers: Mapping[str, Any] = field(default_factory=dict)
+    # "Jawab sekaligus" (Pengaturan agent): one message may answer several fields of a chat-mode
+    # structure (multi-answer-chat.md).
+    multi_answers: bool = False
 
 
 @dataclass
@@ -211,6 +223,12 @@ class ConversationState:
     failed_attempts: int = 0
     # A guessed value waiting for "Ya" (field, value, how it is shown).
     pending: dict[str, Any] | None = None
+    # Values one message gave for several fields, waiting for one "Ya" (multi-answer-chat.md):
+    # {"values": [{key, value, display}] in form order, "choosing": the worker said one is wrong
+    # and picks it}.
+    batch: dict[str, Any] | None = None
+    # The "Bisa juga dijawab sekaligus" hint was shown in this report.
+    hinted: bool = False
     # Values a language model read from a Voice Lab sentence or a photo, by field key ({value,
     # display}); each becomes a "Ya / Ubah" confirmation when the bot reaches its field.
     ai_suggested: dict[str, Any] = field(default_factory=dict)

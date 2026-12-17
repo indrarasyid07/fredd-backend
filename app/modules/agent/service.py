@@ -234,6 +234,7 @@ async def _replay(
         topic_label=form.name,
         units=await reference_data.unit_aliases(db, workspace_id),
         voice_mode=voice_mode,
+        multi_answers=agent.multi_answers,
         agent=voice_of(agent),
     )
     reader = answers.get_answer_reader() if agent.read_free_answers else None

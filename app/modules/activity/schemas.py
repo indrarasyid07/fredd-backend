@@ -14,6 +14,7 @@ ActivityType = Literal[
     "draft_archived",
     "rule_alert",
     "clarification_asked",
+    "answers_read_together",
 ]
 ActivityStatus = Literal["done", "needs_review", "needs_help"]
 
@@ -35,5 +36,6 @@ class ActivityEventOut(BaseModel):
     # report_received: {report_id, code, form_name}; needs_help: {reason, field, form_name};
     # taken_over, released, auto_released: {admin_name, form_name};
     # reminder_sent: {reminder, form_name}; draft_archived: {answered, form_name};
-    # rule_alert: {rule_id, rule_name, priority, form_name, code?, condition?}.
+    # rule_alert: {rule_id, rule_name, priority, form_name, code?, condition?};
+    # answers_read_together: {fields, count, fixed, form_name}.
     details: dict[str, Any]

@@ -543,6 +543,28 @@ def voice_heard(
     return "\n".join(lines)
 
 
+# "Jawab sekaligus" (multi-answer-chat.md): one message answered several fields.
+BATCH_YES = "Ya, betul"
+BATCH_FIX = "Ada yang salah"
+BATCH_WHICH = "Yang mana yang salah?"
+BATCH_CONFIRM_FIRST = "Tekan *Ya, betul* atau *Ada yang salah* dulu ya."
+
+
+def batch_confirm(lines: list[tuple[str, str]], style: AgentStyle = "friendly") -> str:
+    """Every value one message gave, to confirm with one tap. Values stay bold and exact."""
+    if style == "brief":
+        return (
+            "Tercatat: " + " · ".join(f"{label} *{value}*" for label, value in lines) + ". Betul?"
+        )
+    listed = "\n".join(f"• {label}: *{value}*" for label, value in lines)
+    return f"Saya catat:\n{listed}\nBetul?"
+
+
+def multi_hint(example: str) -> str:
+    """Under the first question that can be answered together with others, once per report."""
+    return f"Bisa juga dijawab sekaligus, misalnya: *{example}*"
+
+
 def photo_read(suggested: list[tuple[str, str]]) -> str:
     """What a language model read from a receipt or document photo (confirmed next)."""
     listed = " · ".join(f"{label} *{value}*" for label, value in suggested)
