@@ -1,6 +1,6 @@
 # Jawab Sekaligus (multi-answer chat)
 
-**Status: fase 1 dibangun (17 Desember 2026), di belakang sakelar `multi_answers` (bawaan mati); fase 2 dan 3 belum.** Fitur ini membuat satu pesan penyuluh bisa mengisi beberapa isian sekaligus di struktur mode `chat`, bukan hanya di topik Voice Lab. Dokumen ini melengkapi [conversation-engine.md](conversation-engine.md) dan [voice-lab.md](voice-lab.md). Bagian "Yang berbeda dari rancangan" di bawah mencatat keputusan yang berubah saat dibangun.
+**Status: fase 1 dan 2 dibangun (17 Desember 2026), di belakang sakelar `multi_answers` (bawaan mati); fase 3 belum.** Fitur ini membuat satu pesan penyuluh bisa mengisi beberapa isian sekaligus di struktur mode `chat`, bukan hanya di topik Voice Lab. Dokumen ini melengkapi [conversation-engine.md](conversation-engine.md) dan [voice-lab.md](voice-lab.md). Bagian "Yang berbeda dari rancangan" di bawah mencatat keputusan yang berubah saat dibangun.
 
 ## Masalah
 
@@ -177,6 +177,51 @@ Penyuluh perlu tahu fitur ini ada. Baris petunjuk ditambahkan ke pertanyaan pert
 - **Petunjuk:** contoh dibuat dari isian saat ini (labelnya bila teks, mis. "Nama petani") ditambah dua isian lain yang bisa dibaca tanpa nama: "Bisa juga dijawab sekaligus, misalnya: *Nama petani, 2 ha, Sehat*".
 - **Mengubah jawaban dari ringkasan** (`editing`) tidak memakai jalur ini; itu fase 3.
 
+## Yang dibangun di fase 2
+
+### Cadangan model bahasa
+
+Putaran pertama `handle` mengisi `Step.unread_many` (isian saat ini lebih dulu, lalu semua isian `LOOSE_TYPES` yang belum terjawab dan belum disarankan) bila semua ini benar:
+
+- sakelar hidup, pesan ketik atau suara terbaca, bukan sedang mengubah jawaban dari ringkasan;
+- pesan ≥ 5 kata dan bukan pertanyaan ("dihitung per petak atau semuanya?" tetap dijawab, bukan dibaca);
+- aturan menyisakan kata yang bisa berisi jawaban (`LooseExtraction.rest` dikurangi kata seperti "ya", "sih", "kira-kira"; `answer_words`);
+- masih ada isian lain yang bisa diisi.
+
+Jadi "Pak Slamet, 2 ha, terserang ya" dan nama enam kata tidak pernah memanggil model; "Pak Slamet, padinya 2 ha, terserang wereng" memanggil (sisa "padinya wereng").
+
+Layanan (`reporting._engine`) memanggil `read_sentence(..., asked=<isian saat ini>)` sekali, lalu menjalankan `handle` lagi dengan `Inbound.ai_values`. Prompt kini menyebut "message, typed or a voice note" dan pertanyaan yang baru ditanyakan; Voice Lab memanggil tanpa `asked`, jadi masukannya tidak berubah.
+
+Menggabungkan nilai pada putaran kedua:
+
+| Asal | Siapa menang |
+|---|---|
+| Nilai yang aturan temukan pasti (lewat nama isian, satuan, atau label pilihan) | Aturan. Model tidak bisa menggantinya ("2 ha" tetap 2 ha meski model membaca 2,5) |
+| Jawaban isian saat ini dari kata di depan kalimat (tebakan aturan) | Model. "lahan pak slamet 2 ha" → *Pak Slamet*; bila model tidak menemukan jawaban di sana, tebakan itu dibuang dan isiannya ditanyakan setelah konfirmasi |
+| Isian yang tidak ditemukan aturan | Model, dibaca ulang dengan pengurai yang sama |
+| Isian yang sudah terjawab | Tidak pernah (tidak dikirim ke model) |
+
+Bila model hanya menemukan jawaban isian saat ini, nilainya dipakai seperti `ai_text` lama: "Maksudnya *0,5 ha*?" Bila model tidak menemukan apa pun, langkah dari aturan tetap berlaku dan pemeriksaan lama (`unread` → `_ai_reading`, `check_reply`) tetap berjalan. Jadi pesan yang dibaca model memakai satu panggilan, kecuali model tidak menemukan apa pun.
+
+### Takarir foto
+
+`to_inbound` mengisi `Inbound.caption`, terpisah dari `text`: takarir tidak pernah dibaca sebagai perintah ("batal"), kode, atau jawaban pertanyaan yang terbuka. Takarir hanya dibaca dengan aturan (tanpa model) dan tanpa pertanyaan terbuka, jadi nama tanpa penanda tidak diambil:
+
+- **Foto di pertanyaan foto:** nilai takarir menjadi saran (`ai_suggested`) dan dikonfirmasi satu per satu saat pertanyaannya tiba, seperti nilai dari foto struk. Satu pesan "Dari keterangan fotonya: Luas lahan *2 ha* · Kondisi tanaman *Terserang*. Saya pastikan satu-satu ya." Takarir dibaca lebih dulu, jadi pembacaan foto (`read_values`) tidak menanyakan isian yang sama.
+- **Foto sebelum `mulai`:** sama, di laporan yang dimulai foto itu.
+
+Saran dipilih ketimbang konfirmasi gabungan karena pertanyaan foto masih bisa menerima foto berikutnya; konfirmasi gabungan yang menunggu akan dibuang foto kedua.
+
+### "Lapor langsung" dengan beberapa topik
+
+- **Topik aktif sudah jelas** (penyuluh baru bergabung ke topik kedua, status `idle`): pesan langsung dibaca untuk topik aktif. Fase 1 mensyaratkan tepat satu topik; syarat itu kini "laporan baru tidak perlu memilih topik" (`_picks_topic`).
+- **Bot menanyakan topik** (beberapa topik, setelah laporan terkirim, atau tanpa topik aktif): pesan yang memberi ≥ 2 nilai menurut struktur topik aktif menampilkan "Mau lapor yang mana?" dan disimpan di `ConversationState.held_text`. Sebelumnya bot menjawab "Laporannya sudah tersimpan". Setelah topik dipilih, `start()` membacanya untuk struktur topik itu dan membuka laporan dengan konfirmasi gabungan (≥ 2 nilai), atau dengan pertanyaan pertama seperti biasa.
+- **Saat berpindah topik:** `_switch` membawa `held_text` (dan foto yang ditahan) ke percakapan topik yang dipilih, termasuk bila yang dipilih topik yang sama (`choosing_form` tidak lagi menghapusnya). Takarir ikut fotonya dan hanya pindah di organisasi yang sama; pesan ketik pindah ke organisasi mana pun, karena penyuluh menulisnya untuk topik yang lalu ia pilih. Sakelar organisasi tujuan yang menentukan apakah pesan itu dibaca. Kata perintah ("mulai") tidak disimpan.
+
+### Uji chat agent
+
+`POST /agent/test` memutar ulang `unread_many`: `ChatTurnOut.ai_values` mengembalikan bacaan model (`{}` = sudah dibaca, tidak ada), dan dasbor mengirimnya kembali sebagai `ChatInput.ai_values`, jadi putaran ulang tidak memanggil model lagi. Uji di wizard (`/forms/{id}/test-sessions`) memakai pemutar ulang yang sama, tetapi frontend-nya belum menyimpan bacaan AI (sama seperti `ai_text`).
+
 ## Perubahan kode
 
 | Bagian | Perubahan |
@@ -198,7 +243,7 @@ Penyuluh perlu tahu fitur ini ada. Baris petunjuk ditambahkan ke pertanyaan pert
 | Fase | Isi |
 |---|---|
 | 1 | Pembaca sekaligus deterministik (penanda + tanpa penanda), konfirmasi gabungan, "Ada yang salah", petunjuk, sakelar, kejadian `answers_read_together` |
-| 2 | Cadangan model bahasa: bila pesan panjang (≥ 5 kata) masih menyisakan kata yang tidak terbaca, `Step.unread_many` → `answers.get_sentence_reader().read_sentence` (prompt Voice Lab, kata "voice note" diganti "message or voice note") → `Inbound.ai_values`; nilai masuk konfirmasi gabungan yang sama. Ini juga menggantikan `_ai_reading` satu isian untuk pesan panjang, jadi tetap satu panggilan model per pesan. Takarir foto (`caption`, sekarang dibuang `to_inbound`) ikut dibaca. "Lapor langsung" dengan beberapa topik |
+| 2 (dibangun) | Cadangan model bahasa untuk pesan panjang yang tidak terbaca utuh (`Step.unread_many`, satu `read_sentence` dengan `asked`); takarir foto (`Inbound.caption`, sebagai saran); "lapor langsung" dengan beberapa topik (`held_text`); `POST /agent/test` memutar ulang `ai_values`. Lihat "Yang dibangun di fase 2" |
 | 3 | Ubah jawaban dengan kalimat di ringkasan ("luasnya 3 ha bukan 2") memakai pembaca yang sama, dengan `answered` dikosongkan untuk isian yang disebut |
 
 ## Tes
@@ -231,5 +276,5 @@ Tingkat "Ada yang salah" yang tinggi untuk satu isian menunjukkan aturan tanpa p
 ## Pertanyaan terbuka
 
 1. **Asal nilai.** Perlukah laporan menyimpan isian mana yang terisi dari pembacaan sekaligus (mis. `reports.sources`), seperti `reports.voice` di Voice Lab? Berguna untuk peninjau dan ekspor, tetapi butuh kolom dan migrasi. Usulan: digabung dengan pekerjaan "asal nilai" untuk semua jawaban, bukan khusus fitur ini.
-2. **Teks pendek di tengah kalimat.** Fase 1 hanya mengambil nama di awal kalimat. Apakah cukup, atau nama di tengah ("lahan pak slamet 2 ha") ditunda ke model bahasa di fase 2?
+2. **Teks pendek di tengah kalimat.** Dijawab di fase 2: model bahasa membaca nama di tengah ("lahan pak slamet 2 ha" → *Pak Slamet*) bila pesannya ≥ 5 kata. Pesan lebih pendek tetap memakai kata di depan kalimat.
 3. **Bawaan pilihan ganda.** Untuk `multi_choice` tanpa penanda, apakah semua pilihan yang cocok diambil, atau hanya bila isian saat ini adalah isian itu? Usulan fase 1: hanya dengan penanda.

@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -94,6 +94,11 @@ class ChatInput(BaseModel):
     # The language model's reading returned for this message earlier; replays reuse it instead
     # of asking again.
     ai_text: str | None = Field(default=None, max_length=200)
+    # The same for a message read for several answers at once ("Jawab sekaligus"): field key →
+    # value; {} when the model read it and found none.
+    ai_values: dict[str, Annotated[str, Field(max_length=200)]] | None = Field(
+        default=None, max_length=50
+    )
 
 
 class AgentTestIn(BaseModel):
@@ -124,6 +129,8 @@ class ChatTurnOut(BaseModel):
     events: list[str]
     # The language model's reading of this message, to send back as `ai_text` next time.
     ai_text: str | None = None
+    # Its reading for several answers at once, to send back as `ai_values` next time.
+    ai_values: dict[str, str] | None = None
 
 
 class AgentTestOut(BaseModel):

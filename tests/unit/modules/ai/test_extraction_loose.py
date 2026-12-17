@@ -6,7 +6,7 @@ from collections.abc import Collection
 
 import pytest
 
-from app.modules.ai.extraction import example_without_name, extract_loose
+from app.modules.ai.extraction import answer_words, example_without_name, extract_loose
 from app.modules.forms.schemas import FormDefinition
 from tests.form_definitions import crop_survey
 
@@ -133,3 +133,32 @@ def test_examples_for_the_hint() -> None:
     assert example_without_name(fields["condition"]) == "Sehat"
     assert example_without_name(fields["farmer_name"]) is None
     assert example_without_name(next(f for f in FARM.fields if f.key == "sprayed")) is None
+
+
+# --- What the rules leave unread (phase 2: worth a language model's reading) ------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "rest"),
+    [
+        ("Pak Slamet, padinya 2 ha, terserang wereng", "padinya wereng"),
+        ("Pak Slamet, 2 ha, terserang ya", "ya"),
+        ("lahan pak slamet 2 ha, kena wereng parah", "kena wereng parah"),
+        # Nothing placed: the whole message.
+        ("Haji Ahmad Sutrisno", "Haji Ahmad Sutrisno"),
+    ],
+)
+def test_the_words_left_unread(text: str, rest: str) -> None:
+    found = extract_loose(text, CROP, open_key="farmer_name", answered=(), today=TODAY)
+    assert found.rest == rest
+
+
+def test_words_that_hold_no_answer_are_not_counted() -> None:
+    assert answer_words("ya sih, kira-kira") == 0
+    assert answer_words("padinya wereng") == 2
+
+
+def test_leading_words_that_hold_no_answer_are_not_the_open_questions_answer() -> None:
+    found = extract_loose("kira2 setengah hektar", CROP, open_key="farmer_name", answered=())
+    assert found.leading is None and found.unclear_leading is None
+    assert found.values["land_area"].value == "0.5"

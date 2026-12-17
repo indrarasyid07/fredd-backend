@@ -290,6 +290,7 @@ def to_inbound(message: Message) -> Inbound | None:
         status = p.get("voice_status")
         return Inbound(
             media=Media(message.kind, ref, str(group) if group else None),  # type: ignore[arg-type]
+            caption=message.body or None,
             voice_status=str(status) if status else None,
         )
     return None
@@ -446,31 +447,38 @@ async def _switch(run: _Run, form_id: str, *, note: bool = False) -> list[Outbou
     target = found[0]
     state = ConversationState.from_json(run.conversation.state)
     if state.status == "choosing_form":
-        _save(run.conversation, ConversationState(topic_id=state.topic_id))
+        kept = ConversationState(topic_id=state.topic_id)
+        if target.id == run.assignment.id:  # the same topic: what was held starts its report
+            kept.held_media, kept.media_group = state.held_media, state.media_group
+            kept.held_text = state.held_text
+        _save(run.conversation, kept)
     notes = [Outbound(copy.back_to_topic(found[2]))] if note else []
     if target.id != run.assignment.id:
         await workers.set_active(run.db, run.chat.channel_id, run.chat.chat_id, target.id)
         switched = await _load(run.db, run.chat, run.message)
         if switched is None:
             return []
-        if state.held_media:
-            notes += _carry_photos(state, run.assignment, switched)
+        if state.held_media or state.held_text:
+            notes += _carry_held(state, run.assignment, switched)
         run = switched
     if run.worker.confirmed_at is None:
         return [*notes, _confirm_first(run)]  # its organization's consent first
     return [*notes, *await _engine(run, Inbound(text="mulai"))]
 
 
-def _carry_photos(state: ConversationState, source: FormAssignment, target: _Run) -> list[Outbound]:
-    """Photos sent before choosing a topic move to the chosen topic's new report. They were
-    stored under the organization of the topic active when they arrived, so they only move within
-    that organization; for another one the worker is asked to send them again."""
-    if source.workspace_id != target.assignment.workspace_id:
+def _carry_held(state: ConversationState, source: FormAssignment, target: _Run) -> list[Outbound]:
+    """Photos and the message sent before choosing a topic move to the chosen topic's new
+    report. Photos were stored under the organization of the topic active when they arrived, so
+    they (and their caption) only move within that organization; for another one the worker is
+    asked to send them again. A typed message moves anywhere: the worker wrote it for the topic
+    they then chose."""
+    if state.held_media and source.workspace_id != target.assignment.workspace_id:
         return [Outbound(copy.PHOTO_RESEND)]
     held = ConversationState.from_json(target.conversation.state)
     if held.status in _DRAFT:
-        return []  # that topic's open draft carries on; the photos are not forced into it
+        return []  # that topic's open draft carries on; nothing is forced into it
     held.held_media, held.media_group = state.held_media, state.media_group
+    held.held_text = state.held_text
     _save(target.conversation, held)
     return []
 
@@ -489,6 +497,15 @@ async def _engine(
         return [closed]
     ctx = await _context(run)
     step = machine.handle(current, inbound, ctx)
+    if step.unread_many and inbound.text and run.agent.read_free_answers:
+        # "Jawab sekaligus": one reading of the whole message for every field it may answer, in
+        # place of reading the open question alone. When it finds nothing, the checks below
+        # still run on the rules' step.
+        await _show_typing(run.db)
+        values = await _ai_sentence(ctx, step.unread_many, inbound.text, current.step)
+        if values:
+            inbound = replace(inbound, ai_values=values)
+            step = machine.handle(current, inbound, ctx)
     if step.unread is not None and inbound.text and run.agent.read_free_answers:
         await _show_typing(run.db)
         rewrite = await _ai_reading(ctx, step.unread, inbound.text)
@@ -605,13 +622,18 @@ async def _ai_explain(ctx: EngineContext, field_key: str, said: str, name: str) 
     return await explainer.explain(f, said, topic=ctx.topic_label, agent_name=name)
 
 
-async def _ai_sentence(ctx: EngineContext, keys: tuple[str, ...], said: str) -> dict[str, str]:
-    """A language model's reading of a Voice Lab sentence for the fields the rules missed
-    (roadmap 12.7); empty when it is off or read nothing. The engine has each value confirmed."""
+async def _ai_sentence(
+    ctx: EngineContext, keys: tuple[str, ...], said: str, asked: str | None = None
+) -> dict[str, str]:
+    """A language model's reading of one message for the fields the rules missed: a Voice Lab
+    sentence (roadmap 12.7), or a chat message answering several questions (`asked` is the open
+    one). Empty when it is off or read nothing. The engine has each value confirmed."""
     reader = answers.get_sentence_reader()
     if reader is None or ctx.definition is None:
         return {}
-    return await reader.read_sentence(ctx.definition, keys, said, today=ctx.today)
+    if asked is None:
+        return await reader.read_sentence(ctx.definition, keys, said, today=ctx.today)
+    return await reader.read_sentence(ctx.definition, keys, said, today=ctx.today, asked=asked)
 
 
 async def _ai_photo(ctx: EngineContext, ref: str, keys: tuple[str, ...]) -> dict[str, str] | None:

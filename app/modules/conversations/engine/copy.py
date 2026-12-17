@@ -571,6 +571,12 @@ def photo_read(suggested: list[tuple[str, str]]) -> str:
     return f"Dari fotonya, sepertinya: {listed}. Saya pastikan satu-satu ya."
 
 
+def caption_read(suggested: list[tuple[str, str]]) -> str:
+    """What the text sent with a photo gave for other questions (confirmed next)."""
+    listed = " · ".join(f"{label} *{value}*" for label, value in suggested)
+    return f"Dari keterangan fotonya: {listed}. Saya pastikan satu-satu ya."
+
+
 PHOTO_VALUES_UNREAD = "Isi fotonya belum bisa saya baca, jadi saya tanya satu-satu ya."
 
 RESUME = "Lanjutkan"

@@ -238,6 +238,7 @@ async def _replay(
         agent=voice_of(agent),
     )
     reader = answers.get_answer_reader() if agent.read_free_answers else None
+    sentence = answers.get_sentence_reader() if agent.read_free_answers else None
 
     greeting = copy.after_keep(agent.name, agent.style, agent.greeting, voice_mode)
     turns = [ChatTurnOut(message=None, replies=[_reply(Outbound(greeting))], events=[])]
@@ -248,6 +249,20 @@ async def _replay(
         step = machine.handle(state, inbound, ctx)
         events: list[str] = []
         used = None
+        many: dict[str, str] | None = None
+        if step.unread_many and sent.text:
+            if sent.ai_values is not None:
+                many = dict(sent.ai_values)
+            elif sentence is not None:
+                many = await sentence.read_sentence(
+                    definition, step.unread_many, sent.text, today=ctx.today, asked=state.step
+                )
+            if many:
+                inbound = replace(inbound, ai_values=many)
+                step = machine.handle(state, inbound, ctx)
+                events.append(
+                    f"Pesan dibaca AI untuk {len(many)} isian sekaligus, lalu dikonfirmasi."
+                )
         if step.unread is not None and sent.text and definition.field(step.unread):
             if sent.ai_text:
                 used = sent.ai_text
@@ -271,6 +286,7 @@ async def _replay(
                 replies=[_reply(r) for r in replies],
                 events=events + more_events,
                 ai_text=used,
+                ai_values=many,
             )
         )
     return turns, state, submitted_at
